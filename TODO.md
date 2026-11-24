@@ -44,7 +44,7 @@ Except the Magazine check, each of these runs in a fresh worktree against `npm r
 - [ ] Topic organization and a docked Find, Where used and History panel, as separate enhancements. Keep existing folders and owners. (C02/C04/C05)
 - [ ] The old 409 on the history request before Direction did not come back on 25 December, in Advanced on invented data: unsaved words, the piece and the cursor all stayed in place through Source, Research and Direction. A different, harmless 409 shows in the console each time: `/api/first-flow` is asked about a project that is not the selected one. Still to walk: the same trip starting from version three's Write. (C02/C04, S04 to S06)
 - [ ] Check the remaining Magazine command and editorial paths against the single-writer lock, using the installed CLI and exact revisions. Originals stay read-only. (C04/C06)
-- [ ] Measure transcript correction accuracy on one small example before adding an extra grading pass. (C03/C04, S02)
+- [ ] Measure transcript correction accuracy on one small example before adding an extra grading pass. (C03/C04, S02) First measurement, one invented hinted text example: [3/51 word errors to 0/51](docs/reviews/2026-11-24-transcript-correction-calibration.md). Test ambiguity next.
 - [x] Refresh the dependency audit and verify web article extraction with the patched Readability 0.6.0. Runtime, MCP SDK and UI kit reported zero production findings after the update. (C04/C06)
 
 - [ ] Teajia link, screen (C04/C05): show in AR Create what Claude threads kept and what was offered to Teajia, with a Check Teajia button beside Check the phone. The service, CLI and tests are built ([TEAJIA-LINK](docs/TEAJIA-LINK.md)); the screen needs Adrian's plan and visual approval.
