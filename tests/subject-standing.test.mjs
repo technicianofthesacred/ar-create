@@ -130,12 +130,16 @@ test('where subjects stand: one subject, all subjects, from CLI and HTTP, and fr
  await post('/api/simmer/intake', {subject: 'demo-the-first-cup', words: [{text: 'More invented words about the first cup.'}], operationId: crypto.randomUUID()});
  assert.equal((await get('/api/subject/standing?parentStudyId=demo-the-first-cup')).facts.material.notes, 3);
 
- // A suggestion made before the words changed is stale: the app no longer offers it, and nor does this.
+ // A suggestion for one paragraph stands while he writes elsewhere, here as in Write; once he changes that paragraph, it is gone from both.
  const scope = {bindingId: by['demo-shade-and-patience'].forms[0] && (await get('/api/study-draft/catalog')).collections.find(c => c.parentStudyId === 'demo-shade-and-patience').bindingId, parentStudyId: 'demo-shade-and-patience'};
  const root = await get('/api/study-draft/read?' + new URLSearchParams(scope));
  await post('/api/study-draft/save', {...scope, operationId: crypto.randomUUID(), expected: root.expected, operations: [{kind: 'insert', id: crypto.randomUUID(), beforeId: root.projection.at(-1).id, raw: 'An invented paragraph added afterwards.'}]}, 'human:adrian');
- const offered = ((await get('/api/study-ai/requests?' + new URLSearchParams(scope))).items || []).filter(i => i.status === 'pending' && !i.stale).length;
- assert.equal(offered, 0, 'the app itself no longer offers it');
+ const offered = async () => ((await get('/api/study-ai/requests?' + new URLSearchParams(scope))).items || []).filter(i => i.status === 'pending' && !i.stale), still = await offered();
+ assert.equal(still.length, 1, 'written elsewhere: the app still offers it');
+ let counted; for (let i = 0; counted !== 1 && i < 100; i++) {counted = (await get('/api/subject/standing?parentStudyId=demo-shade-and-patience')).facts.suggestions; if (counted !== 1) await new Promise(r => setTimeout(r, 100));} assert.equal(counted, 1, 'and so does this');
+ const asked = await get('/api/study-ai/review?' + new URLSearchParams({...scope, requestId: still[0].id})), later = await get('/api/study-draft/read?' + new URLSearchParams(scope)), his = later.projection.find(p => p.id === asked.replacements[0].id);
+ await post('/api/study-draft/save', {...scope, operationId: crypto.randomUUID(), expected: later.expected, operations: [{kind: 'text', id: his.id, from: 0, to: 0, insert: 'Then ', seenBlockHash: his.blockHash}]}, 'human:adrian');
+ assert.equal((await offered()).length, 0, 'the app itself no longer offers it');
  const shade = await get('/api/subject/standing?parentStudyId=demo-shade-and-patience');
  assert.notEqual(shade.forms[0].steps.find(x => x.id === 'words').state, 'flag'); assert.equal(shade.facts.suggestions, 0);
 

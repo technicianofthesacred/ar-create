@@ -108,7 +108,7 @@ export function createSubjectStanding({dataDir, drafts, outputs, checks, consent
   for (const n of names) {
    const r = readJson(path.join(root, n, 'request.json'), null); const b = r?.binding?.bindingId; if (!b) continue;
    const pending = fs.existsSync(path.join(root, n, 'proposal.json')) && !fs.existsSync(path.join(root, n, 'decision.json'));
-   const row = byBinding.get(b) || {pending: [], at: null}; if (pending) row.pending.push({id: n, expected: r.expected}); row.at = newest([row.at, r.createdAt]); byBinding.set(b, row);
+   const row = byBinding.get(b) || {pending: [], at: null}; if (pending) row.pending.push({id: n, expected: r.expected, ...(r.purpose === 'scoped-revision' && Array.isArray(r.intent?.targets) ? {targets: r.intent.targets} : {})}); row.at = newest([row.at, r.createdAt]); byBinding.set(b, row);
   }
   return byBinding;
  }
@@ -295,12 +295,13 @@ export function createSubjectStanding({dataDir, drafts, outputs, checks, consent
    if (read) {const blocks = (read.projection || []).filter(x => String(x.words || '').trim()); facts.words = {paragraphs: blocks.filter(x => x.blockKind !== 'heading').length, count: blocks.reduce((n, x) => n + String(x.words).trim().split(/\s+/).length, 0)}; times.push(...(read.history || []).map(h => h.modifiedAt));}
    else facts.words = null;
    // Suggestions waiting on the words. One made before the words last changed is stale and the app no longer offers
-   // it, so it is not counted. One made against the current words may still be stale for another reason (his
+   // it, so it is not counted; one for named paragraphs stands while each of them is as it was when he asked
+   // (targetsStand in study-mcp-bridge.mjs). One that stands by that may still be stale for another reason (his
    // direction or guidance changed), which only the proposal owner can say: then it is asked, for this subject only.
    const row = reqs?.get(bindingId); times.push(row?.at);
    if (!reqs || !read) facts.suggestions = null;
    else {
-    const current = (row?.pending || []).filter(x => JSON.stringify(x.expected) === JSON.stringify(read.expected));
+    const current = (row?.pending || []).filter(x => JSON.stringify(x.expected) === JSON.stringify(read.expected) || !!x.targets?.length && x.targets.every(t => read.projection?.find(p => p.id === t.id)?.blockHash === t.seenBlockHash));
     if (!current.length) facts.suggestions = 0;
     else if (!suggestions) facts.suggestions = null;
     else {
