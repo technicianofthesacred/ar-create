@@ -20,6 +20,8 @@ function validBase64(value) {
 }
 
 const TEXT = new Set(['.md', '.markdown', '.txt']);
+// The working names this app's own writers use before a file is whole: the final name, an id, then .tmp or .part.
+const HALF_WRITTEN = /\.[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.(?:tmp|part)$/;
 const fileStamp = stat => `${stat.dev}:${stat.ino}:${stat.size}:${stat.mtimeMs}:${stat.ctimeMs}`;
 async function streamHash(file) { const hash=createHash('sha256'); for await(const chunk of fs.createReadStream(file))hash.update(chunk);return hash.digest('hex'); }
 const now = () => new Date().toISOString();
@@ -385,9 +387,10 @@ export function createLibrary({ dataDir, connections = [], legacyState = () => (
     for (const source of index.sources) { if (source.rootId === 'library' && managedSnapshots.has(path.join(roots[0].path, source.rel_path))) source.managedTerminalSnapshot = true; else delete source.managedTerminalSnapshot; }
     const seen = new Set(); const incompleteRoots = new Set(); const trees = [];
     const unavailable=root=>{root.available=false;root.connectionError='Folder unavailable or its scan could not complete. Reconnect it and refresh.';incompleteRoots.add(root.id);trees.push({...root,tree:{rel_path:'',name:root.name,file_count:0,total_count:0,conflict_count:0,folders:[],files:[]}});};
+    const goneNow=new Set();
     for (const root of roots) {
-      let tree;
-      try{resolveInside(root.path, '', { directory: true });const lexical=systemAliasPath(root.path);if(fs.realpathSync(root.path)!==lexical)throw new StateError('A connected folder path changed into a symlink.',403);tree = root.retainedCatalog||root.originalCatalog ? catalogTree(root) : readFolder(root.path, '', { count: 0, max: 20000, truncated: false, metadataCache: folderMetadata,throwOnReadError:true });root.available=true;delete root.connectionError;}
+      let tree;const vanished=[];
+      try{resolveInside(root.path, '', { directory: true });const lexical=systemAliasPath(root.path);if(fs.realpathSync(root.path)!==lexical)throw new StateError('A connected folder path changed into a symlink.',403);tree = root.retainedCatalog||root.originalCatalog ? catalogTree(root) : readFolder(root.path, '', { count: 0, max: 20000, truncated: false, metadataCache: folderMetadata,throwOnReadError:true,gone:vanished });root.available=true;delete root.connectionError;}
       catch{unavailable(root);continue;}
       // A later overlapping connection must not mint another UUID for an
       // existing catalogued original. Its allowlist and original root still own
@@ -402,7 +405,8 @@ export function createLibrary({ dataDir, connections = [], legacyState = () => (
         prune(tree);
       }
       // Exclude processing/fixture rows from discovery, without deleting their files.
-      const pruneNonContent=folder=>{folder.files=folder.files.filter(file=>isLiveLibrarySource({...file,rootId:root.id}));for(const child of folder.folders)pruneNonContent(child);folder.folders=folder.folders.filter(child=>isLiveLibrarySource({rootId:root.id,rel_path:child.rel_path+'/.folder'}));folder.file_count=folder.files.length;folder.total_count=folder.file_count+folder.folders.reduce((total,child)=>total+child.total_count,0);};
+      const known=new Set(index.sources.filter(source=>source.rootId===root.id&&!source.missing).map(source=>source.rel_path));
+      const pruneNonContent=folder=>{folder.files=folder.files.filter(file=>isLiveLibrarySource({...file,rootId:root.id})&&(!HALF_WRITTEN.test(file.rel_path)||known.has(file.rel_path)));for(const child of folder.folders)pruneNonContent(child);folder.folders=folder.folders.filter(child=>isLiveLibrarySource({rootId:root.id,rel_path:child.rel_path+'/.folder'}));folder.file_count=folder.files.length;folder.total_count=folder.file_count+folder.folders.reduce((total,child)=>total+child.total_count,0);};
       pruneNonContent(tree);
       if (root.id === 'recordings') { tree.files = tree.files.filter(file => !['runner-config.json', 'source-links.json'].includes(file.rel_path)); tree.file_count = tree.files.length; tree.total_count = tree.file_count + tree.folders.reduce((total, folder) => total + folder.total_count, 0); }
       if (tree.truncated) incompleteRoots.add(root.id);
@@ -410,7 +414,12 @@ export function createLibrary({ dataDir, connections = [], legacyState = () => (
       function collect(folder) { for (const file of folder.files) flat.push(file); for (const child of folder.folders) collect(child); }
       collect(tree);
       const inodeCounts = new Map(),scanStats=new Map();
-      try{for (const meta of flat) { const stat = fs.lstatSync(resolveInside(root.path, meta.rel_path));scanStats.set(meta.rel_path,stat); const inode = `${stat.dev}:${stat.ino}`; inodeCounts.set(inode, (inodeCounts.get(inode) || 0) + 1); }}catch{unavailable(root);continue;}
+      // A file can go between being listed and being read (a writer's working file, or a rename). It is left out of this
+      // list only. Nothing in its folder is called missing until a scan sees every file through, so a renamed one keeps
+      // its identity. A folder that went as a whole is unavailable, and any other failure is still an error.
+      const gone=new Set(),isGone=error=>error.code==='ENOENT'||error instanceof StateError&&error.status===404;
+      try{for (const meta of flat) { let stat;try{stat = fs.lstatSync(resolveInside(root.path, meta.rel_path));}catch(error){if(!isGone(error))throw error;gone.add(meta);continue;}scanStats.set(meta.rel_path,stat); const inode = `${stat.dev}:${stat.ino}`; inodeCounts.set(inode, (inodeCounts.get(inode) || 0) + 1); }if(gone.size)resolveInside(root.path,'',{directory:true});}catch{unavailable(root);continue;}
+      for(let i=flat.length-1;i>=0;i--)if(gone.has(flat[i]))flat.splice(i,1);
       // Match the whole scan before mutating paths. Inode-first matching preserves
       // references across a name swap or a move whose old path now holds a new file.
       // Ambiguous hardlinks stay path-based; missing old inodes are never guessed.
@@ -419,15 +428,17 @@ export function createLibrary({ dataDir, connections = [], legacyState = () => (
       for(const meta of flat){if(root.originalCatalog)continue;if(root.retainedCatalog){const source=previous.find(item=>item.id===meta.providedUUID);if(source){matches.set(meta.rel_path,source);claimed.add(source.id);}continue;}const stat=scanStats.get(meta.rel_path),inode=`${stat.dev}:${stat.ino}`,candidates=previousInodes.get(inode)||[];if(inodeCounts.get(inode)===1&&candidates.length===1){matches.set(meta.rel_path,candidates[0]);claimed.add(candidates[0].id);}}
       for(const meta of flat)if(!root.retainedCatalog&&!matches.has(meta.rel_path)){const source=previousPaths.get(meta.rel_path);if(source&&!claimed.has(source.id)){matches.set(meta.rel_path,source);claimed.add(source.id);}}
       for (const meta of flat) {
-        const file = resolveInside(root.path, meta.rel_path), stat = scanStats.get(meta.rel_path);
+        let file,fresh=null;const stat = scanStats.get(meta.rel_path);
+        try{file = resolveInside(root.path, meta.rel_path);}catch(error){if(!isGone(error))throw error;gone.add(meta);continue;}
         const inode = `${stat.dev}:${stat.ino}`;
         let source = matches.get(meta.rel_path);
+        if(TEXT.has(path.extname(file).toLowerCase())&&stat.size<=MAX_BODY_BYTES&&(!source||source.fileStamp!==fileStamp(stat)||source.hasReadableBody===undefined)){try{fresh=fs.readFileSync(file);}catch(error){if(!isGone(error))throw error;gone.add(meta);continue;}}
         if (!source) { const chatId=root.id==='library'?chatPathId(meta.rel_path):null;if(chatId&&index.sources.some(s=>s.id===chatId))throw new StateError('More than one file claims a retained chat identity. Preserve the files and resolve the extra file before retrying.',409);source = { id: meta.providedUUID || chatId || randomUUID(), rootId: root.id, provenance: { kind: root.retainedCatalog ? 'retained-transcript-catalog' : root.originalCatalog ? 'catalogued-original-reference' : root.writable ? 'external-file' : 'connected-root', capturedAt: now(), originalPath: file } }; index.sources.push(source); }
         const stamp = fileStamp(stat), changed = source.fileStamp !== stamp;
         const textFile = TEXT.has(path.extname(file).toLowerCase());
         let body = null, hash = changed ? null : source.hash ?? null;
         if (textFile && stat.size <= MAX_BODY_BYTES) {
-          if (changed || source.hasReadableBody === undefined) { const bytes=fs.readFileSync(file); hash=digest(bytes);body=splitFrontmatter(bytes.toString('utf8'));source.hasReadableBody=Boolean(body.body.trim());source.processingStatus=body.frontmatter.processing_status;source.reviewDeclaration=body.frontmatter.review_status; }
+          if (fresh) { hash=digest(fresh);body=splitFrontmatter(fresh.toString('utf8'));source.hasReadableBody=Boolean(body.body.trim());source.processingStatus=body.frontmatter.processing_status;source.reviewDeclaration=body.frontmatter.review_status; }
           else body={frontmatter:{processing_status:source.processingStatus,review_status:source.reviewDeclaration,source_url:source.source_url,recording_id:source.recordingId},body:source.hasReadableBody?'present':''};
         }
         // sourceId labels the tree leaf; it is derived transport metadata, not a new index field.
@@ -456,6 +467,12 @@ export function createLibrary({ dataDir, connections = [], legacyState = () => (
         if(originalReferences)source.originalReferences=structuredClone(originalReferences);
         seen.add(source.id); Object.assign(meta, publicSource(source), {sourceId:source.id});
       }
+      if(gone.size||vanished.length){
+        try{resolveInside(root.path,'',{directory:true});}catch{unavailable(root);continue;}
+        incompleteRoots.add(root.id);
+        for(const rel of [...vanished,...[...gone].map(meta=>meta.rel_path)])goneNow.add(root.id+'/'+rel);
+        const drop=folder=>{folder.files=folder.files.filter(file=>!gone.has(file));for(const child of folder.folders)drop(child);folder.file_count=folder.files.length;folder.total_count=folder.file_count+folder.folders.reduce((total,child)=>total+child.total_count,0);};drop(tree);
+      }
       trees.push({ ...root, tree });
     }
     for (const source of index.sources) if (isLiveLibrarySource(source)&&!seen.has(source.id) && !incompleteRoots.has(source.rootId)) source.missing = true;
@@ -464,7 +481,7 @@ export function createLibrary({ dataDir, connections = [], legacyState = () => (
     // Refresh must not advertise a tree paired with another process's revision.
     const captured=index,loaded=loadTyped();
     if(!same(captured,loaded.value))throw new StateError('Library index changed during the folder read; refresh.',409);
-    return { revision: index.revision, indexHash:loaded.hash, roots: trees, sources: index.sources.filter(s => !s.missing && !s.managedTerminalSnapshot && isLiveLibrarySource(s)).map(publicSource), collections: index.collections, missingSources: index.sources.filter(s => s.missing&&!s.managedTerminalSnapshot&&isLiveLibrarySource(s)).map(missingSummary), unavailableSources: index.sources.filter(s => !s.missing&&!s.managedTerminalSnapshot&&isLiveLibrarySource(s)&&roots.find(root=>root.id===s.rootId)?.available===false).map(missingSummary) };
+    return { revision: index.revision, indexHash:loaded.hash, roots: trees, sources: index.sources.filter(s => !s.missing && !s.managedTerminalSnapshot && isLiveLibrarySource(s) && (seen.has(s.id)||!goneNow.has(s.rootId+'/'+s.rel_path))).map(publicSource), collections: index.collections, missingSources: index.sources.filter(s => s.missing&&!s.managedTerminalSnapshot&&isLiveLibrarySource(s)).map(missingSummary), unavailableSources: index.sources.filter(s => !s.missing&&!s.managedTerminalSnapshot&&isLiveLibrarySource(s)&&roots.find(root=>root.id===s.rootId)?.available===false).map(missingSummary) };
   }
   const externalRoot = root => root && !root.retainedCatalog && !root.originalCatalog && !['library','recordings'].includes(root.id) && !root.writable;
   function missingSummary(source) {
