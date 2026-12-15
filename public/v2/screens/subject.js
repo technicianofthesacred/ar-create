@@ -538,8 +538,9 @@
   // With no form decided the list stops at Simmer: the rest appears when he says what it will be.
   const later=s=>!(s?.forms||[]).length;
   const current=()=>{const s=st.standing;if(!s)return {form:null,steps:[]};const form=chooseForm(s,st.form),all=stepsOfForm(s,form);return {form,steps:later(s)?all.filter(x=>['Gather','Research','Simmer'].includes(x.group)):all};};
-  /** Version three opens a subject with no form as one page of what he has (subject-intake.js). Version two does not load it. */
-  const gathering=()=>!!intake&&later(st.standing)&&!mag();
+  /** Version three draws a subject as one column: what he has, what is done, the one thing that needs him (subject-intake.js
+      and subject-steps.js), with a step opened over it. Version two does not load them and keeps this page. */
+  const gathering=()=>!!intake;
   const material=()=>['tree','brief','planRecords'].every(k=>rec(k)!==undefined)?materialFrom({tree:rec('tree'),brief:rec('brief'),planRecords:Array.isArray(rec('planRecords'))?rec('planRecords'):[]},ids().projectId):null;
   const keptJobs=()=>new Set(registeredJobs(rec('tree'),rec('brief')));
   function paintNow(){
@@ -549,17 +550,17 @@
    ctx.setTitle(s.title);if(s.look)v2.brand(s.look);
    // A story has no address in Advanced, so the bar leads to Advanced itself, never to a subject address it does not know.
    if(isMagazine(s)&&!st.advSet){st.advSet=true;ctx.setAdvanced({});}
+   if(gathering()&&!st.zoom&&(st.placed||!steps.some(x=>x.id===st.open)))st.open='have';
    // The page chooses its open step once. After that only he moves it; it changes by itself only if it has gone.
-   if(!st.open||!steps.some(x=>x.id===st.open)){st.open=firstOpen(steps,form);}
+   if(!gathering()&&(!st.open||!steps.some(x=>x.id===st.open))){st.open=firstOpen(steps,form);}
    // Every paint makes sure the open step's reads were asked (a step kept from the address or the tab was never asked before).
    if(st.open)need(st.open);
    if(gathering()){
-    // Nothing is decided yet: one card of what he has, and only the step he opened, at full size, over it.
-    for(const k of STEP_READS.have)ask(k);
+    for(const k of STEP_READS.have)ask(k);if(steps.some(x=>x.id==='transcript'&&x.state==='flag'))ask('wordChecks');
     if(!st.placed){st.placed=true;if(st.came&&st.open!=='have'){setZoom(st.open);return;}st.open='have';}
-    intake.show(true);intake.paint();paintPanels(steps.filter(x=>x.id===st.zoom),form);return;
+    if(st.zoom&&!steps.some(x=>x.id===st.zoom)){st.zoom=null;document.documentElement.style.overflow='';}
+    intake.cover(!!st.zoom);intake.paint();paintPanels(steps.filter(x=>x.id===st.zoom),form);return;
    }
-   intake?.show(false);
    swap('[data-subj-head]',head(s),'outer');
    swap('[data-subj-forms]',formRow(s,form),'outer');
    paintSteps(steps,form);
@@ -656,6 +657,7 @@
    return `<button type="button" data-subj-step="${esc(v.id)}"${on?' aria-current="step" class="v2-current"':''}>${v.mark?mark(v.mark):'<i class="subj-reading" aria-hidden="true"></i>'}<b>${esc(v.name)}</b>${v.note?`<small title="${esc(v.note)}">${esc(v.note)}</small>`:''}</button>`;};
 
   function paintMissing(error){
+   page.removeAttribute('data-intake');
    page.innerHTML=`<header class="subj-head"><h1>This subject could not be found</h1></header><p class="subj-quiet">${esc(error?.message||'Nothing in the records has this name.')}</p><p><a class="v2-out" href="#/">Home${icon('right')}</a></p>`;
   }
 
@@ -676,7 +678,7 @@
     const v=viewOf(s),quiet=s.id==='have'&&s.state==='next',big=st.zoom===s.id;
     // The same Back as every other screen: top left, an arrow and where it leads.
     const back=big?`<button type="button" class="${CQ} v2-ghost subj-back" data-subj-zoom="${esc(s.id)}">${icon('back')}<span>Back to ${esc(title)}</span></button>`:'';
-    const html=`${back}<header data-subj-zoom="${esc(s.id)}"${big?'':' title="Open this at full size"'}><p class="subj-label">${esc(s.group)}</p><h2 tabindex="-1">${esc(s.name)}</h2>${v.note&&!quiet?`<p class="subj-note" data-state="${v.state}">${esc(v.note)}</p>`:''}</header>${tool(s,form,steps)}${readerOf(s.id)}`;
+    const html=`${back}<header data-subj-zoom="${esc(s.id)}"${big?'':' title="Open this at full size"'}><p class="subj-label">${esc(s.group)}</p><h2 tabindex="-1">${esc(s.name)}</h2>${v.note&&!quiet&&!(gathering()&&v.unknown)?`<p class="subj-note" data-state="${v.state}">${esc(v.note)}</p>`:''}</header>${tool(s,form,steps)}${readerOf(s.id)}`;
     // The current step's section answers to [data-subj-panel], as the one open panel did.
     sec.toggleAttribute('data-subj-panel',s.id===st.open);sec.classList.toggle('zoomed',big);
     const key='panel:'+s.id;
@@ -867,6 +869,7 @@
   /** Advanced is hidden for now. A step whose only tools were links there says plainly that its tool is not on this page yet. */
   const toAdvanced=a=>(a.getAttribute('href')||'').startsWith('/document-study')&&!a.hasAttribute('data-subj-capture');
   function soon(sec){
+   if(gathering()){awayLine(sec);return;}
    for(const box of sec.querySelectorAll('.subj-links,.subj-actions'))box.toggleAttribute('data-subj-empty',![...box.children].some(x=>!(x.tagName==='A'&&toAdvanced(x))));
    const body=[...sec.children].filter(x=>x.tagName!=='HEADER'&&!x.matches('.subj-back,[data-subj-empty]'));
    const covered=new Set([...sec.querySelectorAll('[data-subj-covers]')].flatMap(x=>x.dataset.subjCovers.split(' ')));
@@ -874,6 +877,17 @@
    if(!body.length)sec.insertAdjacentHTML('beforeend','<p class="subj-quiet" data-subj-soon>This step has no tool on this page yet. It is being built here.</p>');
    // Nothing is hidden silently: what still lives only in Advanced is named, so a step never looks finished when it is not.
    else if(gone.length)sec.insertAdjacentHTML('beforeend',`<p class="subj-quiet" data-subj-soon>Not on this page yet: ${esc(gone.join(', '))}.</p>`);
+  }
+  /** Version three: what a step still does elsewhere is one quiet line at its end, each place named once. */
+  function awayLine(sec){
+   const covered=new Set([...sec.querySelectorAll('[data-subj-covers]')].flatMap(x=>x.dataset.subjCovers.split(' '))),found=[...sec.querySelectorAll('a[href]')].filter(toAdvanced),seen=new Set(),keep=[];
+   for(const a of found){const label=a.textContent.trim().replace(/,? in Advanced$/,''),box=a.parentElement,button=a.classList.contains('subj-btn');a.remove();if(box?.matches('.subj-links,.subj-actions')&&!box.children.length)box.remove();
+    if(covered.has(a.dataset.subjHandoff)&&!button||seen.has(label))continue;/* a button he could press before keeps its way out */seen.add(label);a.className='';a.removeAttribute('title');a.textContent=label;keep.push(a);}
+   if(!keep.length)return;
+   const p=document.createElement('p');p.className='subj-quiet subj-away';p.dataset.subjAway='';
+   if(mag()){keep[0].textContent='the Magazine';p.append(sec.dataset.subjSec==='dish'?'The direction is chosen in ':'This part is done in ',keep[0],'.');}
+   else{p.append('In Advanced: ');keep.forEach((a,i)=>{if(i)a.textContent=a.textContent.charAt(0).toLowerCase()+a.textContent.slice(1);p.append(...(i?[i===keep.length-1?' or ':', ']:[]),a);});p.append('.');}
+   sec.append(p);
   }
   /** One thing he has, opened where it is: a note or a transcript to read, a photograph at full width, a link to follow. */
   function readerOf(sid){
@@ -907,7 +921,7 @@
   /** The side list follows the page: the step whose section has reached the top of the window is the current one. */
   let keep=null;
   function spy(){
-   if(ctx.signal.aborted||st.zoom||Date.now()<st.hold)return;
+   if(ctx.signal.aborted||st.zoom||gathering()||Date.now()<st.hold)return;
    const secs=[...page.querySelectorAll('[data-subj-sec]')];if(!secs.length)return;
    const line=(parseFloat(root.getComputedStyle(document.documentElement).getPropertyValue('--v2-top'))||48)+140;
    let now=secs[0];for(const s of secs)if(s.getBoundingClientRect().top<=line)now=s;
@@ -925,7 +939,7 @@
    if(sid){st.open=sid;remember();}else if(gathering()){st.open='have';remember();}
    paintNow();
    const sec=secOf(sid||was);
-   if(!sid){box?.querySelector('[data-subj-hold]')?.remove();st.hold=Date.now()+400;root.scrollTo?.(0,st.zoomY);if(gathering())intake.focus();else sec?.querySelector('h2')?.focus({preventScroll:true});return;}
+   if(!sid){box?.querySelector('[data-subj-hold]')?.remove();st.hold=Date.now()+400;root.scrollTo?.(0,st.zoomY);if(gathering())intake.back(was);else sec?.querySelector('h2')?.focus({preventScroll:true});return;}
    if(sec){sec.scrollTop=0;sec.querySelector('h2')?.focus({preventScroll:true});}
   }
   /** Choose the look without leaving the page. A look is kept with a Carousel, so the choice is set on each of this subject's. */
@@ -1059,10 +1073,10 @@
   // ===== confirm a transcript and use it for Check: END =====
 
   function tool(s,form,steps){
-   if(s.state==='unknown'&&s.id!=='publish'&&!(s.id==='transcript'&&gathering()))return notKnown(s,form);
+   if(s.state==='unknown'&&s.id!=='publish'&&!(s.id==='transcript'&&gathering()&&!mag()))return notKnown(s,form);
    switch(s.id){
     case 'have':return toolHave(s,form);
-    case 'transcript':return (gathering()?toolHave(s,form,true):'')+toolTranscript(s,form);
+    case 'transcript':return (gathering()&&!mag()?toolHave(s,form,true):'')+toolTranscript(s,form);
     case 'facts':return toolFacts(s,form);
     case 'dish':return toolDish(s,steps,form);
     case 'form':return waitsFor(s,steps)+`<div class="subj-actions"><button type="button" class="pri" data-subj-add>Add a form</button></div>`+links(own(s,form));
@@ -1080,6 +1094,7 @@
   /** A step he opened that is not known: it says so plainly, and every way into Advanced for it is offered. */
   function notKnown(s,form){
    const keys=STEP_OUT[s.id]||[];
+   if(gathering())return `<p class="subj-quiet">Open it to see where it stands.</p>`+links(...(keys.length?keys.map(k=>out(k,form)):[own(s,form)]));
    if(mag()&&s.id==='check')return `<p class="subj-quiet">This story has a check on file, but it cannot be counted here. Open Check to see where it stands.</p>`+links(out('checkRun',form));
    return `<p class="subj-quiet">Not known yet. What this step rests on has not been read, so nothing is claimed.</p>`+links(...(keys.length?keys.map(k=>out(k,form)):[own(s,form)]));
   }
@@ -1151,7 +1166,7 @@
    const review=b?.step==='review'&&toLook.length;
    if(review)body+=`<div class="subj-one"><p>${plural(toLook.length,'source')} not looked at yet.</p><ul class="subj-have subj-plain">${toLook.slice(0,6).map(mm=>`<li><b title="${esc(mm.title)}">${esc(mm.title)}</b><small>Not looked at</small></li>`).join('')}</ul><div class="subj-actions">${btn('researchLook',form,true)}</div></div>`;
    const learn=(tp?.list||[]).map(t=>`<a class="subj-link" href="${esc(v2.href('research/topic/:id',{id:t.id}))}">${esc(topicLine(t))}${icon('chev')}</a>`).join('');
-   return (rec('brief')===undefined?reading():'')+body+links(learn,review?'':out('research',form));
+   return (rec('brief')===undefined?reading():'')+body+links(learn,review?'':out('research',form))+(gathering()?borrowed('source','readSources readTranscript'):'');
   }
   /** Name the dish, in place: what the board holds (the letter, the possible dishes, the feelings), the dish in his words
       with Edit, and the board itself in Advanced. Only the sentence he types is written, by simmer.dish. */
@@ -1166,7 +1181,7 @@
    const dishes=(f.dishes||[]).slice(0,4).map(x=>`<li${f.dish===x.id?' class="on"':''}><b>${esc(x.title||'')}</b>${x.why?`<span>${esc(x.why)}</span>`:''}${f.dish===x.id?'<em class="subj-by">Chosen</em>':by(x)}</li>`).join('');
    const right=dishes?`<section><p class="subj-label">It could be</p><ul class="subj-dishes">${dishes}</ul></section>`:'';
    const said=sentence||dir,editing=st.editDish!==undefined;
-   const edit=editing?`<form class="subj-dishform" data-subj-dishform><label for="subj-dish">The dish, in your words</label><textarea id="subj-dish" rows="3" data-subj-dishtext>${esc(st.editDish)}</textarea><div class="subj-actions"><button type="submit" class="pri">Keep it</button><button type="button" class="${CQ} v2-ghost" data-subj-dishcancel>Cancel</button></div></form>`
+   const edit=editing?`<form class="subj-dishform" data-subj-dishform><label for="subj-dish">The dish, in your words</label><textarea id="subj-dish" rows="3" data-subj-dishtext>${esc(st.editDish)}</textarea><div class="subj-actions"><button type="submit" class="${gathering()?CP+' ':''}pri">Keep it</button><button type="button" class="${CQ} v2-ghost" data-subj-dishcancel>Cancel</button></div></form>`
     :`<p class="subj-label">The dish, in your words</p>${said?`<blockquote class="subj-quote big">${esc(said)}</blockquote>`:`<p class="subj-quiet">Not said yet.</p>`}<div class="subj-actions">${mag()?'':`<a class="${CB} subj-btn" data-subj-handoff="dishChange" href="${handoffHref('direction',form)}" title="Opens Direction in Advanced">Say it again</a>`}${mag()?'':`<button type="button" class="${CP} subj-btn pri" data-subj-borrow="simmer" data-subj-covers="board dishChange dishWrite">Open the Simmer board</button>`}<button type="button" class="${CB} subj-btn" data-subj-dishedit>${said?'Edit':'Write it'}</button><span class="subj-sp"></span>${out('board',form,'subj-btn').replace('</a>',icon('right')+'</a>')}</div>`;
    return (rec('board')===undefined?reading():'')+waitsFor(s,steps)+((left||right)?`<div class="subj-sim">${left?`<div>${left}</div>`:''}${right?`<div>${right}</div>`:''}</div>`:'')+`<div class="subj-named">${edit}</div>`;
   }
@@ -1198,9 +1213,11 @@
   function toolSlides(s,form,steps=[]){
    const p=planOf(form),fmt=Object.keys(p?.layouts||{})[0]||'carousel',frames=p?.layouts?.[fmt]?.frames||[];
    const strip=frames.length?`<ol class="subj-strip" data-subj-strip="${esc(p.id)}" data-format="${esc(fmt)}">${frames.map((fr,i)=>`<li><div class="subj-frame" data-frame="${i}" data-tall="${fmt==='story'||fmt==='reel'?1:0}"></div><small>${i+1} · <b data-code="${esc(fr.templateId)}">${esc(codeMap?.get?.(fr.templateId)||fr.templateId)}</b></small></li>`).join('')}</ol>`:'';
-   const say=p&&p.chosen?`<form class="subj-say" data-subj-sayform><label for="subj-say">Say the codes</label><div><input id="subj-say" data-subj-say value="${esc(st.sayLine)}" placeholder="use C1, 2 and 5" autocomplete="off" spellcheck="false"><button type="submit">Use them</button></div></form>`:'';
+   const say=p&&p.chosen?`<form class="subj-say" data-subj-sayform><label for="subj-say">Say the codes</label><div><input id="subj-say" data-subj-say value="${esc(st.sayLine)}" placeholder="use C1, 2 and 5" autocomplete="off" spellcheck="false"><button type="submit"${gathering()?` class="${CB}"`:''}>Use them</button></div></form>`:'';
    if(rec('planRecords')!==undefined&&!frames.length)return (p?.chosen?'':waitsFor(s,steps))+waitingCarousel(form,p?.chosen?'An assistant lays the slides out from the story you chose.':'The slides wait for a story to be chosen.','slides');
-   return (rec('planRecords')===undefined?reading():'')+strip+say+`<div class="subj-actions">${studio(form)}${igAdvanced(form)}</div>`;
+   // The look belongs to the slides: version three has no header to keep it in.
+   const look=gathering()?`<button type="button" class="${CB} subj-btn" data-subj-look aria-haspopup="dialog">${st.standing.look?'Change the look, '+esc(lookName(st.standing.look)):'Choose a look'}</button>`:'';
+   return (rec('planRecords')===undefined?reading():'')+strip+say+`<div class="subj-actions">${studio(form)}${look}${igAdvanced(form)}</div>`;
   }
   /** An older Outputs carousel: version two's studio shows it read only; changing it is still done in Advanced. */
   function toolOutputSlides(s,form){
@@ -1212,7 +1229,7 @@
    if(!y)return (rec('desk')===undefined?reading():'')+borrowed('consent','desk')+links(out('desk',form));
    const STATE={'not-asked':'Not asked','asked':'Asked','yes':'Said yes','yes-with-changes':'Said yes, with changes','no':'Said no'};
    const people=(y.people||[]).map(p=>{const state=p.consent?.state||'not-asked',draftable=state==='not-asked'&&!p.request;
-    return `<li><div class="subj-person"><span><b>${esc(p.name)}</b><small>${esc((p.appears||[]).join(', '))}</small></span><em class="subj-by" data-state="${esc(state)}">${esc(p.request&&state==='not-asked'?'Request drafted':STATE[state]||state)}</em></div>${draftable?`<form class="subj-draft" data-subj-draftform="${esc(p.id)}"><label for="subj-draft-${esc(p.id)}">Draft the request to ${esc(p.name)}</label><textarea id="subj-draft-${esc(p.id)}" rows="3" data-subj-draft="${esc(p.id)}">${esc(st.drafts[p.id]||'')}</textarea><button type="submit">Save the draft</button></form>`:''}</li>`;}).join('');
+    return `<li><div class="subj-person"><span><b>${esc(p.name)}</b><small>${esc((p.appears||[]).join(', '))}</small></span><em class="subj-by" data-state="${esc(state)}">${esc(p.request&&state==='not-asked'?'Request drafted':STATE[state]||state)}</em></div>${draftable?`<form class="subj-draft" data-subj-draftform="${esc(p.id)}"><label for="subj-draft-${esc(p.id)}">Draft the request to ${esc(p.name)}</label><textarea id="subj-draft-${esc(p.id)}" rows="3" data-subj-draft="${esc(p.id)}">${esc(st.drafts[p.id]||'')}</textarea><button type="submit"${gathering()?` class="${CB}"`:''}>Save the draft</button></form>`:''}</li>`;}).join('');
    const reasons=(y.release?.reasons||[]).length&&!(y.people||[]).length?`<ul class="subj-list">${y.release.reasons.map(r=>`<li>${mark('todo')}<span>${esc(r)}</span></li>`).join('')}</ul>`:'';
    return borrowed('consent','desk')+(people?`<ul class="subj-people">${people}</ul>`:'')+reasons+links(out('desk',form));
   }
@@ -1220,7 +1237,7 @@
   function toolPublish(s,steps,form){
    const need=['yes','check','slides','posttext'].map(id=>steps.find(x=>x.id===id)).filter(Boolean);
    const rows=need.map(t=>{const tv=stepView(t);return `<li>${tv.mark?mark(tv.mark):'<i class="subj-reading" aria-hidden="true"></i>'}<span>${esc(t.name)}</span><button type="button" class="subj-link" data-subj-step="${esc(t.id)}">Open${icon('chev')}</button></li>`;}).join('');
-   const posting=['instagram','post'].includes(form?.kind)?`<p class="subj-quiet">Posting is not connected.</p>`:'';
+   const posting=!gathering()&&['instagram','post'].includes(form?.kind)?`<p class="subj-quiet">Posting is not connected.</p>`:'';
    const reader=/^out:/.test(form?.key||'')&&['article','carousel'].includes(form.kind)?borrowed('audience','audience',form.id):'';
    return (rows?`<ul class="subj-waitl">${rows}</ul>`:'')+posting+reader+links(out('outputs',form),out('audience',form));
   }
@@ -1283,6 +1300,7 @@
   /** Reading the proof (transcript-check.id) holds a writer lock only for the length of that one read and leaves the transcript's mapping in place; recordings.source (Adrian only) then keeps it as a source. */
   const keepTranscript=job=>act(['recordings','tree','brief'],async()=>{let kept;try{const check=await v2.call('transcript-check.id',{id:job});kept=await v2.call('recordings.source',{jobId:job,expected:check.expected});}catch(error){throw new Error(sourceRefusal(error));}await keepWithSubject(kept?.source?.id);v2.ui.say('The transcript is now one of your sources.',{tone:'good'});});
   function openStep(sid,from=null){
+   if(gathering()){const {form,steps}=current(),s=steps.find(x=>x.id===sid),to=s&&stepHref(s,form);if(to){root.location.assign(to);return;}}
    const list=!!from?.closest?.('.subj-row');// asked now: painting replaces the row he pressed
    if(gathering()){setZoom(sid);return;}
    if(st.zoom)setZoom(null);
@@ -1295,6 +1313,7 @@
   /** He chose another form: its own next step opens (his act, so it may move the open step). */
   function chooseFormByKey(key){
    const f=(st.standing?.forms||[]).find(x=>x.key===key);if(!f)return;
+   if(gathering()){st.form=key;st.open='have';remember();paintNow();intake.focus();return;}
    st.form=key;st.open=firstOpen(stepsOfForm(st.standing,f),f);if(st.open)need(st.open);remember();paintNow();$(`[data-subj-form="${cssq(key)}"]`)?.focus();
   }
   page.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches?.('[data-subj-src]')){e.preventDefault();e.target.click();return;}if(e.key==='Escape'&&st.reader&&e.target.closest?.('[data-subj-reader]')){e.preventDefault();e.stopPropagation();const s=st.reader.sec;st.reader=null;paintNow();secOf(s)?.querySelector('h2')?.focus({preventScroll:true});return;}if(e.key==='Escape'&&st.zoom&&!(cf.job&&e.target.closest?.('[data-cs-confirm]'))){e.preventDefault();setZoom(null);return;}if(e.key==='Escape'&&cf.job&&cf.state!=='busy'&&e.target.closest?.('[data-cs-confirm]')){e.preventDefault();e.stopPropagation();closeConfirm();}});
@@ -1331,7 +1350,7 @@
   async function act(keys,run){st.busy=true;page.setAttribute('aria-busy','true');try{await run();cs.reset();for(const k of keys)if(st.rec[k]!==undefined)ask(k,true);await refresh();}catch(error){v2.ui.say(error?.message||'That could not be done. Nothing was changed.',{tone:'bad'});}finally{st.busy=false;page.removeAttribute('aria-busy');}}
 
   function addForm(){
-   const kinds=addable(st.standing.facts,st.standing.forms);
+   const kinds=addable(st.standing.facts,st.standing.forms).filter(k=>!(gathering()&&k.unbuilt));// version three shows only what can be made
    const body=`<p class="subj-quiet">Each form brings its own steps and your template for it.</p><div class="subj-kinds">${kinds.map(k=>`<button type="button" data-subj-make="${k.kind}"${k.ready?'':` disabled aria-describedby="subj-why-${k.kind}"`}><b>${esc(k.name)}</b>${k.to?`<small>for ${esc(k.to)}</small>`:''}<span>${esc(k.what)}</span>${k.unbuilt?'':`<em>Needs: ${esc(k.needs)}</em>`}${k.ready?'':`<em class="why" id="subj-why-${k.kind}">${esc(k.why)}</em>`}</button>`).join('')}</div>`;
    const sheet=v2.ui.sheet({title:'What else will this be?',body});sheet.el.classList.add('subj-sheetdlg');
    sheet.body.addEventListener('click',async e=>{const b=e.target.closest('[data-subj-make]');if(!b||b.disabled)return;b.disabled=true;
@@ -1361,6 +1380,24 @@
    return 'out:'+(r?.view?.output?.id||r?.receipt?.operationId);
   }
 
+  // ---------- version three's one column: what its steps are told from ----------
+  /** Words to hear again that have a page of their own, for this subject's recordings. null until that is read. */
+  function hears(){
+   const w=rec('wordChecks'),m=material();if(w===undefined||!m)return null;
+   const mine=new Set(m.items.filter(x=>x.kind==='recordings').map(x=>x.transcriptState?.jobId||x.recordingId).filter(Boolean));
+   return ok(w)?(w.recordings||[]).filter(r=>mine.has(r.jobId)&&r.open).reduce((n,r)=>n+r.open,0):0;
+  }
+  /** The address of a step that has a screen of its own; '' for one that opens over the page. */
+  function stepHref(s,form){
+   if(form?.kind==='article'&&s.id==='words')return v2.href('write/:id',{id},{piece:pieceFor(form)});
+   if(form?.kind==='article'&&s.id==='check')return v2.href('check/:id',{id},{piece:pieceFor(form)});
+   if(form?.kind==='instagram'&&s.id==='posttext'&&laidOut(form))return v2.href('slides/:id',{id:form.id});
+   return '';
+  }
+  function columnSteps(){
+   const s=st.standing,{form}=current(),forms=s?.forms||[],board=ok(rec('board'))?rec('board'):null,d=rec('direction');
+   return {form,forms,apart:tellApart(forms),steps:s?stepsOfForm(s,form):[],o:{magazine:mag(),place:!!ids().bindingId,drawn:laidOut(form),hears:hears()||0,photos:s?.facts?.material?.photos||0,next:form?form.next:s?.next,sentence:sentenceOf(board,ok(d)&&!mag()?d:null)}};
+  }
   const jobNow=job=>(ok(rec('recordings'))?rec('recordings').jobs||[]:[]).find(j=>j.id===job);
   // ---------- a transcript, read and put to use (version three's subject-transcript.js; version two does not load it) ----------
   /** The transcript's own row in what Check can use: the one kept with this subject from this recording. */
@@ -1383,9 +1420,12 @@
   const useTranscript=job=>putToUse(job).catch(error=>v2.ui.say(error?.message||'That could not be done. Nothing was changed.',{tone:'bad'}));
   const reader=root.ArSubjectTranscript&&root.ArSubjectIntake?root.ArSubjectTranscript.create({v2,page,signal:ctx.signal,subject:()=>st.standing?.title||'the subject',job:jobNow,title:job=>material()?.items.find(x=>x.id===jobNow(job)?.sourceId)?.title||jobNow(job)?.story||'',
    stage:stageOf,use:putToUse,changed:()=>{},closed:job=>{void afterTranscript(job).then(()=>{if(gathering()&&!st.zoom&&!ctx.signal.aborted&&!reader.job&&(document.activeElement===document.body||!document.activeElement))intake.backTo(job);});if(gathering()&&!st.zoom)intake.backTo(job);else focusSoon(`[data-cs="open"][data-job="${cssq(job)}"],[data-cs-confirmed]`);}}):null;
-  const intake=root.ArSubjectIntake&&typeof v2.upload==='function'?root.ArSubjectIntake.create({v2,page,signal:ctx.signal,id,standing:()=>st.standing,items:()=>material()?.items||null,jobs:()=>ok(rec('recordings'))?rec('recordings'):null,
+  const intake=root.ArSubjectIntake&&root.ArSubjectSteps&&typeof v2.upload==='function'?root.ArSubjectIntake.create({v2,page,signal:ctx.signal,id,standing:()=>st.standing,items:()=>material()?.items||null,jobs:()=>ok(rec('recordings'))?rec('recordings'):null,
    stage:stageOf,look:job=>cf.looks.get(job)||null,again:keys=>Promise.all(keys.map(k=>ask(k,true))),refresh,
-   openStep:sid=>setZoom(sid),readTranscript:job=>reader.open(job),useTranscript,addForm}):null;
+   openStep:sid=>setZoom(sid),readTranscript:job=>reader.open(job),useTranscript,addForm,
+   steps:columnSteps,href:s=>stepHref(s,current().form),magazine:()=>mag()?handoffRaw('material',null):null,
+   settled:()=>rec('board')!==undefined&&rec('direction')!==undefined&&(hears()!==null||!columnSteps().steps.some(x=>x.id==='transcript'&&x.state==='flag'))}):null;
+  intake?.show(true);
   // First paint comes from the one command; the look's name and his direction sentence follow, each from one read.
   call('looks',{}).then(r=>{if(!ok(r)||ctx.signal.aborted)return;st.looks=r.looks||[];st.look=new Map(st.looks.map(l=>[l.id,l.name]));paintNow();});
   ask('direction');ask('board');

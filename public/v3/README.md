@@ -37,11 +37,15 @@ piece. Version two's files are not changed.
 
 **Home** (route ``, the app's own address) is version three's own too: `screens/home.js` and `home.css`, listed in `index.html` in place of version two's two Home files. It is a copy of version two's Home (the same commands through `v2.call`, the same sections, controls and wording, and the same `v2.shared.home`) in the approved look: every class is `h3-`, every rule in `home.css` starts with `.v3-home`, the Needs you panel, each desk card and each folder group are paper, navigation is plain text with a line under the chosen one, Move up and Move down are always drawn, a desk card with no cover picture has no cover block, and the Needs you panel is tighter on a phone. Home keeps one key of its own on the device, `ar-v3-home-covers`: a JSON list of the ids of the desk subjects that had a cover picture last time (ids only, every read and write in try/catch), so a desk card keeps its cover block from first paint and the page does not jump when the covers arrive; when the covers have been read the list is updated to match. It never reads or writes version two's keys (the grouping and view choice, `ar-create-v2-home`, is shared on purpose). Test: `tests/v3-home.test.mjs`.
 
-**A subject before it has a form.** The subject page is version two's file, with one part of version three's own in front of it:
-`screens/subject-intake.js` and `subject-intake.css`, loaded before and after version two's. Until a form is chosen the page is one
-card, What you have. Files dropped anywhere on it go whole through `v2.upload` (the frame's one name version two lacks),
-attach to the subject, and are written out or read without another press; each row says where its file is, from the app's
-own records. Once there is a form, version two's page is shown as before.
+**A subject is one column.** The subject page is version two's file, with version three's own page in front of it:
+`screens/subject-intake.js` and `subject-intake.css`, loaded before and after version two's, for every subject. It shows What
+you have, what is done (each with its result), the one thing that needs him (the only filled button and the only warm edge),
+and the rest in a line. `screens/subject-steps.js` decides which step is which, from the states `subject.standing` gives: a
+step whose work is done in Advanced or the Magazine is never the one, and is named in one quiet line. A step opens over the
+page with version two's own tool for it; version two's rail, header and second column are not shown.
+Files dropped anywhere on the page go whole through `v2.upload` (the frame's one name version two lacks), attach to the
+subject, and are written out or read without another press; each row says where its file is, from the app's own records. A
+Magazine story keeps its material in the Magazine, so its card counts what is there and links to it.
 
 **Reading a transcript.** `screens/subject-transcript.js` and `subject-transcript.css` draw it over the subject's page, with or
 without a form. He hears a passage, types over a wrong word, names a voice in place, and presses Use this transcript once. That
