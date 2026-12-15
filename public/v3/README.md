@@ -67,7 +67,7 @@ line, and Write joins by reading the same property.
 **Check** (`check/:id`) is version three's own: `screens/check.js` and `check.css`, in place of version two's two Check
 files. It is a copy of version two's Check with the same machinery (`study-draft.check.get` and `.post`,
 `current-work.read`, `study-ai.read`, `/lib/decision-coverage.js`, `consent.desk`, the Sources list from the subject
-screen, the change stream; it saves a check and nothing else). The page is the same Lora sheet as Read. The findings
+screen, the change stream; looking saves a check and nothing else). The page is the same Lora sheet as Read. The findings
 column keeps its place beside it (352 wide; above the page on a phone) and everything in it is one piece of paper drawn
 by one function, `v2.shared.check.item({title, quiet, need, label, words, says, more, acts, now, attrs})`: a title, one
 quiet line, then his or someone's words in Lora under a quiet label, a plain sentence, and at most one row of buttons
@@ -77,6 +77,17 @@ date", "Could not check yet"); the paper with the accent edge is the one waiting
 check covers the saved words) or the finding he pressed. One quiet sentence at the foot says what Check does not judge.
 The bar keeps only the saved status; an assistant's "Opened as ..." note is the status's title and is not shown on the
 page.
+
+**His sentence beside what was said.** When a quote is not found word for word, `screens/check-words.js` looks for the
+nearest words one voice says in the recordings he put in use (`study-draft.quote-link.places`) and the finding opens with
+both: "What you wrote" and "What was said", only the differing words marked. "Use the recording's words" puts exactly the
+words he was shown in place of his (`study-draft.save`, with Undo), ties them to their moment as a line placed in Write
+is, and checks again. "Keep mine" remembers the quote as he wrote it (`study-draft.check.keep`, his alone): it is folded
+away as kept, here and on the subject, until he changes it or presses "Look at it again". "Hear it" plays the moment.
+One finding is open at a time. Only words inside quote marks are compared, capitals and punctuation are not differences,
+and with less than half the words in common nothing is shown beside his: no likeness is guessed. The check copy of a
+transcript leaves out the app's own line markers, so a quote of two lines said in a row is found. Tests:
+`tests/v3-check-words.test.mjs` and `tests/v3-check-both.browser.mjs`.
 
 Check's plain titles never claim more than the app knows. Pressing "Check it now" compares quoted words with the sources
 kept for the piece, letter for letter, and looks for a quote split in two; the paper says exactly that. The decisions in

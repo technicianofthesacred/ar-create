@@ -8,7 +8,7 @@ import {syntheticHome} from '../scripts/demo.mjs';
 import {createServer} from '../runtime/server.mjs';
 import {fillDemo,CHECKED} from '../scripts/demo-fill.mjs';
 
-// Version three's Check (public/v3/screens/check.js and check.css), step 6 of the approved designs: plain words, on paper.
+// Version three's Check (public/v3/screens/check.js, check-words.js and check.css), step 6 of the approved designs: plain words, on paper.
 // The page is the same Lora sheet as Read; the findings column keeps its place, and every thing in it is one piece of
 // paper drawn by one function (a title, one quiet line, at most one row of buttons), in his language, with no pills and
 // no system words, and no title that claims more than the app knows. It is a copy of version two's Check, so the same
@@ -268,7 +268,7 @@ test('pressing Check it now posts the revision he read with an operation id, the
  const find=doc.querySelector('[data-find]');
  assert.ok(find.classList.contains('ck3-item'),'a finding is a paper like any other');
  assert.equal(find.querySelector('h3').textContent,'A quote is not in your source');assert.equal(find.querySelector('.ck3-words').textContent,'Altered words.');assert.match(find.textContent,/were not found in your source, word for word/);
- assert.deepEqual([...find.querySelectorAll('.ck3-acts button')].map(b=>b.textContent),['Show it on the page']);
+ assert.deepEqual([...find.querySelectorAll('.ck3-acts button')].map(b=>b.textContent),['Show it on the page','Keep mine']);
  assert.doesNotMatch(doc.querySelector('.ck3-col').textContent,/Not built yet/,'no box for what is not built');
  assert.equal(doc.querySelector('[data-ck-p="p2"]').dataset.flag,'true','the paragraph the check pointed at is flagged in the margin');
  assert.ok(!find.classList.contains('ck3-now'));
@@ -535,6 +535,8 @@ test('Check follows the system: sizes from the master file, weights 400 and 600,
  assert.doesNotMatch(js,/SpeechRecognition|webkitSpeech|getUserMedia/,'no speech');
  assert.doesNotMatch(css,/#[0-9a-fA-F]{3,8}\b|rgba?\(/,'only the app\'s colour tokens');
  assert.doesNotMatch(js,/study-draft\.save|study-ai\.(accept|reject|finish)|localStorage\.(set|remove)Item|document-study/,'it writes no words and keeps no record');
+ // the one change to his words is check-words.js's, and it is made by his press on one finding, never by looking
+ const both=read('public/v3/screens/check-words.js');assert.deepEqual([...both.matchAll(/v2\.call\('([^']+)'/g)].map(m=>m[1]),['study-draft.quote-link.places','study-draft.save','study-draft.quote-link.post']);assert.equal(js.split('cw.use(').length,2);assert.match(js,/act==='use'\)void use\(/);assert.doesNotMatch(both,/\u2014|\bfetch\s*\(|localStorage/);
  assert.doesNotMatch(js,/notBuilt|Not built yet/,'no "Not built yet" box: a real button to where it can be done, or nothing');
  // every rule, including each one inside an @media or @layer block
  const selectors=[];
