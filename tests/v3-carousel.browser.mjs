@@ -88,10 +88,10 @@ await check('what he types for the caption is saved and copied as typed, and is 
 await check('Save the pictures saves what is on the screen, numbered in order, shows where, and opens the folder; a change afterwards is said', async () => {
   const {p, ctx, errors} = await page('/carousel/' + car); await settled(p); await p.getByRole('button', {name: 'Save the pictures'}).click(); await p.getByText('4 pictures saved, 01.png to 04.png.').waitFor({timeout: 120000});
   const folder = await p.locator('.car-path').innerText(); assert.deepEqual(fs.readdirSync(folder).sort(), ['01.png', '02.png', '03.png', '04.png']);
-  // How far apart two pictures are, drawn at the same size: 0 is the same, 255 is black against white.
+  // How far apart two pictures are, drawn at the same size, inside the page's own rounded edge: 0 is the same, 255 is black against white.
   const apart = (shot, file) => p.evaluate(async ([a, b]) => {
     const one = async d => {const i = new Image(); i.src = 'data:image/png;base64,' + d; await i.decode(); return i;}, [x, y] = [await one(a), await one(b)], w = x.width, h = x.height;
-    const pixels = i => {const c = new OffscreenCanvas(w, h).getContext('2d'); c.imageSmoothingQuality = 'high'; c.drawImage(i, 0, 0, w, h); return c.getImageData(0, 0, w, h).data;}, m = pixels(x), n = pixels(y); let sum = 0; for (let i = 0; i < m.length; i++) sum += Math.abs(m[i] - n[i]); return sum / m.length;
+    const pixels = i => {const c = new OffscreenCanvas(w, h).getContext('2d'); c.imageSmoothingQuality = 'high'; c.drawImage(i, 0, 0, w, h); return c.getImageData(6, 6, w - 12, h - 12).data;}, m = pixels(x), n = pixels(y); let sum = 0; for (let i = 0; i < m.length; i++) sum += Math.abs(m[i] - n[i]); return sum / m.length;
   }, [shot.toString('base64'), fs.readFileSync(path.join(folder, file)).toString('base64')]);
   for (let i = 0; i < 4; i++) {
     await slide(p, i).scrollIntoViewIfNeeded(); const shot = await p.locator('.car-view').nth(i).screenshot(), name = n => '0' + (n + 1) + '.png', own = await apart(shot, name(i)); assert.ok(own < 4, `slide ${i + 1} differs from its picture by ${own}`);
