@@ -14,7 +14,7 @@
 .subj-tr-row{--lead:calc(var(--size-reading)*var(--lh-page));display:grid;grid-template-columns:84px minmax(0,1fr);column-gap:var(--s3);margin-left:-10px;padding:var(--s2) 0}
 .subj-tr-row:has(.subj-tr-who){margin-top:var(--s3)}
 .subj-tr-row:first-child{margin-top:0}
-.subj-tr-who{grid-column:2;display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2);min-height:var(--ctl-h);font-weight:600;color:var(--fg-soft)}
+.subj-tr-who{grid-column:2;display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2);min-height:var(--ctl-h);margin-bottom:var(--s1);font-weight:600;color:var(--fg-soft)}/* the room under a name is always there, so the box that names it never touches the words and nothing moves when it opens */
 .subj-tr-who.none{color:var(--fg-accent)}
 .subj-tr-who input{width:220px;min-width:0;margin-left:-11px}
 .subj .subj-tr .subj-tr-play{grid-column:1;align-self:start;width:100%;margin-block:calc((var(--lead) - var(--ctl-h))/2)}

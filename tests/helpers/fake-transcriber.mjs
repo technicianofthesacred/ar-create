@@ -26,7 +26,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   report('transcribe','running',{completed:i,total:of});
   put('speech-chunks/'+String(i).padStart(6,'0')+'.json',{start:total*i/of,end:total*(i+1)/of,result:{}});await wait(say().pace||0);
  }
- const segments=say().segments,result={language:'en',speakers:[...new Set(segments.map(s=>s.speaker))].map(id=>({id,name:null})),segments,metadata:{duration_seconds:total,review:{status:'unreviewed'},synthetic:true,warnings:[]}};
+ const segments=say().segments,result={language:'en',speakers:[...new Set(segments.map(s=>s.speaker).filter(Boolean))].map(id=>({id,name:null})),segments,metadata:{duration_seconds:total,review:{status:'unreviewed'},synthetic:true,warnings:[]}};
  put('transcript.json',result);put('transcript.txt',segments.map(s=>s.text).join('\\n')+'\\n');report('complete','done');
 })();
 `;
