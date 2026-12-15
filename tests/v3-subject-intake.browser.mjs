@@ -51,11 +51,11 @@ await check('with the writing out not running the row needs him, and Try again f
 let first;
 await check('one drop: every file has a row within a second, and each becomes ready with no further press', async () => {
   first = await subject('Straw over the rows'); const {p, ctx, cdp, errors} = await open(first);
-  assert.equal(await p.locator('[data-in-sub]').textContent(), 'Nothing added yet.'); await clean(p);
+  assert.equal(await p.locator('[data-in-sub]').textContent(), 'Nothing added yet'); await clean(p);
   const at = Date.now(); await drop(cdp, [talk, ...photos, pdf, word, note]);
   await p.waitForFunction(() => document.querySelectorAll('.subj-in-row').length === 5, null, {timeout: 1000}); assert.ok(Date.now() - at < 1500);
   await tally(p, 'All 5 ready');
-  assert.deepEqual((await rows(p)).map(r => [r.name, r.say]), [['Mrs. Oda in the shaded garden', 'Recording, 48 minutes. Written out, two voices'], ['6 photographs', 'Ready'], ['Letter from the co-op', 'Word file. Read'], ['Shading methods', 'PDF, 2 pages. Read'], ['Notes from the train home', 'Note. Ready']]);
+  assert.deepEqual((await rows(p)).map(r => [r.name, r.say]), [['Mrs. Oda in the shaded garden', 'Recording, 48 minutes. Written out, two voices'], ['6 photographs', 'IMG_1, and five more'], ['Letter from the co-op', 'Word file'], ['Shading methods', 'PDF, 2 pages'], ['Notes from the train home', 'Note']]);
   assert.equal(await p.locator('[data-in-sub]').textContent(), '1 recording, 6 photographs, 2 documents, 1 note');
   assert.match(await p.locator('[data-in-now]').innerText(), /48 minutes, two voices\..*Speaker 1, at the start\s+The straw goes on twenty days/s);
   await clean(p); assert.deepEqual(errors, []);
@@ -75,10 +75,10 @@ await check('nothing added from the page is left unused: every file is one of th
 });
 await check('files held over the page change its words and colour, and no measure', async () => {
   const {p, ctx, cdp} = await open(await subject('Held over'));
-  const size = () => p.evaluate(() => ['.subj-in-card.first', '.subj-in-drop', '.subj-in-drop .subj-in-acts'].map(s => {const r = document.querySelector(s).getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round);}));
+  const size = () => p.evaluate(() => ['.subj-in-card.first', '.subj-in-none', '.subj-in-none button'].map(s => {const r = document.querySelector(s).getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round);}));
   const before = await size(); await drag(cdp, 'dragEnter', photos); await drag(cdp, 'dragOver', photos);
-  assert.equal(await p.locator('[data-in-dropt]').textContent(), 'Let go to add 6 files'); assert.equal(await p.locator('[data-in-dropd]').textContent(), 'They go into Held over.'); assert.deepEqual(await size(), before);
-  await drag(cdp, 'dragCancel', photos); await p.waitForFunction(() => document.querySelector('[data-in-dropt]').textContent === 'Drop your files here');
+  assert.equal(await p.locator('[data-in-hint]').textContent(), 'Let go to add 6 files'); assert.deepEqual(await size(), before);
+  await drag(cdp, 'dragCancel', photos); await p.waitForFunction(() => document.querySelector('[data-in-hint]').textContent === 'or drop them anywhere on this page');
   for (const b of await p.locator('.subj-in button:visible').all()) {const was = await b.boundingBox(); await b.hover(); assert.deepEqual(await b.boundingBox(), was);}
   await ctx.close();
 });
@@ -109,7 +109,7 @@ await check('a folder with folders in it, the same file twice, a scan, and a kin
 await check('a link or a note goes in from the card itself', async () => {
   const {p, ctx} = await open(await subject('A thought')); await p.getByRole('button', {name: 'Link or note'}).click();
   await p.getByLabel('Paste a link, or write a note').fill('Why twenty days, and not nineteen?'); await p.getByRole('button', {name: 'Add', exact: true}).click(); await tally(p, 'Ready');
-  assert.equal((await rows(p))[0].say, 'Note. Ready'); await p.locator('[data-in-form]').waitFor({state: 'hidden'});
+  assert.equal((await rows(p))[0].say, 'Note'); await p.locator('[data-in-form]').waitFor({state: 'hidden'});
   await p.getByRole('button', {name: /^Open/}).click(); assert.match(await p.locator('dialog.subj-in-sheet').innerText(), /Why twenty days/); await ctx.close();
 });
 await check('no sideways scroll at any width; on a phone every control is at least 44 and the whole row opens', async () => {
@@ -189,10 +189,10 @@ await check('a line no voice was given is given one from its name, and the words
 const weighed = p => p.evaluate(() => {const i = document.createElement('i'); document.body.append(i); const col = v => {i.style.color = v; return getComputedStyle(i).color;}, ink = col('var(--ink)'), edge = col('var(--edge-accent)'); const all = [...document.querySelectorAll('.subj *')].filter(n => n.getClientRects().length && getComputedStyle(n).visibility !== 'hidden'), out = {filled: all.filter(n => n.matches('a,button') && getComputedStyle(n).backgroundColor === ink).map(n => n.textContent), edges: all.filter(n => parseFloat(getComputedStyle(n).borderTopWidth) && getComputedStyle(n).borderTopColor === edge).length, controls: all.filter(n => n.matches('a[href],button,input,select,textarea')).length}; i.remove(); return out;});
 await check('a subject with a form: one thing needs him, with one filled button; a step opens over the page and Back returns to it', async () => {
   const id = await subject('One next thing'), {p, ctx, cdp, errors} = await open(id);
-  assert.deepEqual(await weighed(p).then(w => [w.filled, w.edges]), [['Choose files'], 1], 'a new subject asks for his files');
+  assert.deepEqual(await weighed(p).then(w => [w.filled, w.edges]), [['Add files'], 1], 'a new subject asks for his files');
   await drop(cdp, [note]); await tally(p, 'Ready'); const scope = await scopeOf(id); await post('/api/study-draft/save', {...scope, expected: (await get('/api/study-draft/read' + query(scope))).expected, operationId: randomUUID(), operations: [{kind: 'insert', id: randomUUID(), beforeId: null, raw: 'The rows are dark by May.\n'}]});
-  await p.reload(); await p.waitForSelector('[data-in-now]:not([hidden])'); await p.locator('[data-in-then] [data-in=form]').click(); assert.doesNotMatch(await p.locator('dialog[open]').innerText(), /Not built/); await p.locator('dialog[open] button', {hasText: 'Article'}).first().click();
-  await p.waitForFunction(() => /What it will be\s*Article/.test(document.querySelector('[data-in-done]')?.textContent || ''), null, {timeout: 20000}); await p.waitForTimeout(800);
+  await p.reload(); await p.waitForSelector('[data-in-now]:not([hidden])'); await p.locator('[data-in-then] [data-in=form]').click(); assert.doesNotMatch(await p.locator('dialog[open]').innerText(), /Not built/); await p.locator('dialog[open] [data-subj-make=article]').click();
+  await p.waitForFunction(() => /What it will be\s*Add a form\s*Article/.test(document.querySelector('[data-in-done]')?.textContent || ''), null, {timeout: 20000}); await p.waitForTimeout(800);
   const w = await weighed(p); assert.equal(w.filled.length, 1, JSON.stringify(w)); assert.equal(w.edges, 1); assert.ok(w.controls < 20, String(w.controls)); await clean(p);
   assert.equal(await p.locator('.subj-steps:visible,.subj-head:visible').count(), 0, 'no rail and no second header');
   const then = p.locator('[data-in-then] [data-step=facts]'); await then.click(); await p.waitForSelector('.subj-step.zoomed'); assert.ok(await p.locator('.subj-in').evaluate(n => n.inert)); await clean(p);

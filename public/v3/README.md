@@ -40,9 +40,29 @@ piece. Version two's files are not changed.
 **A subject is one column.** The subject page is version two's file, with version three's own page in front of it:
 `screens/subject-intake.js` and `subject-intake.css`, loaded before and after version two's, for every subject. It shows What
 you have, what is done (each with its result), the one thing that needs him (the only filled button and the only warm edge),
-and the rest in a line. `screens/subject-steps.js` decides which step is which, from the states `subject.standing` gives: a
-step whose work is done in Advanced or the Magazine is never the one, and is named in one quiet line. A step opens over the
-page with version two's own tool for it; version two's rail, header and second column are not shown.
+and the rest in two labelled lines of quiet buttons ("Then", and "In Advanced" or "In the Magazine"). The subject's name is
+drawn as his title is in Write (Lora, 22). A row says what it is once ("Note", "Transcript"); its state is said only when it
+is not ready, because the head of the card already says "All 4 ready". What it will be shows its forms as plain-text tabs
+with a line under the one shown. Nothing added yet is one line of buttons. `screens/subject-steps.js` decides which step is
+which, from the states `subject.standing` gives: a step whose work is done in Advanced or the Magazine is never the one, and
+is named in the second line. Version two's rail, header and second column are not shown.
+
+**A step opened from the page** is one piece of paper of the page's own measure: the way back is the subject's name with an
+arrow, then the step's name, one sentence (`about` in `subject-steps.js`), version two's own tool for it, and its buttons under
+a hairline. The frame is drawn by version two's `subject.js` only when version three's page is in front (`gathering()`), and
+styled in `subject-intake.css`. A step that only links goes straight there: an older Carousel's slides open the slides screen.
+Photographs is version three's own tool, `screens/subject-photos.js`: it begins with the photographs the subject already has,
+as tiles to choose from, with the page's words ("Add photographs", "Choose from the Library", "Place them in the Article"). It
+works on the same collection as the existing workspace's tool, through the same commands (`study.photos`, `.select`, `.add`,
+`.update`, `.available`); nothing is saved, and the collection is not made, until he presses. Captions and credits are kept,
+under one quiet line. Placing them among the words is still the layout editor, which opens under the photographs.
+
+**Sheets opened from the page** (a thing he has, the photographs, Add a form) take the app's one sheet from `shell/sheet.css`
+(the step "Capture and every sheet"). `subject-intake.css` holds only what is inside them and their widths, and leans on that
+sheet's 20 of room at each side; it draws no sheet frame of its own, so until `sheet.css` is on the same branch these sheets
+keep version two's frame around the new contents. A note opens as his words in Lora with what it is beside the title;
+photographs open as a grid with their names; Add a form is one row for each form with one ordinary button ("Add"; a form he
+has says "You have this" and offers "Add another").
 Files dropped anywhere on the page go whole through `v2.upload` (the frame's one name version two lacks), attach to the
 subject, and are written out or read without another press; each row says where its file is, from the app's own records. A
 Magazine story keeps its material in the Magazine, so its card counts what is there and links to it.

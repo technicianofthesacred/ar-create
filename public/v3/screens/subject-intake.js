@@ -1,5 +1,5 @@
 /* A subject's page: everything he has, one card, and what each thing is doing; then what is done, the one thing that needs
-   him, and the rest in a line (which step is which is decided in subject-steps.js). Files are dropped anywhere
+   him, and the rest in two lines of quiet buttons (which step is which is decided in subject-steps.js). Files are dropped anywhere
    on the page (or chosen, recorded, pasted) and worked on without another press; a row says in plain words where each one
    is. Two halves, as in /v2/screens/subject.js, which mounts this: the pure half turns the records into rows and words (it
    also runs under node --test, tests/v3-subject-intake.test.mjs); the second half draws and listens.
@@ -65,7 +65,7 @@
  function documentRow(item){
   const d=item.document,what=documentName(item.rel_path)+(d?.pages?', '+plural(d.pages,'page'):'');
   if(!d)return {state:'idle',say:what+'. It has not been read yet.',act:'read'};
-  if(d.state==='read')return {state:'ready',say:what+'. Read'};
+  if(d.state==='read')return {state:'ready',say:what};
   return d.state==='failed'?{state:'needs',say:d.message,act:'read'}:{state:'kept',say:d.message};
  }
  const KIND_SAY={recording:'Recording',photo:'Photograph',note:'Note',link:'Link',other:'File'};
@@ -78,6 +78,8 @@
   return {state:'working',say:what+'. Adding it.',bar:up.sent};
  }
 
+ /** The photographs' one row, once they are all here: what it is, or the first by name and how many more. */
+ const photoSay=(photos,count)=>count===1?'Photograph':photos[0]?.title?photos[0].title+', and '+word(count-1)+' more':'Photographs';
  const ORDER=['recording','photo','document','link','note','other'];
  /** Every row of the card, in one fixed order so nothing moves when a file finishes: recordings, the photographs as one,
      documents, links, notes, anything else. `keys` gives a file that has just arrived the row it already had. */
@@ -87,8 +89,8 @@
   for(const item of items){
    const type=typeOf(item);
    if(type==='photo'){photos.push(item);continue;}
-   if(type==='transcript'){if(listed.has(item.recordingId))continue;rows.push({key:'s:'+item.id,type:'note',name:item.title,id:item.id,item,state:'ready',say:'Transcript. Ready'});continue;}
-   const part=type==='recording'?recordingRow(byJob.get(item.id),jobs?.capability,!!jobs):type==='document'?documentRow(item):type==='other'?{state:'kept',say:item.document?.message||'Kept as it is. The app cannot read this kind of file.'}:{state:'ready',say:KIND_SAY[type]+'. Ready'};
+   if(type==='transcript'){if(listed.has(item.recordingId))continue;rows.push({key:'s:'+item.id,type:'note',name:item.title,id:item.id,item,state:'ready',say:'Transcript'});continue;}
+   const part=type==='recording'?recordingRow(byJob.get(item.id),jobs?.capability,!!jobs):type==='document'?documentRow(item):type==='other'?{state:'kept',say:item.document?.message||'Kept as it is. The app cannot read this kind of file.'}:{state:'ready',say:KIND_SAY[type]};
    const job=byJob.get(item.id);
    rows.push({key:keys.get(item.id)||'s:'+item.id,type,name:item.title,id:item.id,item,...(job?{job:job.id}:{}),...part});
   }
@@ -100,7 +102,7 @@
   if(count){
    const moving=arriving.length>0&&coming.length>0,total=arriving.length,added=total-coming.length;
    rows.push({key:'photos',type:'photo',name:count===1?(photos[0]?.title||coming[0].title):plural(count,'photograph'),photos,count,
-    ...(moving?{state:'working',say:total===1?'Photograph. Adding it.':'Adding them: '+added+' of '+total+' done.',bar:total===1?true:(added+coming.reduce((n,u)=>n+(u.sent||0),0))/total}:{state:'ready',say:count===1?'Photograph. Ready':'Ready'})});
+    ...(moving?{state:'working',say:total===1?'Photograph. Adding it.':'Adding them: '+added+' of '+total+' done.',bar:total===1?true:(added+coming.reduce((n,u)=>n+(u.sent||0),0))/total}:{state:'ready',say:photoSay(photos,count)})});
   }
   const name=r=>String(r.name||'');
   return rows.sort((a,b)=>ORDER.indexOf(a.type)-ORDER.indexOf(b.type)||name(a).localeCompare(name(b),undefined,{numeric:true})||a.key.localeCompare(b.key));
@@ -136,7 +138,7 @@
  const listed=parts=>parts.length<2?parts.join(''):parts.length===2?parts.join(' and '):parts.slice(0,-1).join(', ')+', and '+parts.at(-1);
  /** Files he already had, said once for the whole drop. */
  const twice=names=>names.length===1?'“'+names[0]+'” is already here, so it was not added twice.':plural(names.length,'file')+' were already here, so they were not added twice.';
- const pure={twice,typeOfName,typeOf,minutes,recordingRow,documentRow,uploadRow,rowsOf,tally,contents,opening,asLink,noteName,listed,MAX};
+ const pure={photoSay,twice,typeOfName,typeOf,minutes,recordingRow,documentRow,uploadRow,rowsOf,tally,contents,opening,asLink,noteName,listed,MAX};
 
  // =====================================================================================================
  // Files on their way. Kept for the window, one list for each subject.
@@ -213,7 +215,7 @@
     <p class="subj-in-said" role="status" data-in-said></p></section>
    <section class="subj-in-card done" data-in-done hidden aria-label="Done"></section>
    <section class="subj-in-card now" data-in-now hidden aria-labelledby="subj-in-next"></section>
-   <p class="subj-in-then" data-in-then></p>
+   <div class="subj-in-then" data-in-then></div>
    <input type="file" multiple hidden data-in-files tabindex="-1" aria-hidden="true">`;
   page.prepend(el);
   const $=s=>el.querySelector(s),last=new Map(),S=root.ArSubjectSteps;let over=0,mode=null,timer=null,rows=[],lead=null,weights={done:[],later:[],away:[]};
@@ -224,9 +226,8 @@
 
   const firstIn=()=>!lead&&['next','todo',undefined].includes((deps.steps().steps||[]).find(x=>x.id==='have')?.state);
   function empty(){
-   return `<div class="subj-in-drop"><p class="t" data-in-dropt>Drop your files here</p><p class="d" data-in-dropd>Recordings, photographs, PDFs, Word files, notes or a whole folder. Anywhere on this page works.</p>
-     <div class="subj-in-acts">${b('files','Choose files',firstIn()?PRI:SEC)}${b('record','Record')}${b('word','Link or note')}</div></div>
-    <p class="subj-in-foot">Everything you add stays in this subject. Recordings are written out and documents are read without you asking.</p>`;
+   return `<div class="subj-in-none">${b('files','Add files',firstIn()?PRI:SEC)}${b('record','Record')}${b('word','Link or note')}<span data-in-hint>or drop them anywhere on this page</span></div>
+    <p class="subj-in-foot">Recordings, photographs, PDFs, Word files, notes or a whole folder. Recordings are written out and documents are read without you asking.</p>`;
   }
   const filled=()=>`<div data-in-rows role="list"></div><div class="subj-in-more">${b('files','Add files')}${b('record','Record')}${b('word','Link or note')}<span data-in-hint>or drop them anywhere on this page</span></div>`;
 
@@ -287,10 +288,14 @@
    const {form,forms,apart,o}=deps.steps(),early=['transcript','facts','dish'],step=s=>{const r=S.result(s,o);return did(r.title,r.say,into(s),r.words);};
    const heard=used.map(({r,s})=>did('The transcript',(many?r.name+(/[.?!]$/.test(r.name)?' ':'. '):'')+factsOf(r)+s.say,b('read','Open',QUIET,` data-job="${esc(r.job)}" aria-label="${esc('Open the transcript'+(many?': '+r.name:''))}"`))).join('');
    const done=weights.done.filter(s=>s.id!=='transcript'||!talks().length),magazine=deps.magazine();
-   const more=magazine?'':`<button type="button" class="${QUIET}" data-subj-add>Add a form</button>`,several=forms.length>1;
-   const pieces=!forms.length?'':several?did('What it will be',['','','Two','Three','Four','Five'][forms.length]?['','','Two','Three','Four','Five'][forms.length]+' pieces.':forms.length+' pieces.',more)+forms.map((f,i)=>{const on=f.key===form?.key;
-    return did(f.name,[f.to?'For '+f.to+'.':'',apart[i]?apart[i]+'.':'',on?'Its steps are shown here.':''].filter(Boolean).join(' '),on?'':`<button type="button" class="${QUIET}" data-subj-form="${esc(f.key)}" aria-label="${esc('Show the steps of '+f.name+(apart[i]?', '+apart[i]:''))}">Show</button>`);}).join(''):did('What it will be',forms[0].name+(forms[0].to?', for '+forms[0].to:'')+'.',more);
-   const html=heard+done.filter(s=>early.includes(s.id)).map(step).join('')+pieces+done.filter(s=>!early.includes(s.id)).map(step).join('');
+   const more=magazine?'':`<button type="button" class="${QUIET}" data-subj-add>Add a form</button>`;
+   // What it will be: its forms as plain tabs, the one shown underlined, and under them what is done of that one.
+   const tab=(f,i)=>{const on=f.key===form?.key,name=f.name+(apart[i]?', '+apart[i]:'');return `<button type="button" data-subj-form="${esc(f.key)}" aria-pressed="${on}"${on?' aria-current="true"':''}>${esc(name)}</button>`;};
+   const mine=done.filter(s=>!early.includes(s.id)),to=form?.to?'for '+form.to:'';
+   const first=s=>{const r=S.result(s,o),say=to&&r.say?r.say.replace(/[.?!]$/,'')+', '+to+'.':r.say;return did(r.title,say,into(s),r.words);};
+   const pieces=!forms.length?'':`<div class="subj-in-did"><div><h2 id="subj-in-be">What it will be</h2></div>${more}</div><nav class="subj-in-forms" aria-labelledby="subj-in-be">${forms.map(tab).join('')}</nav>`
+    +(mine[0]?.id==='words'?first(mine[0])+mine.slice(1).map(step).join(''):(to?`<p class="subj-in-for">${esc(to.charAt(0).toUpperCase()+to.slice(1))}.</p>`:'')+mine.map(step).join(''));
+   const html=heard+done.filter(s=>early.includes(s.id)).map(step).join('')+pieces;
    box.hidden=!html;put(box,html);
   }
   function paintNow(n){
@@ -304,17 +309,22 @@
    const open=opening(n.look);
    put(box,head+`<p class="body">${many}${esc(factsOf(n.row))}${n.changed?'It changed since you used it. Check reads the earlier words until you use it again.':'Read it through once. After that your quotes and Check rest on it.'}</p>${open?`<p class="words"><span>${esc(open.named?open.who+', at the start':open.who)}</span>${esc(open.text)}</p>`:''}<div class="subj-in-acts">${b('read','Read the transcript',PRI+' subj-in-wide',` data-job="${esc(n.row.job)}"`)}</div>`);
   }
+  /** Under the cards: what is going on, in a sentence; then two labelled lines of quiet buttons, what comes after the one
+      thing that needs him ("Then") and what is done in another place ("In Advanced", or "In the Magazine" for a story). */
   function paintThen(n){
-   const bare=deps.items()&&!rows.length,{form,o}=deps.steps(),go=s=>s.id==='form'?`<button type="button" data-in="form">${esc(S.phrase(s))}</button>`:deps.href(s)?`<a href="${esc(deps.href(s))}" data-step="${esc(s.id)}">${esc(S.phrase(s))}</a>`:`<button type="button" data-in="step" data-step="${esc(s.id)}">${esc(S.phrase(s))}</button>`;
+   const bare=deps.items()&&!rows.length,{form}=deps.steps(),at=s=>` data-step="${esc(s.id)}"`;
+   const go=s=>s.id==='form'?b('form',esc(S.label(s)),QUIET):deps.href(s)?link(deps.href(s),esc(S.label(s)),QUIET,at(s)):b('step',esc(S.label(s)),QUIET,at(s));
    const talkers=rows.filter(r=>r.type==='recording'),readAll=talkers.length&&talkers.every(r=>r.state==='kept'||r.state==='ready'&&deps.stage(r.job).state==='done');
    const coming=rows.some(r=>r.type==='recording'&&r.state!=='kept')&&!readAll&&n?.kind!=='read'&&n?.kind!=='use',has=weights.later.some(s=>s.id==='transcript');
    // The transcript is said from where its recordings stand; a subject with no recording has none to wait for.
    const later=weights.later.filter(s=>s.id!=='transcript'||s.state==='flag'||coming),first=!has&&(coming||!form&&bare)?[{id:'transcript',name:'The transcript'}]:[];
-   const parts=[...first,...later].map(go),away=weights.away.map(go),where=deps.magazine()?'the Magazine':'Advanced';
+   const parts=[...first,...later].map(go),away=weights.away.map(go),where=deps.magazine()?'In the Magazine':'In Advanced';
    const working=rows.some(r=>r.state==='working'),quiet=working&&!n,writing=rows.some(r=>r.type==='recording'&&r.state==='working');
    const now=!working?'':sending()?(quiet?'Nothing needs you yet. ':'')+'Keep this window open until everything is added. ':quiet?'Nothing needs you yet. This carries on if you leave the page'+(writing?', and the transcript appears here when it is made. ':'. '):'';
-   const asks=deps.standing()?.asks||0,cap=html=>html.replace(/>([a-z])/,(m,c)=>'>'+c.toUpperCase());
-   put($('[data-in-then]'),(now?`<span>${now}</span>`:'')+(asks?`<span><a href="#/needs-you">${plural(asks,'question')}</a> about this subject ${asks===1?'is':'are'} waiting for you.</span>`:'')+(parts.length?`<span>Then: ${listed(parts)}.</span>`:!n&&form&&!working&&!rows.some(r=>r.state==='needs')?'<span>'+(asks?'Nothing else here needs you.':away.length?'Nothing here needs you.':'Everything is done.')+'</span>':'')+(away.length?`<span data-in-away>${cap(listed(away))} ${away.length===1&&!/^the facts$/.test(S.phrase(weights.away[0]))&&!['photos','words','slides'].includes(weights.away[0].id)?'is':'are'} done in ${where}.</span>`:''));
+   const asks=deps.standing()?.asks||0,line=(name,list,more='')=>list.length?`<div class="subj-in-line"${more}${deps.magazine()?' data-wide':''}><span>${name}</span>${list.join('')}</div>`:'';
+   put($('[data-in-then]'),(now?`<p>${now}</p>`:'')+(asks?`<p><a href="#/needs-you">${plural(asks,'question')}</a> about this subject ${asks===1?'is':'are'} waiting for you.</p>`:'')
+    +(!parts.length&&!n&&form&&!working&&!rows.some(r=>r.state==='needs')?'<p>'+(asks?'Nothing else here needs you.':away.length?'Nothing here needs you.':'Everything is done.')+'</p>':'')
+    +line('Then',parts,' data-in-later')+line(where,away,' data-in-away'));
   }
   /** A Magazine story keeps its material in the Magazine: what is there, counted, and the way to it. */
   function kept(){
@@ -333,7 +343,7 @@
    rows=magazine?[]:rowsOf({items:items||[],jobs,uploads:store.uploads,keys:store.keys});
    lead=magazine||known?next():null;{const {form,steps,o}=deps.steps();weights=S.weigh(steps,form,{...o,held:lead?.kind!=='step'});}
    put($('[data-in-title]'),esc(s.title));
-   put($('[data-in-sub]'),esc(magazine?keptLine()||'Nothing added yet.':rows.length?contents(rows):items?'Nothing added yet.':'Reading'));
+   put($('[data-in-sub]'),esc(magazine?keptLine()||'Nothing added yet':rows.length?contents(rows):items?'Nothing added yet':'Reading'));
    $('[data-in-card]').toggleAttribute('data-lead',!!items&&!rows.length&&!magazine&&firstIn());
    const want=magazine?'kept':rows.length?'rows':items?(firstIn()?'empty first':'empty'):'wait';
    if(mode!==want){mode=want;last.delete($('[data-in-body]'));put($('[data-in-body]'),want==='kept'?kept():want==='rows'?filled():want!=='wait'?empty():'');}
@@ -366,9 +376,7 @@
   const carries=e=>[...e.dataTransfer?.types||[]].some(t=>t==='Files'||t==='text/uri-list')&&!el.hidden&&!el.inert&&!deps.magazine()&&!document.querySelector('dialog[open]');
   function drag(){
    const on=over>0;$('[data-in-card]').classList.toggle('over',on);
-   const what=count?plural(count,'file'):'them',a=$('[data-in-dropt]'),d=$('[data-in-dropd]'),h=$('[data-in-hint]');
-   if(a)a.textContent=on?'Let go to add '+what:'Drop your files here';
-   if(d)d.textContent=on?'They go into '+(deps.standing()?.title||'this subject')+'.':'Recordings, photographs, PDFs, Word files, notes or a whole folder. Anywhere on this page works.';
+   const what=count?plural(count,'file'):'them',h=$('[data-in-hint]');
    if(h)h.textContent=on?'Let go to add '+what:'or drop them anywhere on this page';
   }
   const on=(name,fn)=>root.addEventListener(name,fn,{signal});
@@ -425,27 +433,34 @@
    }catch(error){store.said=error?.message||'That could not be done. Nothing was changed.';}
    finally{button.disabled=false;paint();}
   }
-  /** One thing he has, opened over the page and closed back to the same place. */
+  /** One thing he has, opened over the page and closed back to the same place: a sheet with its name, what it is beside the
+      name, and then the thing itself (his words in the face his words have; photographs as a grid with their names). */
   async function open(r){
    const blob=x=>'/api/sources/blob?id='+encodeURIComponent(x);
-   if(r.type==='photo'){const s=sheet(r.name,`<div class="subj-in-pics">${r.photos.map(p=>`<figure><img src="${blob(p.id)}" alt="${esc(p.title)}" loading="lazy">${r.photos.length>1?`<figcaption>${esc(p.title)}</figcaption>`:''}</figure>`).join('')}</div>`);s.el.classList.add('wide');return;}
+   if(r.type==='photo'){sheet(r.name,`<div class="subj-in-pics" data-n="${Math.min(r.photos.length,4)}">${r.photos.map(p=>`<figure><img src="${blob(p.id)}" alt="${esc(p.title)}" loading="lazy">${r.photos.length>1?`<figcaption>${esc(p.title)}</figcaption>`:''}</figure>`).join('')}</div>`);return;}
    const file=r.type!=='note'&&r.type!=='link'?`<p><a class="subj-link" href="${blob(r.id)}" target="_blank" rel="noopener">Open the file itself</a></p>`:'';
-   if(r.type==='recording'){const s=sheet(r.name,`<audio controls preload="metadata" src="${blob(r.id)}"></audio><p class="subj-quiet">${esc(r.say)}</p>${r.state==='ready'?`<div class="subj-in-acts">${b('go','Read the transcript',PRI)}</div>`:''}`);
+   if(r.type==='recording'){const s=sheet(r.name,`<div class="subj-in-pad"><audio controls preload="metadata" src="${blob(r.id)}"></audio><p class="subj-quiet">${esc(r.say)}</p>${r.state==='ready'?`<div class="subj-in-acts">${b('go','Read the transcript',PRI)}</div>`:''}</div>`,'Recording');
     s.body.querySelector('[data-in="go"]')?.addEventListener('click',()=>{s.close();deps.readTranscript(r.job);});return;}
-   const textId=r.item?.document?r.item.document.textSourceId:r.id;
-   if(!textId){sheet(r.name,`<p>${esc(r.say)}</p>${file}`);return;}
-   const s=sheet(r.name,'<p class="subj-quiet" role="status">Reading</p>');
+   const textId=r.item?.document?r.item.document.textSourceId:r.id,kind=r.item&&typeOf(r.item)==='transcript'?'Transcript':r.type==='document'?documentName(r.item?.rel_path):KIND_SAY[r.type]||'';
+   if(!textId){sheet(r.name,`<div class="subj-in-pad"><p>${esc(r.say)}</p>${file}</div>`,kind);return;}
+   const s=sheet(r.name,'<div class="subj-in-pad"><p class="subj-quiet" role="status">Reading</p></div>',kind);
    try{const f=await v2.call('sources.file.get',{id:textId}),text=String(f?.text||f?.body||'').trim(),url=/^https?:\/\//.test(f?.url||'')?f.url:'';
-    s.body.innerHTML=(url?`<p><a class="subj-link" href="${esc(url)}" target="_blank" rel="noopener">${esc(url)}</a></p>`:'')+file+(text?`<div class="subj-in-text">${text.split(/\n{2,}/).map(p=>`<p>${esc(p)}</p>`).join('')}</div>`:'<p class="subj-quiet">There are no words in this one.</p>');}
-   catch(error){s.body.innerHTML=`<p role="alert">${esc(error?.message||'This could not be read.')}</p>${file}`;}
+    s.body.innerHTML=(url||file?`<div class="subj-in-pad">${url?`<p><a class="subj-link" href="${esc(url)}" target="_blank" rel="noopener">${esc(url)}</a></p>`:''}${file}</div>`:'')+(text?`<div class="subj-in-text">${text.split(/\n{2,}/).map(p=>`<p>${esc(p)}</p>`).join('')}</div>`:'<div class="subj-in-pad"><p class="subj-quiet">There are no words in this one.</p></div>');}
+   catch(error){s.body.innerHTML=`<div class="subj-in-pad"><p role="alert">${esc(error?.message||'This could not be read.')}</p>${file}</div>`;}
   }
-  function sheet(name,body){const s=v2.ui.sheet({title:name,body});s.el.classList.add('subj-in-sheet');signal.addEventListener('abort',()=>s.close(),{once:true});return s;}
+  function sheet(name,body,kind=''){const s=v2.ui.sheet({title:name,body});s.el.classList.add('subj-in-sheet');if(kind)s.el.querySelector('h2')?.insertAdjacentHTML('afterend',`<span class="subj-in-kind">${esc(kind)}</span>`);signal.addEventListener('abort',()=>s.close(),{once:true});return s;}
   return {paint,show(on){if(el.hidden===!on)return;el.hidden=!on;page.toggleAttribute('data-intake',on);},
    /** A step is open over the page: what is under it is out of reach, and out of sight. */
    cover(on){el.inert=on;el.style.visibility=on?'hidden':'';},
    /** Back from a step: to what he pressed, or to the name of the subject. */
    back:step=>([...el.querySelectorAll('[data-step]')].find(x=>x.dataset.step===step)||$('[data-in-title]')).focus({preventScroll:true}),
    focus:()=>$('[data-in-title]').focus({preventScroll:true}),
+   /** Is this step the one thing that needs him? Its paper keeps the warm edge when it is opened. */
+   needs:sid=>lead?.kind==='step'&&lead.step.id===sid,
+   /** He chose another form: he stays on its tab. */
+   tab:key=>([...el.querySelectorAll('[data-subj-form]')].find(x=>x.dataset.subjForm===key)||$('[data-in-title]')).focus({preventScroll:true}),
+   /** Photographs added from a step go to the subject itself, as a drop on the page does. */
+   addFiles:files=>add(v2,subject(),files),
    /** Back from a transcript: to its own button, wherever its card is now, or to the name of the subject. */
    backTo:job=>([...el.querySelectorAll('[data-in][data-job]')].find(x=>x.dataset.job===job)||$('[data-in-title]')).focus({preventScroll:true})};
  }
