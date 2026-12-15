@@ -251,6 +251,9 @@ test('the title size of a piece is one custom property, set on one line for Read
  assert.deepEqual(sets,['calc(32px * var(--z,1))','var(--v3-piece-title-phone)'],'set once, and handed to the phone value under 850');
  assert.match(css,/\.v2-page\.rd3,\.v2-page\.ck3\{--v3-piece-title:calc\(32px \* var\(--z,1\)\);--v3-piece-title-phone:var\(--size-display\)\}/);
  assert.match(read('public/ui/tokens.css'),/--t-hero: calc\(28px/,'the phone size, 28, is the master file\'s own step');
+ const check=read('public/v3/screens/check.css');
+ assert.doesNotMatch(check.replace(/\/\*[\s\S]*?\*\//g,''),/--v3-piece-title\s*:/,'Check only uses it');
+ assert.match(check,/\.ck3 \.ck3-title\{font:700 var\(--v3-piece-title\)/);
 });
 
 test('a piece whose words are owned elsewhere says so and offers Advanced; a missing piece is said plainly',async()=>{
