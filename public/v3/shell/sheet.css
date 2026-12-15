@@ -1,0 +1,65 @@
+/* Version three: one kind of sheet (design/2026-11-write/NOTES.md; the approved step "Capture and every sheet"). Any
+   sheet opened under version three's frame takes this look with no change to the code that opens it: paper with a
+   hairline edge and 8 corners, the page behind dimmed and sharp (no blur, no shadow), a 14 title with Close on one
+   line, and its body under one hairline. On a phone it rises from the bottom at full width.
+
+   Scope. A sheet is a dialog put at the end of the page, after #v3-frame, so every rule here starts with
+   :where(#v3-frame)~dialog.v2-sheet (or the .v3-capture class Capture carries under this frame). Version two has no
+   #v3-frame and never loads this file, so its sheets stay exactly as they are.
+   Order. This file is loaded straight after version two's shell.css and capture.css and before every screen's styles.
+   Its sheet rules weigh the same as theirs (the frame's id sits inside :where), so they win over version two's sheet by
+   coming later, and a screen that wants a wider sheet still wins with one plain rule of its own, such as
+   dialog.my-sheet{width:min(520px,calc(100% - 24px))}. On a phone every sheet is full width. */
+
+:where(#v3-frame)~dialog.v2-sheet{width:min(440px,calc(100% - 24px));max-width:calc(100% - 24px);max-height:calc(100% - 96px);margin:auto;padding:0;border:1px solid var(--v3-edge);border-radius:8px;background:var(--surface-card);color:var(--fg-main);font:400 var(--size-ui)/var(--lh-ui) var(--font-ui);overflow:auto}
+:where(#v3-frame)~dialog.v2-sheet .v2-sheet-in{display:block;padding:0}
+:where(#v3-frame)~dialog.v2-sheet .v2-sheet-in::before{display:none}
+/* the title and Close: one line, kept in view while the sheet scrolls, with the one hairline under it */
+:where(#v3-frame)~dialog.v2-sheet .v2-sheet-in>header{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:flex-start;gap:8px;box-sizing:border-box;min-height:53px;padding:10px 10px 10px 20px;background:var(--surface-card);border-bottom:1px solid var(--edge)}
+:where(#v3-frame)~dialog.v2-sheet .v2-sheet-in h2{flex:1 1 auto;min-width:0;margin:0;font:600 var(--size-ui)/var(--lh-snug) var(--font-ui);color:var(--fg-main);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;overflow-wrap:normal}
+:where(#v3-frame)~dialog.v2-sheet .v2-sheet-msgs{padding:12px 20px 0}
+:where(#v3-frame)~dialog.v2-sheet .v2-sheet-body{padding:16px 20px 20px}
+@layer v2-controls{
+ /* the kit's sheet rule gives every sheet a shadow and a blurred backdrop; under this frame neither */
+ #v3-frame~dialog.v2-sheet{border-color:var(--v3-edge)!important;box-shadow:none!important}
+ #v3-frame~dialog.v2-sheet::backdrop{background:color-mix(in srgb,black 46%,transparent)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+ :root[data-theme="dark"] #v3-frame~dialog.v2-sheet::backdrop{background:color-mix(in srgb,black 60%,transparent)!important}
+}
+@media (max-width:850px){
+ :where(#v3-frame)~dialog.v2-sheet{width:100%;max-width:100%;max-height:86%;margin:auto 0 0;border-width:1px 0 0;border-radius:8px 8px 0 0}
+ :where(#v3-frame)~dialog.v2-sheet .v2-sheet-body{padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))}
+}
+@layer v2-controls{
+ @media (max-width:850px){#v3-frame~dialog.v2-sheet{width:100%!important;max-width:100%!important}}
+}
+
+/* ---------- Capture, under this frame: four equal rows, and where it goes as one quiet line at the foot ---------- */
+dialog.v3-capture .v2-sheet-body{padding:0}
+.v3-capture .v2-cap-view{padding:16px 20px}
+.v3-capture .v2-cap-view[data-cap-view="tiles"]{padding:8px 20px 16px}
+.v3-capture .v3-cap-rows{display:block}
+.v3-capture .v3-cap-sq{display:grid;place-items:center;width:40px;height:40px;border-radius:6px;background:var(--fill);color:var(--fg-main)}
+.v3-capture .v3-cap-sq .v2-ic,.v3-capture .v3-cap-go .v2-ic{width:16px;height:16px}
+.v3-capture .v3-cap-txt{display:grid;min-width:0;text-align:left}
+.v3-capture .v3-cap-txt b{font:600 var(--size-ui)/var(--lh-snug) var(--font-ui);color:var(--fg-main)}
+.v3-capture .v3-cap-txt span,.v3-capture .v3-cap-txt small{font:400 var(--size-detail)/1.45 var(--font-ui);color:var(--fg-muted);overflow-wrap:anywhere}
+.v3-capture .v3-cap-txt small{color:var(--warm)}
+.v3-capture .v3-cap-go{display:grid;place-items:center;color:var(--fg-muted)}
+.v3-capture .v2-cap-msg{padding:0 20px 12px}
+.v3-capture .v2-cap-to{margin:0;padding:12px 20px;border-top:1px solid var(--edge);font:400 var(--size-detail)/1.45 var(--font-ui);color:var(--fg-muted);overflow-wrap:anywhere}
+.v3-capture .v2-cap-rec,.v3-capture .v2-cap-photos li{border-radius:8px}
+.v3-capture .v2-cap-photos img{border-radius:6px}
+.v3-capture .v2-cap-done{border-radius:8px}
+@layer v2-controls{
+ /* a row is a plain button the width of the sheet; hover and focus change colour only, never size or place */
+ .v3-capture button.v3-cap-row{display:grid!important;grid-template-columns:40px minmax(0,1fr) auto!important;column-gap:12px!important;align-items:center!important;box-sizing:border-box!important;width:100%!important;height:auto!important;min-height:0!important;margin:0!important;padding:12px 0!important;border:0!important;border-top:1px solid var(--edge)!important;border-radius:0!important;background:transparent!important;color:var(--fg-main)!important;font:400 var(--size-ui)/var(--lh-ui) var(--font-ui)!important;text-align:left!important;white-space:normal!important;box-shadow:none!important;transform:none!important;transition:none!important;cursor:pointer!important}
+ .v3-capture button.v3-cap-row:first-child{border-top-color:transparent!important}
+ .v3-capture button.v3-cap-row:hover .v3-cap-sq,.v3-capture button.v3-cap-row:active .v3-cap-sq{background:var(--fill-strong)}
+ .v3-capture button.v3-cap-row:hover .v3-cap-go{color:var(--fg-main)}
+ .v3-capture button.v3-cap-row:focus-visible{outline:2px solid var(--edge-ink)!important;outline-offset:2px!important}
+}
+@media (max-width:850px){.v3-capture .v2-cap-to{padding-bottom:calc(12px + env(safe-area-inset-bottom,0px))}}
+/* a refusal to close (something is not saved yet) needs him, so it takes the accent; red stays for words that go */
+.v3-capture .v2-cap-msg[data-tone="bad"],.v3-capture .v2-cap-photos li[data-state="failed"] small{color:var(--warm)}
+.v3-capture .v2-cap-msg[data-tone="good"],.v3-capture .v2-cap-photos li[data-state="saved"] small{color:var(--fg-muted)}
+.v3-capture .v2-cap-hint,.v3-capture .v2-cap-photos small{font-size:var(--size-detail)}

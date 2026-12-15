@@ -97,6 +97,21 @@ rule starts with `.ck3`; the `data-ck-` attributes are version two's. Test: `tes
 
 **Looks** (route `looks`) is version three's own too: `screens/looks.js` and `looks.css`, listed in `index.html` in place of version two's two Looks files. It is a copy of version two's Looks (the same commands through `v2.call`, the same import, the same forms) drawn as a brand sheet: the looks are plain-text tabs with their colour dot and "New look" is a quiet button at the end of that line; on the left one paper holds the logo on dark and on light and the look's four files, then "Posts to"; on the right each part is its own paper with a 14 title (Colour, Type, Logo marks and graphics, Rules Claude follows split into "Do" and "Do not" with no ticks, Slide templates with "Open them in the slide studio"); "Used by Carousel, Post, Story and Reel." is one quiet sentence. The type specimens, the logo and the marks stay in the brand's own faces and sizes, since they are the content; everything around them is the app's. The buttons "Change it by talking", "Open the folder" and "Tell it more" only answered "not built yet", so they are not drawn, nor is the empty part "What Claude knows you like" or the tint sample. One thing works better than in version two: when the app refuses an account (a link that is not a web address), what he typed stays in the form. Controls take the app's master classes; every other class is `l3-` and every rule in `looks.css` starts with `.v3-looks`. Test: `tests/v3-looks.test.mjs`.
 
+**The slide studio** (`slides/:id`) is version three's own: `screens/slides.js` and `slides.css`, listed in `index.html` in
+place of version two's two files. A Carousel from a subject's outputs (`#/slides/<output id>?kind=output&subject=<id>`)
+opens read only in the approved look, classes `s3-`: a bar drawn here to match Write's piece bar (the subject's name is
+the way back, the subject's forms are tabs, the count of slides in the status place, one quiet button "Change it in
+Advanced"), the slides down the left with a plain dark outline on the one he is on, the slide on the desk, and four
+pieces of paper beside it (this slide's words in Lora with its layout, the scroll test's one piece of advice, this
+slide's checks as plain sentences, every slide as a numbered list; a caption adds a fifth, The post text). On a phone the
+slide comes first, then the row of slides, then the papers. An address with no Carousel says "No Carousel is open" with
+Back to Home. The drawings are the workspace's own renderer in the same frames at the same size, untouched; only the
+renderer's words "no photo matched" are left off the slide, because the column says "No photograph on this slide".
+Room is kept for what comes next: `[data-s3-tools]` in the bar (saving pictures of the slides) and the words paper
+`[data-s3="words"]` (writing on the slide). An Instagram plan (`#/slides/<plan id>`) still opens the studio as version
+two draws it (classes `sl-`), its styles copied into `slides.css` with every rule under `.v3-slides`. Version two's files
+are not changed. Test: `tests/v3-slides.test.mjs`.
+
 **Undo and Put back in Write.** The bar's Undo takes back only the latest saved change, and only when the app says it can be
 undone. It never saves first and never reaches past that change: with unsaved words, a save running, or the app not
 answering, it is off in its place and its name and title say why (typing is the browser's own Ctrl or Cmd Z). A change that
@@ -104,7 +119,18 @@ carried more than one paragraph is asked about first. What Undo takes back is ca
 offers Put back, which writes those exact words again through the ordinary save (a moved-on version becomes the newer-version
 choice). The words are kept on the device under `ar-v3-write-back:<draft>`. A page opened as an agent has no Undo.
 
-**Styles.** The page loads the app's tokens, version two's `shell.css`, `capture.css` and every version two screen's
+**One kind of sheet.** `shell/sheet.css` gives every sheet opened under this frame one look, with no change to the code
+that opens it: paper with a hairline edge and 8 corners, the page behind dimmed and sharp (no blur, no shadow), a 14 title
+with Close on one line, the body under one hairline, and on a phone a sheet that rises from the bottom at full width. A
+sheet is a dialog at the end of the page, after `#v3-frame`, so every rule starts with `:where(#v3-frame)~dialog.v2-sheet`;
+version two never loads the file and its sheets are unchanged. The file is loaded after version two's `shell.css` and
+`capture.css` and before every screen's styles, and its rules weigh the same as theirs, so a screen that wants a wider
+sheet says so with one plain rule (`dialog.my-sheet{width:min(520px,calc(100% - 24px))}`). Capture is version two's file
+and code; under this frame (it looks for `#v3-frame`) it draws Close beside the title, four equal rows that each say what
+happens (Speak has no filled look of its own), and where it goes as one quiet line at the foot. Version two keeps its
+tiles. Test: `tests/v3-sheet.test.mjs`.
+
+**Styles.** The page loads the app's tokens, version two's `shell.css` and `capture.css`, `shell/sheet.css`, every version two screen's
 styles (the borrowed screens need them), Graphite, then `frame.css` last. Every rule in `frame.css` starts with a
 `.v3-` class, and the band and the phone bar sit outside `#v2-app`, where version two's frame rules are scoped, so
 neither front's frame reaches the other's. The frame keeps to the approved system: the interface face only, sizes 13
