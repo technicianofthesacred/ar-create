@@ -1,0 +1,32 @@
+/* The lines he keeps (subject-kept.js): the Keep press beside each passage of the reading page, the quiet tone of a kept one,
+   and the full list, which is laid out as that page is. The room for the press is always there, so keeping moves nothing. */
+.subj-tr-row{grid-template-columns:84px minmax(0,1fr) 64px;padding-right:var(--s2);border-radius:var(--r-control)}
+.subj-tr-row>:is(.subj-tr-play,.subj-tr-words,.subj-tr-keep){grid-row:2}
+.subj-tr-who{grid-row:1}
+.subj-tr-keep{grid-column:3;align-self:start;justify-self:end;font-size:var(--size-detail);color:var(--fg-muted)}
+span.subj-tr-keep{padding:calc((var(--lead) - 1.5em)/2) var(--s2) 0 0}
+.subj .subj-tr button.subj-tr-keep{margin-block:calc((var(--lead) - var(--ctl-h))/2)}
+.subj-tr-row.kept{background:var(--sel)}
+.subj-tr-row.kept .subj-tr-keep{color:var(--fg-main);font-weight:600}
+.subj-tr-row.kept .subj-tr-words :is(p[contenteditable]:hover,p[contenteditable]:focus),.subj-tr-row.kept.on .subj-tr-words p{background:var(--surface-card)}
+@layer ar-master{
+ .subj .subj-tr .subj-tr-keep{color:var(--fg-muted)!important}
+ .subj .subj-tr .subj-tr-row:is(.kept,:hover,:focus-within) .subj-tr-keep{color:var(--fg-main)!important}
+ .subj .subj-tr .subj-tr-row.kept .subj-tr-keep{font-weight:600!important}
+}
+.subj-in-did p.his{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}
+
+.subj-kl .subj-tr-row{grid-template-columns:84px minmax(0,1fr) 92px}
+.subj-kl .subj-tr-row.heard .subj-tr-play svg{visibility:visible}
+.subj-kl .subj-tr-row.off .subj-tr-words{opacity:.55}
+.subj .subj-kl h2{margin:var(--s5) 0 var(--s2);font:600 var(--size-ui)/1.4 var(--font-ui);letter-spacing:normal;overflow-wrap:anywhere}
+.subj-kl section:first-child h2{margin-top:0}
+.subj-kl-say{font-size:var(--size-detail);color:var(--fg-main)}
+@media (max-width:560px){
+ /* On a phone the press sits under play, in the thumb's own column, and the words keep their width. */
+ .subj-tr-row,.subj-kl .subj-tr-row{grid-template-columns:52px minmax(0,1fr);grid-template-rows:auto auto 1fr}
+ .subj-tr-row>.subj-tr-words{grid-row:2/span 2}
+ .subj-tr-row>.subj-tr-keep{grid-column:1;grid-row:3;justify-self:stretch;text-align:center}
+ .subj .subj-tr button.subj-tr-keep{margin-block:0}
+ @layer ar-master{.subj .subj-tr button.subj-tr-keep{padding:0!important;justify-content:center!important;white-space:normal!important;line-height:1.2!important}}
+}

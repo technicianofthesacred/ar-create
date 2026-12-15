@@ -34,7 +34,7 @@ test('voices are numbered until he names them; none is guessed to be his', () =>
 test('the time, the passage being said, and the line at the foot', () => {
   assert.deepEqual([0, 65, 3725].map(T.clock), ['0:00', '1:05', '1:02:05']);
   assert.deepEqual([-1, 0, 7, 99].map(t => T.at([{start: 0}, {start: 5}, {start: 9}], t)), [-1, 0, 1, 2]);
-  assert.equal(T.standing({}), ''); assert.equal(T.standing({edits: 1}), '1 correction kept.'); assert.equal(T.standing({edits: 2, used: true}), 'In use. 2 corrections kept.');
+  assert.equal(T.standing({}), ''); assert.equal(T.standing({edits: 1}), '1 correction saved.'); assert.equal(T.standing({edits: 2, used: true}), 'In use. 2 corrections saved.'); assert.equal(T.standing({kept: 1}), '1 line kept.'); assert.equal(T.standing({kept: 3, edits: 1, used: true}), 'In use. 3 lines kept. 1 correction saved.');
   assert.match(T.standing({edits: 2, changed: true}), /^Changed since you used it\./);
 });
 

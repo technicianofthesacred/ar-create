@@ -68,8 +68,8 @@ after(async()=>{if(world)await world.close();});
 
 // Screens version three has built are its own files (screens/<name>.js); every other screen is version two's file as it is.
 const OWN={home:['screens/home.js'],write:['screens/write-page.js','screens/write-margin.js','screens/write-versions.js','screens/write.js']};
-// The subject is version two's page with version three's own parts: the one column it opens on, which of its steps is the one that needs him, and the page a transcript is read on.
-const scriptOf=s=>s==='subject'?['screens/subject-transcript.js','screens/subject-steps.js','screens/subject-intake.js','/v2/screens/subject.js']:OWN[s]||[`/v2/screens/${s}.js`],styleOf=s=>s==='subject'?['/v2/screens/subject.css','screens/subject-intake.css','screens/subject-transcript.css']:OWN[s]?[`screens/${s}.css`]:[`/v2/screens/${s}.css`];
+// The subject is version two's page with version three's own parts: the one column it opens on, which of its steps is the one that needs him, the page a transcript is read on, and the lines he keeps there.
+const scriptOf=s=>s==='subject'?['screens/subject-transcript.js','screens/subject-kept.js','screens/subject-steps.js','screens/subject-intake.js','/v2/screens/subject.js']:OWN[s]||[`/v2/screens/${s}.js`],styleOf=s=>s==='subject'?['/v2/screens/subject.css','screens/subject-intake.css','screens/subject-transcript.css','screens/subject-kept.css']:OWN[s]?[`screens/${s}.css`]:[`/v2/screens/${s}.css`];
 test('index.html loads one shell only, version two\'s client, parts, Capture and every screen file it has not built as they are, its own screens, and its own frame',()=>{
  const html=read('public/v3/index.html'),scripts=scriptsOf(html),styles=stylesOf(html);
  assert.deepEqual(scripts,['/document-study/recovery-storage.js','/document-study/readable-markdown.js','/ui/kit/coss-classes.js','/v2/shell/client.js','/v2/shell/parts.js','/v2/shell/capture.js','shell/frame.js',...SCREENS.flatMap(scriptOf)]);

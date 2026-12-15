@@ -53,6 +53,13 @@ press writes the names he left (Speaker 1, Speaker 2), confirms, keeps it as a s
 transcript; pressed again after a failure, it does only what is left. Every step is his alone on the server as well. A change made
 later asks for the press again, and Check keeps the earlier words until then. Version two keeps its own Confirm panel.
 
+**Keeping lines.** Beside each passage of that page is one quiet press, Keep; pressed again it lets the line go. It is never asked
+for, and Use this transcript does not wait for it. `screens/subject-kept.js` and `subject-kept.css` hold what is kept, the
+subject's card (how many, and the first one in its own words) and the full list, where each line plays from its moment. What he
+typed in a passage is saved before it is kept. The app's command `subject-lines` gives each line as its transcript reads now: a
+corrected line says so and shows what it said before, and one whose transcript can no longer be followed keeps his words and says
+why. A line let go in the list stays in its place until he leaves, so it can be kept again. An assistant reads, and has no press.
+
 **Undo and Put back in Write.** The bar's Undo takes back only the latest saved change, and only when the app says it can be
 undone. It never saves first and never reaches past that change: with unsaved words, a save running, or the app not
 answering, it is off in its place and its name and title say why (typing is the browser's own Ctrl or Cmd Z). A change that
