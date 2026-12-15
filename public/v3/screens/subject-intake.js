@@ -199,7 +199,7 @@
  const sign=type=>`<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">${PATHS[type]||PATHS.other}</svg>`;
  const THUMBS=6;
  /** deps: v2, page, signal, id, standing(), items() (null until read), jobs(), stage(job) (where a transcript stands: read,
-     use, done or unknown), look(job), again(keys), refresh(), openStep(id), readTranscript(job), useTranscript(job), addForm(), kept (the lines he keeps, subject-kept.js); and for its steps:
+     use, done or unknown), look(job), again(keys), refresh(), openStep(id), readTranscript(job), useTranscript(job), addForm(), kept (the lines he keeps, subject-kept.js), lookedUp (the facts, subject-facts.js); and for its steps:
      steps() {form, steps, forms, apart, o: what subject-steps.js asks for}, href(step) (a step with a screen of its own),
      settled() (the records the steps are told from have been read), magazine() (where a story's own place is, or null). */
  function create(deps){
@@ -212,6 +212,7 @@
     <form class="subj-in-word" data-in-form hidden><label for="subj-in-text">Paste a link, or write a note</label><textarea id="subj-in-text" rows="3" data-in-text></textarea><div class="subj-in-acts"><button type="submit" class="${PRI}">Add</button><button type="button" class="${QUIET}" data-in="unword">Cancel</button></div></form>
     <p class="subj-in-said" role="status" data-in-said></p></section>
    <section class="subj-in-card done" data-in-kept hidden aria-label="Kept lines"></section>
+   <section class="subj-in-card done" data-in-facts hidden aria-label="The facts"></section>
    <section class="subj-in-card done" data-in-done hidden aria-label="Done"></section>
    <section class="subj-in-card now" data-in-now hidden aria-labelledby="subj-in-next"></section>
    <p class="subj-in-then" data-in-then></p>
@@ -298,6 +299,11 @@
   function paintKept(){
    const box=$('[data-in-kept]'),c=deps.kept?.card();box.hidden=!c;put(box,c?did(c.title,c.say,c.bad?'':b('kept','Open',QUIET,' aria-label="Open the kept lines"'),c.words):'');
   }
+  /** The facts: what was looked up and is waiting, or the one press that looks them up. It is never the thing that needs him. */
+  function paintFacts(){
+   const box=$('[data-in-facts]'),f=deps.lookedUp,c=deps.magazine()?null:f?.card();box.hidden=!c;
+   put(box,c?did('The facts',c.say,c.act==='open'?b('facts','Open',QUIET,' aria-label="Open the facts"'):c.act==='look'?b('look',c.again?'Try again':'Look up the facts',SEC,f.busy?' disabled':''):''):'');
+  }
   function paintNow(n){
    const box=$('[data-in-now]');if(n?.kind==='row')n=null;box.hidden=!n;if(!n){put(box,'');return;}
    if(n.kind==='step'){
@@ -315,11 +321,11 @@
    const coming=rows.some(r=>r.type==='recording'&&r.state!=='kept')&&!readAll&&n?.kind!=='read'&&n?.kind!=='use',has=weights.later.some(s=>s.id==='transcript');
    // The transcript is said from where its recordings stand; a subject with no recording has none to wait for.
    const later=weights.later.filter(s=>s.id!=='transcript'||s.state==='flag'||coming),first=!has&&(coming||!form&&bare)?[{id:'transcript',name:'The transcript'}]:[];
-   const parts=[...first,...later].map(go),away=weights.away.map(go),where=deps.magazine()?'the Magazine':'Advanced';
+   const gone=weights.away.filter(s=>s.id!=='facts'||$('[data-in-facts]').hidden),parts=[...first,...later].map(go),away=gone.map(go),where=deps.magazine()?'the Magazine':'Advanced';
    const working=rows.some(r=>r.state==='working'),quiet=working&&!n,writing=rows.some(r=>r.type==='recording'&&r.state==='working');
    const now=!working?'':sending()?(quiet?'Nothing needs you yet. ':'')+'Keep this window open until everything is added. ':quiet?'Nothing needs you yet. This carries on if you leave the page'+(writing?', and the transcript appears here when it is made. ':'. '):'';
    const asks=deps.standing()?.asks||0,cap=html=>html.replace(/>([a-z])/,(m,c)=>'>'+c.toUpperCase());
-   put($('[data-in-then]'),(now?`<span>${now}</span>`:'')+(asks?`<span><a href="#/needs-you">${plural(asks,'question')}</a> about this subject ${asks===1?'is':'are'} waiting for you.</span>`:'')+(parts.length?`<span>Then: ${listed(parts)}.</span>`:!n&&form&&!working&&!rows.some(r=>r.state==='needs')?'<span>'+(asks?'Nothing else here needs you.':away.length?'Nothing here needs you.':'Everything is done.')+'</span>':'')+(away.length?`<span data-in-away>${cap(listed(away))} ${away.length===1&&!/^the facts$/.test(S.phrase(weights.away[0]))&&!['photos','words','slides'].includes(weights.away[0].id)?'is':'are'} done in ${where}.</span>`:''));
+   put($('[data-in-then]'),(now?`<span>${now}</span>`:'')+(asks?`<span><a href="#/needs-you">${plural(asks,'question')}</a> about this subject ${asks===1?'is':'are'} waiting for you.</span>`:'')+(parts.length?`<span>Then: ${listed(parts)}.</span>`:!n&&form&&!working&&!rows.some(r=>r.state==='needs')?'<span>'+(asks?'Nothing else here needs you.':away.length?'Nothing here needs you.':'Everything is done.')+'</span>':'')+(away.length?`<span data-in-away>${cap(listed(away))} ${away.length===1&&!/^the facts$/.test(S.phrase(gone[0]))&&!['photos','words','slides'].includes(gone[0].id)?'is':'are'} done in ${where}.</span>`:''));
   }
   /** A Magazine story keeps its material in the Magazine: what is there, counted, and the way to it. */
   function kept(){
@@ -345,7 +351,7 @@
    const t=tally(rows);put($('[data-in-tally]'),esc(t.say));$('[data-in-tally]').classList.toggle('you',t.you);
    put($('[data-in-said]'),esc(store.said));
    if(magazine){put($('[data-in-body]'),kept());}else paintRows();
-   paintKept();paintDone();paintNow(lead);if(magazine||known)paintThen(lead);drag();watch();
+   paintKept();paintFacts();paintDone();paintNow(lead);if(magazine||known)paintThen(lead);drag();watch();
   }
   // ---------- keeping up: while something is being written out, ask how far it is ----------
   function watch(){
@@ -415,6 +421,8 @@
     case 'form':deps.addForm();return;
     case 'read':deps.readTranscript(t.dataset.job);return;
     case 'kept':deps.kept.open();return;
+    case 'facts':deps.lookedUp.open();return;
+    case 'look':if(!t.disabled)void deps.lookedUp.look();return;
     case 'use':if(!t.disabled){t.disabled=true;deps.useTranscript(t.dataset.job).finally(()=>{t.disabled=false;});}return;
     case 'drop':store.uploads=store.uploads.filter(u=>u.id!==r?.upload);paint();return;
     case 'open':if(r)open(r);return;
@@ -454,6 +462,7 @@
    focus:()=>$('[data-in-title]').focus({preventScroll:true}),
    /** Back from the kept lines: to the button that opened them, or to the name of the subject when none is left. */
    backToKept:()=>($('[data-in="kept"]')||$('[data-in-title]')).focus({preventScroll:true}),
+   backToFacts:()=>($('[data-in="facts"]')||$('[data-in="look"]')||$('[data-in-title]')).focus({preventScroll:true}),
    /** Back from a transcript: to its own button, wherever its card is now, or to the name of the subject. */
    backTo:job=>([...el.querySelectorAll('[data-in][data-job]')].find(x=>x.dataset.job===job)||$('[data-in-title]')).focus({preventScroll:true})};
  }

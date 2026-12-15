@@ -1,0 +1,35 @@
+/* The facts looked up for a subject (subject-facts.js), laid out as the reading page is: each finding a sentence in Lora with
+   the line it is about above it, its source below, and his two answers. */
+.subj-sf [data-sf-list]{margin-top:var(--s5)}
+.sf-one{padding:var(--s4) 0;border-top:1px solid var(--edge)}
+.sf-one:first-child{border-top:0}
+.sf-said{font-size:var(--size-detail);color:var(--fg-muted);overflow-wrap:anywhere}
+.sf-said span{margin-right:var(--s2);font-weight:600;color:var(--fg-soft)}
+.sf-words{margin-top:var(--s1);font:400 var(--size-reading)/var(--lh-page) var(--font-words);overflow-wrap:anywhere;text-wrap:pretty}
+.sf-from{margin:var(--s1) 0 0 -10px}
+.subj .subj-sf .sf-from button{max-width:100%;color:var(--fg-muted)}
+@layer ar-master{.subj .subj-sf .sf-from button{height:auto!important;min-height:var(--ctl-h)!important;padding-block:var(--s1)!important;text-align:left!important;white-space:normal!important;overflow-wrap:anywhere;text-decoration:underline!important;text-underline-offset:3px;text-decoration-color:var(--edge-strong)!important}}
+.sf-where{margin:var(--s2) 0 0;padding:var(--s3) var(--s4);border-radius:var(--r-control);background:var(--grey-1)}
+.sf-where p{font:400 var(--size-body)/1.6 var(--font-words);color:var(--fg-soft);white-space:pre-line;overflow-wrap:anywhere}
+.sf-where mark{border-radius:2px;background:var(--sel);color:var(--fg-main)}
+.sf-where a{display:inline-flex;align-items:center;min-height:var(--ctl-h);margin-top:var(--s1);font-size:var(--size-detail)}
+.sf-acts{display:flex;align-items:center;gap:var(--s2);min-height:var(--ctl-h);margin-top:var(--s2)}
+.sf-acts span{font-size:var(--size-detail);font-weight:600;color:var(--fg-soft)}
+.sf-one.off .sf-words{color:var(--fg-muted)}
+.sf-go{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s3);margin-bottom:var(--s4)}
+.sf-go span,.sf-ask span,.sf-quiet,.sf-missing{font-size:var(--size-detail);color:var(--fg-muted)}
+.sf-missing{padding:var(--s3) 0}
+.sf-off summary,.sf-read summary{box-sizing:border-box;min-height:var(--ctl-h);padding-block:calc((var(--ctl-h) - 1.5em)/2);font-size:var(--size-detail);line-height:1.5;color:var(--fg-muted);cursor:pointer}
+.sf-off{border-top:1px solid var(--edge)}
+.sf-ask{margin-top:var(--s5);padding-top:var(--s5);border-top:1px solid var(--edge)}
+.sf-ask[hidden]{display:none}
+.sf-ask label{display:block;margin-bottom:var(--s2);font-weight:600}
+.sf-ask textarea{box-sizing:border-box;width:100%}
+.sf-ask>div{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s3);margin-top:var(--s2)}
+.sf-ask span{flex:1 1 240px}
+.subj .subj-sf .sf-q h2{margin:var(--s5) 0 var(--s1);font:600 var(--size-card-title)/1.4 var(--font-ui);overflow-wrap:anywhere}
+.sf-read{margin-top:var(--s5);border-top:1px solid var(--edge)}
+.sf-read section{padding:var(--s2) 0;font-size:var(--size-detail);color:var(--fg-muted)}
+.sf-read h3{font:600 var(--size-detail)/1.5 var(--font-ui);color:var(--fg-soft)}
+.sf-read ul{margin:var(--s1) 0 0;padding-left:18px;list-style:disc}
+.sf-read li{overflow-wrap:anywhere}

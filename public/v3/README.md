@@ -146,6 +146,17 @@ typed in a passage is saved before it is kept. The app's command `subject-lines`
 corrected line says so and shows what it said before, and one whose transcript can no longer be followed keeps his words and says
 why. A line let go in the list stays in its place until he leaves, so it can be kept again. An assistant reads, and has no press.
 
+**The facts, waiting for him.** `screens/subject-facts.js` and `subject-facts.css` hold the subject's card and the page it opens.
+Nothing is looked up by itself: "Look up the facts" starts one run for each transcript in use, through the app's own Codex runner
+and his sign-in (`runtime/services/subject-facts.mjs`, records under `data/subject-facts`). The press says what it will read, the
+record says when it ran and what it read, and the same words are never looked into twice against the same sources. A run is given
+the transcript, the subject's documents and notes and passages of the Tea Atlas, when that is connected; it has no web. Each
+finding comes with the exact words of its source, and the app finds those words in what it sent before it shows the sentence; one
+it cannot find is counted and not shown. He presses Keep or Leave out, and can take either back; the kept ones stand in Write's
+Sources column. "Ask about this" answers one question the same way. If Codex is not on this Mac, or not signed in, the card says
+so. An assistant reads, and has no press. Tests never start Codex: `tests/subject-facts.test.mjs`, `tests/v3-subject-facts.test.mjs`
+and `tests/v3-subject-facts.browser.mjs` use a stand-in.
+
 **His own words beside the page.** Write's Sources column (`screens/write-words.js`) holds the lines he kept, then each transcript,
 then the rest of the material. It starts closed, remembers on a wide screen whether he left it open (`ar-v3-write-sources`), hides
 in Focus, and on a phone is a sheet. Any line is heard from its moment. Place sets it in as a quote where his cursor is: his unsaved

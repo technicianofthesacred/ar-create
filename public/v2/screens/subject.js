@@ -510,7 +510,7 @@
    if(ctx.signal.aborted)return;
    if(!ok(answer)){if(!st.standing)paintMissing(answer.__error);return;}
    st.standing=answer;
-   paintNow();
+   paintNow();void lookedUp?.load();
   }
   const schedule=()=>{if(!paintTimer)paintTimer=setTimeout(()=>{paintTimer=null;paintNow();},40);};
   /** Read one record (or read it again: `again`), keeping what was there until the new answer arrives. */
@@ -1446,14 +1446,18 @@
   const useTranscript=job=>putToUse(job).catch(error=>v2.ui.say(error?.message||'That could not be done. Nothing was changed.',{tone:'bad'}));
   const recordingName=job=>material()?.items.find(x=>x.id===jobNow(job)?.sourceId)?.title||jobNow(job)?.story||'';
   const keptLines=root.ArSubjectKept&&root.ArSubjectIntake?root.ArSubjectKept.create({v2,page,signal:ctx.signal,id,subject:()=>st.standing?.title||'the subject',title:recordingName,changed:()=>{reader?.repaint();intake?.paint();},closed:()=>intake?.backToKept()}):null;
+  // The documents and notes of this subject that hold words: a PDF or a Word file by the text read out of it.
+  const readable=()=>{const m=['tree','brief','planRecords'].every(k=>rec(k)!==undefined)?material():null;return m&&m.items.filter(x=>x.kind==='notes'||x.kind==='links').map(x=>({id:x.document?x.document.textSourceId:x.id,title:x.title})).filter(x=>x.id);};
+  const lookedUp=root.ArSubjectFacts&&root.ArSubjectIntake?root.ArSubjectFacts.create({v2,page,signal:ctx.signal,id,subject:()=>st.standing?.title||'the subject',scope:()=>{const b=st.standing?.facts?.bindingId;return b&&!mag()?{bindingId:b,parentStudyId:id}:null;},material:readable,changed:()=>intake?.paint(),closed:()=>intake?.backToFacts()}):null;
   const reader=root.ArSubjectTranscript&&root.ArSubjectIntake?root.ArSubjectTranscript.create({v2,page,signal:ctx.signal,kept:keptLines,subject:()=>st.standing?.title||'the subject',job:jobNow,title:recordingName,
    stage:stageOf,use:putToUse,changed:()=>{},closed:job=>{void keptLines?.load();void afterTranscript(job).then(()=>{if(gathering()&&!st.zoom&&!ctx.signal.aborted&&!reader.job&&(document.activeElement===document.body||!document.activeElement))intake.backTo(job);});if(gathering()&&!st.zoom)intake.backTo(job);else focusSoon(`[data-cs="open"][data-job="${cssq(job)}"],[data-cs-confirmed]`);}}):null;
   const intake=root.ArSubjectIntake&&root.ArSubjectSteps&&typeof v2.upload==='function'?root.ArSubjectIntake.create({v2,page,signal:ctx.signal,id,standing:()=>st.standing,items:()=>material()?.items||null,jobs:()=>ok(rec('recordings'))?rec('recordings'):null,
    stage:stageOf,look:job=>cf.looks.get(job)||null,again:keys=>Promise.all(keys.map(k=>ask(k,true))),refresh,
-   openStep:sid=>setZoom(sid),readTranscript:job=>reader.open(job),useTranscript,addForm,kept:keptLines,
+   openStep:sid=>setZoom(sid),readTranscript:job=>reader.open(job),useTranscript,addForm,kept:keptLines,lookedUp,
    steps:columnSteps,href:s=>stepHref(s,current().form),magazine:()=>mag()?handoffRaw('material',null):null,
    settled:()=>rec('board')!==undefined&&rec('direction')!==undefined&&(hears()!==null||!columnSteps().steps.some(x=>x.id==='transcript'&&x.state==='flag'))}):null;
   intake?.show(true);
+  if(lookedUp)ctx.on({kinds:['subject-facts*']},()=>{void lookedUp.load();});
   if(keptLines){void keptLines.load();ctx.on({kinds:['subject-lines*']},()=>{void keptLines.load();});}
   // First paint comes from the one command; the look's name and his direction sentence follow, each from one read.
   call('looks',{}).then(r=>{if(!ok(r)||ctx.signal.aborted)return;st.looks=r.looks||[];st.look=new Map(st.looks.map(l=>[l.id,l.name]));paintNow();});
