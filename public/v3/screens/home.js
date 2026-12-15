@@ -114,6 +114,7 @@
  v2.screen({id:'home',title:'Home',route:'',
   render:()=>`<div class="v2-page v3-home" data-home>
  <header><div><h1 class="h3-title">Home</h1><p class="h3-quiet">${esc(today())}</p></div><button type="button" class="${CP} h3-pri h3-new" data-home-new>${icon('plus')}New subject</button></header>
+ <div class="h3-start" data-home-start></div>
  <div class="h3-needs-slot" data-home-needs hidden></div>
  <section class="h3-desk" data-home-desk aria-labelledby="h3-desk-h" hidden></section>
  <section class="h3-file" data-home-file aria-labelledby="h3-file-h" hidden></section>
@@ -635,7 +636,7 @@ ${all.length&&ui.group==='folder'?`<div class="h3-foot"><button type="button" cl
    });
    ctx.setAdvanced({section:'home'});
    ctx.homeStop=()=>{dragPreview?.();stopNeeds();clearTimeout(timer);deskStops.forEach(f=>f());allStops.forEach(f=>f());coverRun++;};
-   void readLeases();
+   void readLeases();v2.shared.startHere?.(root.querySelector('[data-home-start]'),ctx);
    await load();
   },
   unmount(el,ctx){ctx.homeStop?.();void v2.desk.use(null);},

@@ -476,7 +476,7 @@
    backTo:job=>([...el.querySelectorAll('[data-in][data-job]')].find(x=>x.dataset.job===job)||$('[data-in-title]')).focus({preventScroll:true})};
  }
 
- const api=Object.freeze({create,...pure});
+ const api=Object.freeze({create,add,filesIn,...pure});// add and filesIn: Home starts a subject with them (home-start.js)
  root.ArSubjectIntake=api;
  if(typeof module==='object'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);
