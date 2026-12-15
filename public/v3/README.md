@@ -37,6 +37,12 @@ piece. Version two's files are not changed.
 
 **Home** (route ``, the app's own address) is version three's own too: `screens/home.js` and `home.css`, listed in `index.html` in place of version two's two Home files. It is a copy of version two's Home (the same commands through `v2.call`, the same sections, controls and wording, and the same `v2.shared.home`) in the approved look: every class is `h3-`, every rule in `home.css` starts with `.v3-home`, the Needs you panel, each desk card and each folder group are paper, navigation is plain text with a line under the chosen one, Move up and Move down are always drawn, a desk card with no cover picture has no cover block, and the Needs you panel is tighter on a phone. Home keeps one key of its own on the device, `ar-v3-home-covers`: a JSON list of the ids of the desk subjects that had a cover picture last time (ids only, every read and write in try/catch), so a desk card keeps its cover block from first paint and the page does not jump when the covers arrive; when the covers have been read the list is updated to match. It never reads or writes version two's keys (the grouping and view choice, `ar-create-v2-home`, is shared on purpose). Test: `tests/v3-home.test.mjs`.
 
+**A subject before it has a form.** The subject page is version two's file, with one part of version three's own in front of it:
+`screens/subject-intake.js` and `subject-intake.css`, loaded before and after version two's. Until a form is chosen the page is one
+card, What you have. Files dropped anywhere on it go whole through `v2.upload` (the frame's one name version two lacks),
+attach to the subject, and are written out or read without another press; each row says where its file is, from the app's
+own records. Once there is a form, version two's page is shown as before.
+
 **Undo and Put back in Write.** The bar's Undo takes back only the latest saved change, and only when the app says it can be
 undone. It never saves first and never reaches past that change: with unsaved words, a save running, or the app not
 answering, it is off in its place and its name and title say why (typing is the browser's own Ctrl or Cmd Z). A change that
