@@ -18,13 +18,14 @@
    case 'words':case 'check':return article;
    case 'photos':return !o.magazine&&!!o.place;
    case 'slides':case 'posttext':return plan&&!!o.drawn;
-   case 'yes':return !o.magazine;
-   default:return false;// what you have is its own card; the facts, choosing a story and publishing are done elsewhere
+   case 'yes':case 'publish':return !o.magazine;
+   default:return false;// what you have is its own card; the facts and choosing a story are done elsewhere
   }
  }
  /** The step that needs him: the one the standing names when it can be done here, else the first that can, flags first.
      A transcript still to read is asked for from its recording (subject-intake.js), so here it is only words to hear again. */
  function choose(steps,form,o={}){
+  if(form?.out)return null;// he says it is out: nothing is left to ask for
   const can=steps.filter(s=>s.id!=='have'&&(s.id!=='transcript'||s.state==='flag')&&here(s,form,o)&&['flag','next','todo'].includes(s.state)),named=o.next?.step;
   const check=steps.find(s=>s.id==='check'&&s.state==='unknown'&&named==='check');// a check on file whose count is not on record
   return can.find(s=>s.id===named)||(check&&here(check,form,o)?check:null)||can.find(s=>s.state==='flag')||can.find(s=>s.state==='next')||can[0]||null;
@@ -41,6 +42,7 @@
    case 'check':return {title,body:step.state==='unknown'?'A check is on file. Open it to see what it found.':step.state!=='flag'?'The words are written. Check compares what you quote with your sources.':n?count(n,'thing')+' to look at.':'The words should be checked again.',go:n&&step.state==='flag'?'See what Check found':'Open Check'};
    case 'slides':case 'posttext':return {title,body:step.id==='posttext'?'The slides are laid out. The words that go with them are not written yet.':end(note),go:step.id==='posttext'?'Write the post text':'Open the slides'};
    case 'yes':return /^(Not answered yet|Your two answers)$/.test(note)?{title,body:'Two questions before it goes out: are you comfortable sharing it, and is it accurate?',go:'Answer the questions'}:{title,body:end(note),go:'Open the questions'};
+   case 'publish':return {title:'It is ready to go out',body:'Publish or post it yourself. Then say here where it went.',go:'Say it is out'};
   }
   return {title,body:end(note),go:'Open'};
  }
@@ -50,7 +52,7 @@
   const say=step.id==='check'?'Checked, nothing to look at.':step.id==='facts'&&o.magazine?'A research file is on record in the Magazine.':step.id==='publish'&&step.note==='Published'?'It is out.':end(step.note);
   return {title:step.id==='publish'&&step.note==='Published'?'Published':step.name,say};
  }
- const PHRASE={transcript:'the transcript',facts:'the facts',dish:'naming the dish',form:'the piece itself',words:'the words',photos:'the photographs',check:'the check',story:'the story',slides:'the slides',posttext:'the post text',publish:'publishing'};
+ const PHRASE={transcript:'the transcript',facts:'the facts',dish:'naming the dish',form:'the piece itself',words:'the words',photos:'the photographs',check:'the check',story:'the story',slides:'the slides',posttext:'the post text',publish:'saying it is out'};
  /** A step's name inside a sentence. */
  const phrase=step=>step.id==='yes'?(/^(Your|Their) yes$/.test(step.name)?low(step.name):step.name):step.id==='words'&&/slides/.test(step.name)?low(step.name):PHRASE[step.id]||low(step.name);
  const LABEL={transcript:'The transcript',facts:'The facts',dish:'Name the dish',form:'What it will be',words:'The words',photos:'Photographs',check:'Check',story:'The story',slides:'The slides',posttext:'The post text',publish:'Publishing'};
@@ -71,6 +73,7 @@
  }
  /** The three weights. `o.held`: something else needs him first, so no step is offered as the one. */
  function weigh(steps=[],form=null,o={}){
+  if(form?.out)return {now:null,done:steps.filter(s=>s.id!=='have'&&s.state==='done'),later:[],away:[]};
   const now=o.held?null:choose(steps,form,o),rest=steps.filter(s=>s.id!=='have'&&s!==now);
   return {now,done:rest.filter(s=>s.state==='done'),later:rest.filter(s=>s.state!=='done'&&(here(s,form,o)||s.state==='wait'&&['story','slides','posttext'].includes(s.id)&&form?.kind==='instagram')),
    away:rest.filter(s=>s.state!=='done'&&!here(s,form,o)&&!(s.state==='wait'&&['story','slides','posttext'].includes(s.id)&&form?.kind==='instagram'))};

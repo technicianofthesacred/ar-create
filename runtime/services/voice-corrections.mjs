@@ -32,7 +32,8 @@ export function correctionText(record){
  return record.note?`${text} His note: ${line(record.note)}`:text;
 }
 
-export function createVoiceCorrections({dataDir}){
+/** rewritten({bindingId,parentStudyId}): the paragraphs that came from a draft and stand in his words now (study-ai.mjs). */
+export function createVoiceCorrections({dataDir,rewritten=null}){
  const dir=ensurePrivateDirectory(dataDir,'voice-corrections');
  const file=id=>{if(!ID.test(id||''))fail('Choose one voice correction by its id.');return path.join(dir,id+'.json');};
  const save=(record,exclusive=false)=>atomicWrite(file(record.id),JSON.stringify(record,null,2)+'\n',{exclusive});
@@ -40,7 +41,38 @@ export function createVoiceCorrections({dataDir}){
  const all=()=>fs.readdirSync(dir).filter(name=>/^vc-[a-f0-9]{24}\.json$/.test(name)).map(name=>readJson(path.join(dir,name),null)).filter(Boolean).sort((a,b)=>a.createdAt.localeCompare(b.createdAt)||a.id.localeCompare(b.id));
  const view=record=>({...record,voiceCorrect:{key:record.key,text:correctionText(record),source:'ar-create · '+(line(record.piece?.title)||record.piece?.parentStudyId)}});
 
- return {
+ /** What he rewrote in one piece and has not settled: what finishing a draft queued, and what he rewrote on the page since. */
+ async function waiting({bindingId,parentStudyId}){
+  const mine=all().filter(r=>r.piece?.bindingId===bindingId&&r.piece?.parentStudyId===parentStudyId),known=new Set(mine.map(r=>r.requestId+'\0'+r.paragraphId));
+  const found=rewritten?(await rewritten({bindingId,parentStudyId})).items:[];
+  return {mine,items:[...mine.filter(r=>r.status==='pending').map(r=>({requestId:r.requestId,paragraphId:r.paragraphId,before:r.before,after:r.after})),
+   ...found.filter(r=>!known.has(r.requestId+'\0'+r.paragraphId)).map(({requestId,paragraphId,before,after})=>({requestId,paragraphId,before,after}))]};
+ }
+ const scoped=(input,keys)=>{if(!input||typeof input!=='object'||Object.keys(input).some(k=>!keys.includes(k)))fail('Unsupported voice correction fields.');if(!UUID.test(input.bindingId||'')||typeof input.parentStudyId!=='string'||!input.parentStudyId||input.parentStudyId.length>256)fail('Choose one piece.');return input;};
+
+ const service={
+  /** The list at the end of a piece. Reading it queues nothing. */
+  async rewrites(query){const {bindingId,parentStudyId}=scoped(query,['bindingId','parentStudyId']);return {schema:'ar-create.voice-rewrites.v1',items:(await waiting({bindingId,parentStudyId})).items};},
+  /** His press on one of them: keep it as a lesson, leave it, or take that press back. The words are always the app's own
+      record; the ones he saw are only compared. Nothing here edits a voice file or leaves this Mac. */
+  async settle(input){
+   requireHuman('Keeping a lesson for your voice');
+   const {bindingId,parentStudyId,requestId,paragraphId,after,title,decision,operationId}=scoped(input,['bindingId','parentStudyId','requestId','paragraphId','after','title','decision','operationId']);
+   if(!UUID.test(operationId||''))fail('A fresh operation ID is required.');if(!['keep','leave','undo'].includes(decision))fail('Choose keep, leave or undo.');
+   if(title!==undefined&&(typeof title!=='string'||title.length>400))fail('The title is too long.');
+   const now=await waiting({bindingId,parentStudyId});let record=now.mine.find(r=>r.requestId===requestId&&r.paragraphId===paragraphId);
+   if(record?.decisionOperationId===operationId)return view(record);
+   if(decision==='undo'){
+    if(!record||!['approved','dropped'].includes(record.status))fail(record?.status==='sent'?'This lesson was already handed on.':'There is nothing to take back.',409);
+    const {decidedBy,decisionOperationId,dropReason,...rest}=record,next={...rest,key:'voice-profile',note:null,status:'pending',decisionOperationId:operationId};save(next);return view(next);
+   }
+   if(!record){
+    const item=now.items.find(r=>r.requestId===requestId&&r.paragraphId===paragraphId);if(!item)fail('That paragraph is not one you rewrote.',404);
+    if(item.after!==after)fail('These words changed since you saw them. Look at them again.',409);
+    record=service.queue({before:item.before,after:item.after,piece:{parentStudyId,bindingId,title:title||null},requestId,paragraphId,operationId:requestId});
+   }else if(record.after!==after)fail('These words changed since you saw them. Look at them again.',409);
+   return service.decide({id:record.id,decision:decision==='keep'?'approve':'drop',operationId});
+  },
   /** Queue one rewritten paragraph. Idempotent per finish operation and paragraph. */
   queue({before,after,piece,requestId,paragraphId,operationId}){
    if(typeof before!=='string'||typeof after!=='string'||before===after||!after.trim())fail('A voice correction needs the machine words and different words from Adrian.');
@@ -93,4 +125,5 @@ export function createVoiceCorrections({dataDir}){
    save(next);return view(next);
   },
  };
+ return service;
 }

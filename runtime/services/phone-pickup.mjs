@@ -35,6 +35,8 @@ const MAX_NEW_PER_CHECK = 5;
 const MAX_ATTEMPTS = 3;
 const UUID = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const WATCH_MS = 20_000;
+const KEY_WAIT_MS = 15_000;
+const STATUS_WAIT_MS = 4_000;
 
 export const SETUP = Object.freeze({
   title: 'Set up the phone pickup key',
@@ -51,35 +53,47 @@ export const SETUP = Object.freeze({
 const sha256 = (value) => crypto.createHash('sha256').update(value).digest('hex');
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
-/** Reads the pickup key: environment first, then Infisical at call time. Returns {key, source} or {key:null}. */
-export function createKeyReader({ env = process.env, run = runInfisical, now = Date.now } = {}) {
-  let cached = null;
-  return async function readKey() {
-    if (cached && cached.until > now()) return cached.value;
+/**
+ * Reads the pickup key: environment first, then Infisical at call time. Returns {key, source} or {key:null}; `slow` is
+ * true when the key store did not answer in time, which is not the same as having no key. Everyone who asks while it is
+ * being read waits for that one read, and it always ends: the key store is another program, and it can hang.
+ */
+export function createKeyReader({ env = process.env, run = runInfisical, now = Date.now, waitMs = KEY_WAIT_MS } = {}) {
+  let cached = null, pending = null;
+  return function readKey() {
+    if (cached && cached.until > now()) return Promise.resolve(cached.value);
+    return pending ||= read().finally(() => { pending = null; });
+  };
+  async function read() {
     let value = { key: null, source: null };
     const fromEnv = env[KEY_NAME]?.trim();
     if (fromEnv && fromEnv.length >= 32) value = { key: fromEnv, source: 'environment' };
     else {
       let output = '';
-      try { output = String(await run(['secrets', 'get', KEY_NAME, '--plain', '--silent', '--env=dev', '--path=/', `--projectId=${INFISICAL_PROJECT_ID}`]) ?? '').trim(); } catch { output = ''; }
+      try { output = String(await within(waitMs, run(['secrets', 'get', KEY_NAME, '--plain', '--silent', '--env=dev', '--path=/', `--projectId=${INFISICAL_PROJECT_ID}`])) ?? '').trim(); } catch (error) { output = ''; if (error?.slow) value = { key: null, source: null, slow: true }; }
       if (output.length >= 32 && /^[\x21-\x7e]+$/.test(output)) value = { key: output, source: 'infisical' };
     }
     cached = { value, until: now() + (value.key ? KEY_CACHE_MS : NO_KEY_CACHE_MS) };
     return value;
   };
 }
+/** The answer, or an error marked `slow` once the time is up. */
+function within(ms, answer) {
+  let timer;
+  return Promise.race([answer, new Promise((_, reject) => { timer = setTimeout(() => reject(Object.assign(new Error('No answer in time.'), { slow: true })), ms); timer.unref?.(); })]).finally(() => clearTimeout(timer));
+}
 /** Runs the Infisical CLI and returns only what it printed. Its errors are discarded: they can carry environment values. */
 function runInfisical(args) {
   const home = os.homedir();
   const binary = process.env.INFISICAL_BIN || [path.join(home, '.local/bin/infisical')].find((file) => fs.existsSync(file)) || 'infisical';
   return new Promise((resolve, reject) => {
-    execFile(binary, args, { timeout: 15_000, maxBuffer: 16 * 1024, env: { HOME: home, USER: process.env.USER || '', PATH: `${path.join(home, '.local/bin')}:${process.env.PATH || '/usr/local/bin:/usr/bin:/bin'}` } }, (error, stdout) => error ? reject(new Error('The key store could not be read.')) : resolve(stdout));
+    execFile(binary, args, { timeout: KEY_WAIT_MS + 1000, killSignal: 'SIGKILL', maxBuffer: 16 * 1024, env: { HOME: home, USER: process.env.USER || '', PATH: `${path.join(home, '.local/bin')}:${process.env.PATH || '/usr/local/bin:/usr/bin:/bin'}` } }, (error, stdout) => error ? reject(new Error('The key store could not be read.')) : resolve(stdout));
   });
 }
 
 const iso = (ms) => new Date(ms).toISOString();
 
-export function createPhonePickup({ dataDir, readKey, fetcher = globalThis.fetch, local, words = null, baseUrl = DEFAULT_BASE_URL, now = Date.now, emit = () => {}, watchMs = WATCH_MS } = {}) {
+export function createPhonePickup({ dataDir, readKey, fetcher = globalThis.fetch, local, words = null, baseUrl = DEFAULT_BASE_URL, now = Date.now, emit = () => {}, watchMs = WATCH_MS, statusWaitMs = STATUS_WAIT_MS } = {}) {
   if (!dataDir || typeof readKey !== 'function' || !local) throw new Error('The phone pickup needs a data folder, a key reader and the local recording owner.');
   const dir = path.join(dataDir, 'phone-pickup'), segmentsDir = path.join(dir, 'segments'), stateFile = path.join(dir, 'state.json');
   const origin = new URL(baseUrl).origin;
@@ -131,6 +145,11 @@ export function createPhonePickup({ dataDir, readKey, fetcher = globalThis.fetch
       } else if (record.phase === 'transcribing') {
         const job = await local.jobForSource(record.sourceId);
         if (!job) throw new Error('The transcription job is missing.');
+        // The Mac was restarted or shut while it was listening. The saved stages are there, so it goes on from them; giving
+        // up here would tell the phone site never to offer the recording again.
+        if (job.state === 'failed' && /interrupted/i.test(job.error || '') && typeof local.resumeJob === 'function' && (record.resumed || 0) < MAX_ATTEMPTS) {
+          record.resumed = (record.resumed || 0) + 1; saveRecord(record); await local.resumeJob(job.id); return 'transcribing';
+        }
         if (job.state === 'failed') { record.failure = job.error || 'Transcription failed on this Mac.'; throw Object.assign(new Error(record.failure), { permanent: true }); }
         if (job.state === 'done' && job.transcriptReady) { record.phase = 'transcribed'; saveRecord(record); } else return 'transcribing';
       } else if (record.phase === 'transcribed') {
@@ -196,6 +215,7 @@ export function createPhonePickup({ dataDir, readKey, fetcher = globalThis.fetch
 
   const message = (s) => {
     if (s.state === 'needs-key') return 'Needs a pickup key, see setup.';
+    if (s.state === 'key-slow') return 'The place the pickup key is kept did not answer. Nothing was asked of the phone. Try again in a minute.';
     if (s.state === 'key-refused') return 'The phone site did not accept the pickup key. Run the setup line again.';
     if (s.state === 'phone-not-ready') return 'The phone site has no pickup key yet. Run the setup line to give it one.';
     if (s.state === 'offline') return 'Could not reach the phone site. Check the internet and try again.';
@@ -263,8 +283,8 @@ export function createPhonePickup({ dataDir, readKey, fetcher = globalThis.fetch
     running = (async () => {
       const summary = { state: 'ok', reason, found: 0, started: 0, finished: 0, transcribing: 0, waiting: 0, skipped: 0, failed: 0, problems: new Set(), checkedAt: iso(now()) };
       try {
-        const { key } = await readKey();
-        if (!key) summary.state = 'needs-key';
+        const { key, slow } = await readKey();
+        if (!key) summary.state = slow ? 'key-slow' : 'needs-key';
         else {
           const response = await call(key, '/api/oracle/pickup/segments?limit=20');
           if (!response.ok) summary.state = refusal(response);
@@ -318,13 +338,14 @@ export function createPhonePickup({ dataDir, readKey, fetcher = globalThis.fetch
   function watch() { if (watcher || !watchMs) return; watcher = setInterval(() => { advance().catch(() => {}); }, watchMs); watcher.unref?.(); }
   function stopWatching() { if (watcher) { clearInterval(watcher); watcher = null; } }
 
-  /** Whether a key exists, the last check, and what is in progress. Reads the key store, never the phone site. */
+  /** Whether a key exists, the last check, and what is in progress. Reads the key store, never the phone site. A key store
+      that is slow to answer does not hold the rest back: it goes on being read, and this says so. */
   async function status() {
-    const { key, source } = await readKey();
+    const { key, source, slow } = await within(statusWaitMs, readKey()).catch((error) => { if (error?.slow) return { key: null, source: null, slow: true }; throw error; });
     const all = records(), state = readState();
     return {
       schema: 'ar-create.phone-pickup.v1',
-      state: key ? 'ready' : 'needs-key',
+      state: key ? 'ready' : slow ? 'key-slow' : 'needs-key',
       keySource: key ? source : null,
       site: origin,
       lastCheckedAt: state.lastCheckedAt || null,
@@ -335,10 +356,29 @@ export function createPhonePickup({ dataDir, readKey, fetcher = globalThis.fetch
         setAside: all.filter((r) => r.phase === 'skipped').length,
         needAttention: all.filter((r) => r.phase === 'failed').length,
       },
-      message: key ? (state.last?.message || 'Ready. Press Check the phone.') : 'Needs a pickup key, see setup.',
+      message: key ? (state.last?.message || 'Ready. Press Check the phone.') : slow ? 'The place the pickup key is kept has not answered yet. You can still press Check the phone.' : 'Needs a pickup key, see setup.',
       setup: SETUP,
     };
   }
+
+  /** The phone's recordings kept on this Mac, newest first, with their first words once they are written out. Local only:
+      it asks neither the phone site nor the key store. */
+  async function recordings() {
+    const items = [];
+    for (const record of records().filter((r) => r.sourceId)) {
+      let job = null, first = null;
+      try { job = await local.jobForSource(record.sourceId); } catch { /* said as waiting */ }
+      const ready = job?.state === 'done' && job.transcriptReady === true;
+      if (ready) { try { first = firstWords(await (local.lookAt || local.readResult)(job.id)); } catch { first = null; } }
+      items.push({ sourceId: record.sourceId, jobId: job?.id || record.jobId || null, recordedAt: record.recordedAt || record.firstSeenAt || null, durationMs: Number.isFinite(record.durationMs) ? record.durationMs : null, state: ready ? 'ready' : job?.state === 'failed' ? 'failed' : 'transcribing', first });
+    }
+    return { schema: 'ar-create.phone-recordings.v1', recordings: items.sort((a, b) => String(b.recordedAt || '').localeCompare(String(a.recordedAt || ''))) };
+  }
+  const firstWords = (read) => {
+    const text = (read?.result?.segments || []).map((s) => String(s?.text || '').trim()).filter(Boolean).join(' ').replace(/\s+/g, ' ').slice(0, 400);
+    if (text.length <= 160) return text || null;
+    const stop = text.slice(0, 160).match(/^.*[.?!](?=\s)/); return stop && stop[0].length > 40 ? stop[0] : text.slice(0, 160).replace(/\s+\S*$/, '') + ' …';
+  };
 
   /** When AR Create starts: one automatic check, and only if the last one was more than 12 hours ago. */
   async function checkOnStart() {
@@ -349,5 +389,5 @@ export function createPhonePickup({ dataDir, readKey, fetcher = globalThis.fetch
     return check({ reason: 'start' });
   }
 
-  return { check, status, advance, checkOnStart, stop: stopWatching, setup: () => SETUP };
+  return { check, status, recordings, advance, checkOnStart, stop: stopWatching, setup: () => SETUP };
 }

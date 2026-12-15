@@ -93,7 +93,7 @@
    // Just after a page is saved the app can refuse a read for a moment, so one refused that way is asked again.
    const mine=++asked,read=(...a)=>v2.call(...a).catch(e=>{if(e?.kind!=='stale')throw e;return new Promise(r=>setTimeout(r,400)).then(()=>v2.call(...a));}),quiet=p=>p.then(v=>v,()=>null);
    if(!D)paint();
-   const [lines,places_,inUse,jobs,cat]=await Promise.all([read('subject-lines',{parentStudyId:id}).then(v=>v,error=>({error})),quiet(read('study-draft.quote-link.places',scope())),quiet(read('study-draft.capture-sources.list',scope())),quiet(read('recordings',{})),quiet(read('study-ai.read',scope()))]);
+   const [lines,places_,inUse,jobs,cat,looked]=await Promise.all([read('subject-lines',{parentStudyId:id}).then(v=>v,error=>({error})),quiet(read('study-draft.quote-link.places',scope())),quiet(read('study-draft.capture-sources.list',scope())),quiet(read('recordings',{})),quiet(read('study-ai.read',scope())),quiet(read('subject-facts',{parentStudyId:id}))]);
    if(mine!==asked||gone())return;
    places=places_?.recordings||[];
    const sources=inUse?.sources||[],ids=new Set(sources.map(s=>s.id)),kept=lines?.lines||[],byId=new Map((jobs?.jobs||[]).map(j=>[j.id,j])),had=new Map((D?.recordings||[]).map(r=>[r.job,r])),recs=[];
@@ -103,7 +103,7 @@
    const own=new Set([...(jobs?.jobs||[]).filter(j=>recs.some(r=>r.job===j.id)).map(j=>j.sourceId),...sources.filter(s=>s.kind==='transcript').map(s=>s.id)]);
    const other=(cat?.sourceCatalog||[]).filter(s=>!/^author-page:/.test(String(s.id))&&s.title&&s.id!=='collection-initial-edition'&&!s.missing&&!own.has(s.sourceId||s.id)&&!/^added:/.test(String(s.id))).map(s=>({title:String(s.title),kind:kindOf(s)})).filter(s=>jobs||s.kind!=='Recording');// without the list of recordings, which of them are already above is not known
    if(!D)recs.forEach((r,i)=>{if(i)shut.add(r.job);});
-   D={kept,keptError:lines?.error?lines.error.message||'The lines you kept could not be read.':'',recordings:recs,other};
+   D={kept,keptError:lines?.error?lines.error.message||'The lines you kept could not be read.':'',recordings:recs,other,facts:looked&&root.ArSubjectFacts?root.ArSubjectFacts.kept(looked):[]};
    paint();
    // A transcript is read when it is open, so a subject with many recordings opens as quickly as one with none.
    await Promise.all(recs.filter(r=>!shut.has(r.job)).map(r=>readTalk(r,true)));
@@ -142,6 +142,8 @@
      const closed=many&&shut.has(r.job),name=esc(many?r.title:'The transcript');
      parts.push(`<section aria-label="${name}"><h3>${many?`<button type="button" class="${QUIET}" data-ws="talk" data-job="${esc(r.job)}" aria-expanded="${!closed}">${name}</button>`:name}</h3>${closed?'':r.error?`<p class="wr-dim" role="status">${esc(r.error)}</p>`:!r.view?'<p class="wr-dim" role="status">Reading the transcript</p>':`${unused(r.job)?useFirst:''}<ul class="wr-says-l">${talkRows(r).map(line).join('')}</ul>`}</section>`);
     }
+    // What he kept of the facts, to write from. They are not anyone's words, so they are read here and never placed as a quote.
+    if(D.facts.length)parts.push(`<section aria-label="Facts you kept"><h3>${D.facts.length===1?'1 fact you kept':D.facts.length+' facts you kept'}</h3><ul class="wr-src-l">${D.facts.map(f=>`<li data-ws-fact><span>${esc(f.words)}<small>${esc(root.ArSubjectFacts.named(f))}</small></span></li>`).join('')}</ul></section>`);
     if(D.other.length)parts.push(`<section><h3>Also here</h3><ul class="wr-src-l">${D.other.map(s=>`<li><span><b>${esc(s.title)}</b><small>${esc(s.kind)}</small></span></li>`).join('')}</ul></section>`);
     body=parts.join('')||'<p class="wr-dim">No material is attached to this subject yet.</p>';
    }
@@ -254,6 +256,6 @@
   ctx.on({kinds:['subject-lines*','transcript*','recordings*','study-draft.capture-sources*']},changed);
   function leaveWords(){clearTimeout(later);doc.removeEventListener('selectionchange',note);on=null;for(const a of audio.values()){a.pause();a.removeAttribute('src');}audio.clear();}
   ctx.signal.addEventListener?.('abort',leaveWords,{once:true});
-  return {paintSources:paint,loadSources:load,showSources:show,toggleSources:toggle,sourcesRemembered:remembered,takeTies:take,lookQuotes:look,hasQuotes:()=>links.length>0,quotesIn:rid=>marks.get(rid)||[],pressQuote,placing:()=>!!st.placing,hearQuotes:hear,place,leaveWords,playing:()=>on?.key||null};
+  return {settle,paintSources:paint,loadSources:load,showSources:show,toggleSources:toggle,sourcesRemembered:remembered,takeTies:take,lookQuotes:look,hasQuotes:()=>links.length>0,quotesIn:rid=>marks.get(rid)||[],pressQuote,placing:()=>!!st.placing,hearQuotes:hear,place,leaveWords,playing:()=>on?.key||null};
  };
 })(typeof window!=='undefined'?window:globalThis);

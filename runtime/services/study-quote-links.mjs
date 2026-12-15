@@ -14,10 +14,10 @@ const range=(o,text,field)=>Number.isSafeInteger(o.from)&&Number.isSafeInteger(o
 /** The lines of a captured transcript, each with its exact place in those bytes and its moment in the recording. The
     transcript's own writer (transcript-corrections.mjs) puts the recording's id and the line's number before every line, so
     the moment is read and never guessed; any other source has none. */
-const LINE=/<!-- ar-segment:([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}):(\d+) -->\n\*\*[^\n]*? \[(\d+):(\d\d):(\d\d)–(\d+):(\d\d):(\d\d)\]:\*\* ([^\n]*)/g;
+const LINE=/<!-- ar-segment:([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}):(\d+) -->\n\*\*([^\n]*?) \[(\d+):(\d\d):(\d\d)–(\d+):(\d\d):(\d\d)\]:\*\* ([^\n]*)/g;
 export function transcriptLines(raw){
- return [...String(raw).matchAll(LINE)].map(m=>{const to=m.index+m[0].length,n=m.slice(3,9).map(Number);
-  return {jobId:m[1],index:Number(m[2]),start:n[0]*3600+n[1]*60+n[2],end:n[3]*3600+n[4]*60+n[5],from:to-m[9].length,to,quote:m[9]};});
+ return [...String(raw).matchAll(LINE)].map(m=>{const to=m.index+m[0].length,n=m.slice(4,10).map(Number);
+  return {jobId:m[1],index:Number(m[2]),start:n[0]*3600+n[1]*60+n[2],end:n[3]*3600+n[4]*60+n[5],from:to-m[10].length,to,quote:m[10],speaker:m[3]};});
 }
 export function createStudyQuoteLinks({dataDir,drafts}){
  const root=ensurePrivateDirectory(dataDir,'study-quote-links');

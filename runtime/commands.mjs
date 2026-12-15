@@ -11,6 +11,8 @@ import {TEMPLATES_COMMANDS, TEMPLATES_HUMAN_ONLY, TEMPLATES_BODY} from './comman
 import {TRANSCRIPT_CHECK_COMMANDS, TRANSCRIPT_CHECK_HUMAN_ONLY, TRANSCRIPT_CHECK_BODY} from './commands/transcript-check.mjs';
 import {PHONE_PICKUP_COMMANDS, PHONE_PICKUP_HUMAN_ONLY, PHONE_PICKUP_BODY} from './commands/phone-pickup.mjs';
 import {SUBJECT_LINES_COMMANDS, SUBJECT_LINES_HUMAN_ONLY, SUBJECT_LINES_BODY} from './commands/subject-lines.mjs';
+import {SUBJECT_OUT_COMMANDS, SUBJECT_OUT_HUMAN_ONLY, SUBJECT_OUT_BODY} from './commands/subject-out.mjs';
+import {SUBJECT_FACTS_COMMANDS, SUBJECT_FACTS_HUMAN_ONLY, SUBJECT_FACTS_BODY} from './commands/subject-facts.mjs';
 import {INSTAGRAM_KEPT_COMMANDS, INSTAGRAM_KEPT_HUMAN_ONLY, INSTAGRAM_KEPT_BODY} from './commands/instagram-kept.mjs';
 import {SUBJECT_PLACES_COMMANDS, SUBJECT_PLACES_HUMAN_ONLY, SUBJECT_PLACES_UNDO, SUBJECT_PLACES_BODY} from './commands/subject-places.mjs';
 import {STANDING_COMMANDS} from './commands/standing.mjs';
@@ -118,6 +120,7 @@ const BODY = {
   '/api/first-flow/source-review': ['projectId', 'operationId', 'sourceId', 'expectedHash', 'reviewed', 'humanDecision'],
   // Open to assistants. A sourceReviews entry that would ADD a review is refused (403) by the service for anyone but Adrian; entries already on file are accepted.
   '/api/first-flow/prepare': ['projectId', 'operationId', 'sourceIds', 'question', 'sourceReviews?:[{sourceId,hash}]'],
+  '/api/study-draft/check/keep': ['bindingId','parentStudyId','operationId','checkId (the saved check you read)','issueId (a quote it did not find)','keep (true, or false to look at it again)'],
   '/api/study-draft/quote-link': ['bindingId','parentStudyId','operationId','expected','paragraph','source'],
   '/api/study-draft/save': ['bindingId', 'parentStudyId', 'operationId', 'expected', 'operations'],
   '/api/study-draft/undo': ['bindingId', 'parentStudyId', 'operationId', 'expected', 'undoOperationId'],
@@ -134,6 +137,7 @@ const BODY = {
   '/api/study-ai/accept': ['requestId', '...'], '/api/study-ai/reject': ['requestId', 'reason?'],
   '/api/study-ai/finish': ['requestId', 'operationId', 'edits?:[{id,words}]', 'marks?:[{id,note?}]'],
   '/api/voice-corrections/decide': ['id', 'decision', 'operationId', 'key?', 'note?', 'reason?'],
+  '/api/voice-corrections/rewrites': ['bindingId', 'parentStudyId', 'requestId', 'paragraphId', 'after (his words as he saw them)', 'decision (keep|leave|undo)', 'operationId', 'title?'],
   '/api/voice-corrections/sent': ['id', 'operationId', 'ref?'],
   '/api/pieces': ['expectedProjectId', 'expectedRevision', 'title'], '/api/pieces/switch': ['expectedProjectId', 'expectedRevision', 'projectId'],
   '/api/consent/claims/record': ['parentStudyId','pieceKey?','operationId','expectedRevision','expectedHash','claim:{kind:claim|quote,text,where?,source?}'],
@@ -202,6 +206,8 @@ export const CUSTOM_COMMANDS = [
   ...PHONE_PICKUP_COMMANDS,
   ...SUBJECT_PLACES_COMMANDS,
   ...SUBJECT_LINES_COMMANDS,
+  ...SUBJECT_FACTS_COMMANDS,
+  ...SUBJECT_OUT_COMMANDS,
   ...INSTAGRAM_KEPT_COMMANDS,
   ...STANDING_COMMANDS,
   ...RESEARCH_TOPICS_COMMANDS,
@@ -232,7 +238,7 @@ export const PROSE_SAVES = Object.freeze(['POST /api/study-draft/save', 'POST /a
 /** Human-only decisions an agent may carry from a chat with Adrian, with his exact words (actor.mjs chatDecider). */
 export const CHAT_RELAYABLE = Object.freeze(new Set(['POST /api/instagram/choose', 'POST /api/instagram/confirm', 'POST /api/instagram/meaning', 'POST /api/instagram/ready', 'POST /api/consent/people/answer']));
 /** Decisions only a human makes. Agents propose; the record says who decided. */
-const HUMAN_ONLY = new Set([...PROSE_SAVES, 'POST /api/study-draft/capture-sources', 'POST /api/study-draft/capture-sources/stop', 'POST /api/study-draft/set-aside', 'POST /transcription/{id}/review', 'POST /api/instagram/choose', 'POST /api/instagram/confirm', 'POST /api/instagram/meaning', 'POST /api/instagram/ready', 'POST /api/source-sessions/check','POST /api/recordings/source','POST /api/study/language/accept','POST /api/study/language/reject','POST /api/source-language/accept','POST /api/source-language/reject','POST /api/study/outputs/visual-review','POST /api/magazine/working-draft/ai/run', 'POST /api/magazine/working-draft/ai/accept', 'POST /api/magazine/working-draft/ai/reject', 'POST /api/first-flow/material-triage', 'POST /api/magazine/working-draft/share-feedback/prepare-mapping', 'POST /api/magazine/working-draft/share-feedback/prepare-paragraph', 'POST /api/magazine/working-draft/share-feedback/undo', 'POST /api/magazine/mechanical-check', 'POST /api/source-sessions/translation-accept', 'POST /api/magazine/working-draft/prepare', 'POST /api/magazine/working-draft/edit', 'POST /api/magazine/working-draft/undo', 'POST /api/study-ai/accept', 'POST /api/study-ai/reject', 'POST /api/voice-corrections/decide', 'POST /api/study-ai/human-contract', 'POST /api/study/share/fact', 'POST /api/study/share/save', 'POST /api/study/share/undo',
+const HUMAN_ONLY = new Set([...PROSE_SAVES, 'POST /api/study-draft/capture-sources', 'POST /api/study-draft/capture-sources/stop', 'POST /api/study-draft/set-aside', 'POST /api/study-draft/check/keep', 'POST /transcription/{id}/review', 'POST /api/instagram/choose', 'POST /api/instagram/confirm', 'POST /api/instagram/meaning', 'POST /api/instagram/ready', 'POST /api/source-sessions/check','POST /api/recordings/source','POST /api/study/language/accept','POST /api/study/language/reject','POST /api/source-language/accept','POST /api/source-language/reject','POST /api/study/outputs/visual-review','POST /api/magazine/working-draft/ai/run', 'POST /api/magazine/working-draft/ai/accept', 'POST /api/magazine/working-draft/ai/reject', 'POST /api/first-flow/material-triage', 'POST /api/magazine/working-draft/share-feedback/prepare-mapping', 'POST /api/magazine/working-draft/share-feedback/prepare-paragraph', 'POST /api/magazine/working-draft/share-feedback/undo', 'POST /api/magazine/mechanical-check', 'POST /api/source-sessions/translation-accept', 'POST /api/magazine/working-draft/prepare', 'POST /api/magazine/working-draft/edit', 'POST /api/magazine/working-draft/undo', 'POST /api/study-ai/accept', 'POST /api/study-ai/reject', 'POST /api/voice-corrections/decide', 'POST /api/voice-corrections/rewrites', 'POST /api/study-ai/human-contract', 'POST /api/study/share/fact', 'POST /api/study/share/save', 'POST /api/study/share/undo',
   'POST /api/shared-articles/requests/{id}/accept', 'POST /api/shared-articles/requests/{id}/reject', 'POST /api/shared-carousels/requests/{id}/accept', 'POST /api/shared-carousels/requests/{id}/reject',
   'POST /api/article/make/{id}/accept', 'POST /api/consent/people/sent', 'POST /api/consent/people/answer', 'POST /api/consent/people/remove', 'POST /api/consent/share/answer', 'POST /api/consent/share/override', 'POST /api/consent/share/release', 'POST /api/inquiries/association/change', 'POST /api/inquiries/references/change', 'POST /api/inquiries/direction-references/change']);
 
@@ -470,6 +476,7 @@ export function createRouteMap(services) {
       '/api/study-ai/finish': {POST:input=>studyAICall('finish',input)},
       '/api/voice-corrections': {GET:()=>voiceCorrections.list({status:url.searchParams.get('status')||undefined,parentStudyId:url.searchParams.get('parentStudyId')||undefined})},
       '/api/voice-corrections/export': {GET:()=>voiceCorrections.export()},
+      '/api/voice-corrections/rewrites': {GET:()=>draftCall(()=>voiceCorrections.rewrites({bindingId:url.searchParams.get('bindingId'),parentStudyId:url.searchParams.get('parentStudyId')})),POST:input=>draftCall(()=>voiceCorrections.settle(input))},
       '/api/voice-corrections/decide': {POST:input=>voiceCorrections.decide(input)},
       '/api/voice-corrections/sent': {POST:input=>voiceCorrections.sent(input)},
       '/api/study/direction-options': {GET:()=>draftCall(async()=>{if([...url.searchParams.keys()].sort().join(',')!=='bindingId,parentStudyId')throw new StateError('Choose an exact native Direction subject.',400);const scope=Object.fromEntries(url.searchParams),options=await studyDirectionOptions(scope),proof=await studyDirectionTarget({...scope,target:{kind:'subject'}});return {...options,canDecide:currentActor()?.actor==='human:adrian'||proof.canStandInReview,standIn:proof.canStandInReview};})},
@@ -552,6 +559,7 @@ export function createRouteMap(services) {
       '/api/study-draft/inspect': {GET:()=>draftCall(()=>studyDrafts.inspect({bindingId:url.searchParams.get('bindingId'),parentStudyId:url.searchParams.get('parentStudyId'),operationId:url.searchParams.get('operationId')})),POST:input=>draftCall(()=>studyDrafts.inspect(input))},
       '/api/study-draft/recover': {POST:input=>draftCall(()=>studyDrafts.recover(input))},
       '/api/study-draft/check': {GET:()=>draftCall(()=>{const keys=['bindingId','parentStudyId','checkId','targetKind','outputId'];if([...url.searchParams.keys()].some(k=>!keys.includes(k)||url.searchParams.getAll(k).length!==1))throw new StateError('Select one exact saved Check target.',400);return studyDraftChecks.read(Object.fromEntries(url.searchParams));}),POST:input=>draftCall(()=>studyDraftChecks.run(input))},
+      '/api/study-draft/check/keep': {POST:input=>draftCall(()=>studyDraftChecks.keep(input))},
 
       '/api/source-sessions': {GET:()=>{if(!sourceSessions)throw new StateError('Kept conversation editing is not connected in this workspace.',503);return sourceSessions.list();}},
       '/api/study/language/requests': {GET:()=>languageCall(studyLanguage,'requests',languageScope())},
@@ -668,6 +676,12 @@ Object.assign(BODY, SUBJECT_PLACES_BODY);
 // The lines he keeps as he reads (runtime/commands/subject-lines.mjs): assistants read them; keeping and letting go is his.
 for (const key of SUBJECT_LINES_HUMAN_ONLY) HUMAN_ONLY.add(key);
 Object.assign(BODY, SUBJECT_LINES_BODY);
+// The facts looked up for a subject (runtime/commands/subject-facts.mjs): assistants read them; starting one and answering is his.
+for (const key of SUBJECT_FACTS_HUMAN_ONLY) HUMAN_ONLY.add(key);
+Object.assign(BODY, SUBJECT_FACTS_BODY);
+// Whether a piece is out (runtime/commands/subject-out.mjs): only he says so.
+for (const key of SUBJECT_OUT_HUMAN_ONLY) HUMAN_ONLY.add(key);
+Object.assign(BODY, SUBJECT_OUT_BODY);
 for (const key of INSTAGRAM_KEPT_HUMAN_ONLY) HUMAN_ONLY.add(key);
 Object.assign(BODY, INSTAGRAM_KEPT_BODY);
 // Research topics and groups (runtime/commands/research-topics.mjs): assistants read, file and propose; his line and his decisions are his.

@@ -17,9 +17,9 @@ test('the step the app names is the one, when it can be done here', () => {
 });
 test('a step done somewhere else is never the one, and is named apart', () => {
   const steps = [step('facts', 'next'), step('publish', 'todo'), step('yes', 'wait')], w = S.weigh(steps, article, {next: {step: 'facts'}});
-  assert.equal(w.now, null); assert.deepEqual([ids(w.later), ids(w.away)], [['yes'], ['facts', 'publish']]);
-  const story = S.weigh([step('facts', 'todo'), step('photos', 'flag'), step('check', 'flag', '1 thing to look at'), step('yes', 'todo')], article, {magazine: true, place: true});
-  assert.equal(story.now.id, 'check'); assert.deepEqual(ids(story.away), ['facts', 'photos', 'yes']);
+  assert.equal(w.now.id, 'publish', 'saying it is out is done here'); assert.deepEqual([ids(w.later), ids(w.away)], [['yes'], ['facts']]);
+  const story = S.weigh([step('publish', 'todo'), step('facts', 'todo'), step('photos', 'flag'), step('check', 'flag', '1 thing to look at'), step('yes', 'todo')], article, {magazine: true, place: true});
+  assert.equal(story.now.id, 'check'); assert.deepEqual(ids(story.away), ['publish', 'facts', 'photos', 'yes']);
 });
 test('every step is in exactly one place, and nothing waiting is offered', () => {
   const steps = ['transcript', 'facts', 'dish', 'words', 'photos', 'check', 'yes', 'publish', 'story', 'slides', 'posttext'];

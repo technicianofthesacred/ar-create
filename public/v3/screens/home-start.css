@@ -1,0 +1,27 @@
+/* Home: starting a subject from files or a recording from the phone (home-start.js). */
+.v3-home .h3-start{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s2);min-width:0}
+.v3-home .h3-start[hidden],.v3-home .h3-start [hidden]{display:none}
+.v3-home .h3-start p{margin:0}
+.v3-home .h3-start-bar{display:flex;align-items:center;flex-wrap:wrap;gap:var(--s2) var(--s4);padding:var(--s3) var(--s4);border:1px dashed var(--edge-strong);border-radius:var(--r-surface,8px);min-width:0}
+.v3-home .h3-start-bar.over{border-style:solid;border-color:var(--edge-accent);background:color-mix(in srgb,var(--edge-accent) 12%,transparent)}
+.v3-home .h3-start-bar>p{flex:1 1 260px;min-width:0;color:var(--fg-muted)}
+.v3-home .h3-start-bar.over>p{color:var(--fg-main)}
+.v3-home .h3-start-acts{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2)}
+.v3-home .h3-start-form{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s2);padding:var(--s4);border:1px solid var(--edge);border-radius:var(--r-surface,8px);background:var(--surface-card)}
+.v3-home .h3-start-form>p{color:var(--fg-muted);overflow-wrap:anywhere}
+.v3-home .h3-start-form label{font:600 var(--size-ui)/var(--lh-snug) var(--font-ui)}
+.v3-home .h3-start-line{display:flex;flex-wrap:wrap;gap:var(--s2);min-width:0}
+.v3-home .h3-start-line input{box-sizing:border-box;flex:1 1 260px;min-width:0;min-height:var(--ctl-h);padding:0 var(--s3);border:1px solid var(--edge-strong);border-radius:var(--r-control);background:var(--surface-input,var(--surface-panel));color:var(--fg-main);font:400 var(--size-body)/var(--lh-ui) var(--font-words)}
+.v3-home .h3-start-said{color:var(--fg-muted)}
+.v3-home .h3-start-said:empty{display:none}
+.v3-home .h3-start-said.bad{color:var(--fg-main)}
+.v3-home .h3-start-phone{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s2);min-width:0;margin-top:var(--s2)}
+.v3-home .h3-start-phone ul{list-style:none;margin:0;padding:0 var(--s4);border:1px solid var(--edge);border-radius:var(--r-surface,8px);background:var(--surface-card)}
+.v3-home .h3-start-phone li{display:flex;align-items:center;flex-wrap:wrap;gap:var(--s2) var(--s4);padding:var(--s3) 0;min-width:0}
+.v3-home .h3-start-phone li+li{border-top:1px solid var(--edge)}
+.v3-home .h3-start-phone li>div{flex:1 1 260px;min-width:0}
+.v3-home .h3-start-words{font:400 var(--size-body)/var(--lh-page) var(--font-words);color:var(--fg-main);overflow-wrap:anywhere}
+.v3-home .h3-start-phone small{font:400 var(--size-detail)/var(--lh-ui) var(--font-ui);color:var(--fg-muted)}
+.v3-home .h3-start-phone>button{justify-self:start}
+/* one filled button at a time: while he is naming one, that press is the one */
+.v3-home:has([data-start-form]:not([hidden])) .h3-new{visibility:hidden}

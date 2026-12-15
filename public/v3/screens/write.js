@@ -213,7 +213,7 @@ const flat=text=>String(text??'').replace(/\s*[\r\n]+\s*/g,' ');
 
   // ---------- the other files: the paragraphs and saving, the suggestions and notes ----------
   const W={st,clk,page,ctx,id,human,session,$,scope,dirty,say,mine,lib:{esc,icon,own,uuid,clock,savedLabel,AUTOSAVE_MS,rowsOf,minimalDiff,buildOps,flat,proposalView,bar,tabNames}};
-  Object.assign(W,v2.shared['write-page'](W),v2.shared['write-margin'](W),v2.shared['write-versions'](W),v2.shared['write-words'](W));W.plainOnly=()=>!PLAINTEXT_ONLY();st.src=W.sourcesRemembered();
+  Object.assign(W,v2.shared['write-page'](W),v2.shared['write-margin'](W),v2.shared['write-versions'](W),v2.shared['write-words'](W),v2.shared['write-ask']?.(W));W.plainOnly=()=>!PLAINTEXT_ONLY();st.src=W.sourcesRemembered();
   const decide=(...a)=>W.decide(...a);
   const enter=(...a)=>W.enter(...a);
   const fit=(...a)=>W.fit(...a);
@@ -272,7 +272,7 @@ const flat=text=>String(text??'').replace(/\s*[\r\n]+\s*/g,' ');
   const tool=(wr,ic,label,extra='')=>`<button type="button" class="${CQ} v2-ghost wr-tool" data-wr="${wr}" aria-label="${label}" title="${label}"${extra}>${own(ic)}<span>${label}</span></button>`;
   function shell(){
    const right=`<span class="wr-status" data-wr-status><span class="wr-st-ic" data-wr-st-ic aria-hidden="true"></span><span class="wr-saved" data-wr-saved role="status"></span><span class="wr-saved-s" data-wr-saved-s aria-hidden="true"></span><button type="button" class="${CQ} v2-ghost wr-retry" data-wr="retry" hidden>Try again</button><button type="button" class="${CQ} v2-ghost wr-retry" data-wr="putback" hidden aria-label="Put back the words Undo took back" title="Put back the words Undo took back">Put back</button></span>
-    <span class="wr-tools">${tool('undo','undo','Undo')}${tool('versions','history','Versions',' aria-pressed="false"')}${tool('src','book','Sources',` aria-pressed="${st.src}"`)}${tool('focus','focus','Focus')}</span>`;
+    <span class="wr-tools">${st.human?tool('ask','note','Ask'):''}${tool('undo','undo','Undo')}${tool('versions','history','Versions',' aria-pressed="false"')}${tool('src','book','Sources',` aria-pressed="${st.src}"`)}${tool('focus','focus','Focus')}</span>`;
    page.classList.add('wr-w');
    page.innerHTML=bar({id,forms:st.forms,form:st.form,piece:st.piece,mode:'write',right,title:st.standing?.title||''})+`
    <div class="wr-work" data-src="${st.src?'open':'closed'}">
@@ -287,7 +287,7 @@ const flat=text=>String(text??'').replace(/\s*[\r\n]+\s*/g,' ');
      <div class="wr-loose" data-wr-loose></div>
     </div></article>
    </div>
-   <nav class="wr-pphone" aria-label="Writing">${tool('undo','undo','Undo')}${tool('versions','history','Versions',' aria-pressed="false"')}${tool('src','book','Sources',` aria-pressed="${st.src}"`)}</nav>`;
+   <nav class="wr-pphone" aria-label="Writing">${st.human?tool('ask','note','Ask'):''}${tool('undo','undo','Undo')}${tool('versions','history','Versions',' aria-pressed="false"')}${tool('src','book','Sources',` aria-pressed="${st.src}"`)}</nav>`;
    // Focus keeps the bar with only the way out, the status and nothing else.
    $('.wr-bar')?.insertAdjacentHTML('afterbegin',`<button type="button" class="${CQ} v2-ghost wr-leave" data-wr="unfocus">${icon('back')}<span>Leave focus</span></button>`);
    paintSources();paintText();paintSaved();
@@ -300,6 +300,7 @@ const flat=text=>String(text??'').replace(/\s*[\r\n]+\s*/g,' ');
    if(wr==='src')return void W.toggleSources(b);
    if(wr==='focus'||wr==='unfocus'){setFocus(wr==='focus');return;}
    if(wr==='versions'){void versionsSheet();return;}
+   if(wr==='ask')return void W.pressAsk();
    if(wr==='undo')return void W.undoLast();
    if(wr==='undo-yes')return void W.yesAsk();
    if(wr==='undo-no')return void W.noAsk();
@@ -577,7 +578,6 @@ const flat=text=>String(text??'').replace(/\s*[\r\n]+\s*/g,' ');
   function shell(){
    const names=tabNames(st.forms);
    const right=`<span class="wr-saved" data-wr-saved></span>
-    <button type="button" class="${CQ} v2-ghost" data-wr="ask" aria-label="Ask">${icon('ask')}<span>Ask</span></button>
     <button type="button" class="${CQ} v2-ghost" data-wr="focus" aria-label="Focus">${own('focus')}<span>Focus</span></button>`;
    page.innerHTML=bar({id,forms:st.forms,form:st.form,piece:st.piece,mode:'write',right,title:st.standing?.title||''})+`
    <div class="wr-focusbar" hidden><span>${esc(st.standing?.title||'')} / ${esc(names.get(st.form?.key)||'Article')}</span><button type="button" class="${CQ} v2-ghost" data-wr="unfocus">Leave focus</button></div>
@@ -947,7 +947,6 @@ const flat=text=>String(text??'').replace(/\s*[\r\n]+\s*/g,' ');
    const b=e.target.closest('[data-wr],[data-act]');if(!b||!page.contains(b))return;
    const wr=b.dataset.wr,act=b.dataset.act;
    if(wr==='focus'||wr==='unfocus'){setFocus(wr==='focus');return;}
-   if(wr==='ask'){v2.ui.sheet({title:'Ask',body:v2.ui.notBuilt('Asking about this piece from here.',{advanced:{subject:id,piece:story.pieceId,section:'write'}})});return;}
    if(act==='accept'||act==='reject')return void decide(act,b.dataset.id);
    const edit=b.dataset.k?st.edits.get(b.dataset.k):null;
    if(act==='copy'&&edit){

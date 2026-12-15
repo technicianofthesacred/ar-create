@@ -11,6 +11,11 @@ const fail=(message,status=400)=>{throw new StateError(message,status);};
 
 /** The pickup's view of this AR Create: the Library, the recording owner and its own address for starting a saved job. */
 export function localEngine({library,recordings,origin,dataDir}){
+ async function tell(jobId,action){
+  const base=origin();if(!base)throw new Error('AR Create is not listening yet.');
+  const response=await fetch(base+'/transcription/'+encodeURIComponent(jobId)+'/'+action,{method:'POST',headers:{'Content-Type':'application/json','X-AR-Actor':'import:phone-pickup','X-AR-Client':'http'},body:'{}',signal:AbortSignal.timeout(20_000)});
+  if(!response.ok&&response.status!==409)throw new Error('The transcription could not be started.');
+ }
  return {
   async ready(){const {capability}=await recordings.list();return {ready:capability?.ready===true,problem:capability?.problem||null};},
   async importAudio({name,bytes}){
@@ -21,12 +26,12 @@ export function localEngine({library,recordings,origin,dataDir}){
    return {sourceId:receipt.source.id};
   },
   async jobForSource(sourceId){const {jobs}=await recordings.list();return (jobs||[]).find(job=>job.sourceId===sourceId)||null;},
-  async startJob(jobId){
-   const base=origin();if(!base)throw new Error('AR Create is not listening yet.');
-   const response=await fetch(base+'/transcription/'+encodeURIComponent(jobId)+'/start',{method:'POST',headers:{'Content-Type':'application/json','X-AR-Actor':'import:phone-pickup','X-AR-Client':'http'},body:'{}',signal:AbortSignal.timeout(20_000)});
-   if(!response.ok&&response.status!==409)throw new Error('The transcription could not be started.');
-  },
+  startJob:jobId=>tell(jobId,'start'),
+  /** Goes on with one that was interrupted, from the stages it saved. */
+  resumeJob:jobId=>tell(jobId,'retry'),
   async readResult(jobId){return {result:recordings.transcriptCorrections.read(jobId).result};},
+  /** The same words without opening them for correction: nothing is created, recovered or rewritten. */
+  async lookAt(jobId){return {result:recordings.look(jobId)};},
   // A memo's transcript or photo for an Instagram plan handed on from the VPS, filed into the Library once.
   async importFile({folder,name,bytes}){
    const result=await library.import({rootId:'library',folder,files:[{name,base64:bytes.toString('base64')}],urls:[]});
@@ -38,7 +43,7 @@ export function localEngine({library,recordings,origin,dataDir}){
  };
 }
 
-/** `options` (tests only): readKey, fetcher, local, baseUrl, now, watchMs. */
+/** `options` (tests only): readKey, fetcher, local, baseUrl, now, watchMs, statusWaitMs. */
 export function pickupFor({dataDir,events,recordings,library,origin=()=>null,options={}}){
  let found=instances.get(dataDir);
  if(found)return found;
@@ -49,7 +54,7 @@ export function pickupFor({dataDir,events,recordings,library,origin=()=>null,opt
   fetcher:options.fetcher,
   baseUrl:options.baseUrl,
   now:options.now,
-  watchMs:options.watchMs,
+  watchMs:options.watchMs,statusWaitMs:options.statusWaitMs,
   local:options.local||localEngine({library,recordings,origin,dataDir}),
   words:options.words===undefined?wordsFor({dataDir,events,recordings}).shared:options.words,
  });
@@ -69,10 +74,11 @@ export async function handlePhonePickup(request,response,{dataDir,events,recordi
    if([...url.searchParams.keys()].length)fail('This read takes no parameters.');
    if(route===''){send(200,await pickup.status());return true;}
    if(route==='/setup'){send(200,pickup.setup());return true;}
+   if(route==='/recordings'){send(200,await pickup.recordings());return true;}
    if(route==='/check'){response.setHeader('Allow','POST');fail('Use POST.',405);}
    fail('Unknown phone pickup action.',404);
   }
-  if(route!=='/check')fail(['','/setup'].includes(route)?'Use GET.':'Unknown phone pickup action.',['','/setup'].includes(route)?405:404);
+  if(route!=='/check'){const read=['','/setup','/recordings'].includes(route);fail(read?'Use GET.':'Unknown phone pickup action.',read?405:404);}
   if(request.method!=='POST'){response.setHeader('Allow','POST');fail('Use POST.',405);}
   checkWrite?.();requireWriteActor();
   const who=currentActor();

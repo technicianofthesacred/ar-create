@@ -298,7 +298,7 @@ body:has(.wr-w.wr-focus) .v3-band{display:none}
  .wr-w .wr-sheet{padding:28px 18px 130px}
  .wr-w .wr-src{background:var(--surface-card);inset:auto 0 calc(60px + env(safe-area-inset-bottom,0px)) 0}
  body:has(.wr-w) .v3-phone{display:none}
- .wr-w .wr-pphone{position:fixed;left:0;right:0;bottom:0;z-index:35;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;align-items:center;height:calc(60px + env(safe-area-inset-bottom,0px));padding:0 8px env(safe-area-inset-bottom,0px);background:var(--wr-band,var(--bg));border-top:1px solid var(--edge-strong)}
+ .wr-w .wr-pphone{position:fixed;left:0;right:0;bottom:0;z-index:35;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;align-items:center;height:calc(60px + env(safe-area-inset-bottom,0px));padding:0 8px env(safe-area-inset-bottom,0px);background:var(--wr-band,var(--bg));border-top:1px solid var(--edge-strong)}
  @layer v2-controls{
   .wr-w .wr-pphone button.v2-ghost{height:44px!important;min-height:44px!important;min-width:0!important;padding:0 6px!important;border:0!important;border-radius:6px!important;background:transparent!important;color:var(--fg-muted)!important;font:600 var(--size-ui)/var(--lh-solid) var(--font-ui)!important;box-shadow:none!important}
   .wr-w .wr-pphone button.v2-ghost:not(:disabled):hover,.wr-w .wr-pphone button[aria-pressed="true"]{background:var(--v2-sec)!important;color:var(--fg-main)!important}
@@ -315,10 +315,16 @@ body:has(.wr-w.wr-focus) .v3-band{display:none}
    ==================================================================================================================== */
 .wr-w .wr-conflict{display:none;margin:0 0 28px;padding:0;border:0;border-radius:0;background:none;gap:8px}
 .wr-w .wr-conflict[hidden]{display:none}
-/* beside the paragraph, without making its row taller: the item hangs from the top of the paragraph's margin */
-.wr-w .wr-margin:has(>.wr-side){position:relative;align-self:stretch}
-.wr-w .wr-side{position:absolute;z-index:2;top:0;left:0;right:0;display:grid;gap:8px;min-width:0}
-.wr-w .wr-margin:has(>:not(.wr-side)) .wr-side{position:static}/* a suggestion shares this margin: one under the other */
+/* Beside the paragraph, without making its row taller, so nothing on his page moves down when something arrives: the margin
+   hangs from the top of its paragraph. What shares one margin stands one under the other, and a margin that would touch the one
+   above it starts below it (placeMargin in write-margin.js). */
+.wr-w .wr-side{display:grid;gap:8px;min-width:0}
+@media (min-width:1101px){
+ .wr-w .wr-row{position:relative}
+ .wr-w .wr-margin:not(:empty){position:absolute;z-index:2;grid-column:2;top:0;left:0;right:0;display:grid;gap:var(--s2)}
+}
+/* with room on both sides, his text does not slide to the left either: the side opposite the margin is kept as wide (300 + 28) */
+@media (min-width:1440px){.wr-w:not(.wr-focus) .wr-work[data-src="closed"] .wr-sheet:has(.wr-margin:not(:empty)){padding-left:calc(46px + 328px)}}
 .wr-w .wr-two{display:grid;gap:10px;margin:0 -16px 18px;min-width:0}
 .wr-w .wr-v{display:grid;gap:6px;padding:12px 16px 14px;border-radius:8px;background:var(--surface-panel);min-width:0}
 .wr-w .wr-k{display:flex;align-items:center;gap:12px;min-height:32px;margin:0;font:400 var(--size-detail)/var(--lh-ui) var(--font-ui);color:var(--fg-muted)}
@@ -404,3 +410,18 @@ dialog.v2-sheet .wr-asides .wr-pr{margin:0;font:400 var(--size-body)/var(--lh-pa
  .wr-w .wr-src h3 button{width:100%!important;height:auto!important;min-height:var(--ctl-h)!important;padding:4px 12px!important;justify-content:flex-start!important;text-align:left!important;white-space:normal!important}
 }
 @media (max-width:850px){.wr-w .wr-src{padding-top:8px;overscroll-behavior:contain}.wr-w .wr-src-h{position:sticky;top:-8px;z-index:1;min-height:44px;background:var(--surface-card)}}
+
+/* a second opinion on one paragraph, in the margin beside it (write-ask.js): his words on the left, the suggestion on the
+   right, what is new marked in it and what it leaves out marked in his */
+.wr-w .wr-op{gap:var(--s2)}
+.wr-w .wr-op-w{font:400 var(--size-body)/var(--lh-page) var(--font-words);color:var(--fg-main);overflow-wrap:anywhere}
+.wr-w .wr-op mark.wr-new{background:color-mix(in srgb,var(--edge-accent) 24%,transparent);color:inherit;border-radius:2px;text-decoration:underline;text-decoration-color:var(--edge-accent);text-decoration-thickness:2px;text-underline-offset:3px}
+::highlight(wr-cut){background-color:color-mix(in srgb,var(--edge-accent) 24%,transparent);text-decoration:underline}
+.wr-w .wr-op .wr-dim:empty{display:none}
+.wr-w .wr-op .wr-dt{font:400 var(--size-body)/var(--lh-page) var(--font-words);color:var(--fg-main)}
+.wr-w .wr-op-own{display:grid;gap:var(--s1);min-width:0}
+.wr-w .wr-op-own label{font:600 var(--size-ui)/var(--lh-snug) var(--font-ui)}
+.wr-w .wr-op-own textarea{box-sizing:border-box;width:100%;min-height:calc(var(--ctl-h)*1.75);padding:var(--s2);border:1px solid var(--edge-strong);border-radius:var(--r-control);background:var(--surface-input,var(--surface-panel));color:var(--fg-main);font:400 var(--size-ui)/var(--lh-ui) var(--font-ui);resize:vertical}
+.wr-w .wr-op-own .wr-row-btns{margin-top:var(--s1)}
+/* four tools along the foot of a phone: the words alone, whole */
+.wr-w .wr-pphone button svg{display:none}
