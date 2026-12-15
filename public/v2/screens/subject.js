@@ -920,7 +920,6 @@
   /** Open one section to the whole window, or fold it back. The page behind does not move, so he lands where he was. */
   function setZoom(sid){
    const was=st.zoom,box=$('[data-subj-secs]');
-   if(!sid&&cf.home&&cf.state!=='busy'){cf.home=false;cf.job=null;cf.state='idle';}
    if(sid&&!was){st.zoomY=root.scrollY||0;const sec=secOf(sid);if(sec){const hold=document.createElement('div');hold.className='subj-hold';hold.dataset.subjHold='';hold.style.height=sec.offsetHeight+'px';sec.before(hold);}}
    st.zoom=sid||null;document.documentElement.style.overflow=st.zoom?'hidden':'';// the page behind holds still
    if(sid){st.open=sid;remember();}else if(gathering()){st.open='have';remember();}
@@ -1002,7 +1001,7 @@
   /** The row's words and control for a transcript that is ready: the truth from the stamp, never from "reviewed" alone. */
   function confirmRow(job){
    const how=reviewOf(job);if(how===null)return '';
-   const L=cf.looks.get(job.id),mine=v2.isHuman(),button=`<button type="button" class="${CB} subj-btn" data-cs="open" data-job="${esc(job.id)}">Confirm this transcript</button>`;
+   const L=cf.looks.get(job.id),mine=v2.isHuman(),button=`<button type="button" class="${CB} subj-btn" data-cs="open" data-job="${esc(job.id)}">${reader?'Read the transcript':'Confirm this transcript'}</button>`;
    if(how==='human')return `<span class="subj-where" data-cs-confirmed tabindex="-1">${mine?'Confirmed by you':'Confirmed by Adrian'}</span>`;
    if(how==='other'){
     const note=mine?'Reviewed, not confirmed by you yet':String(L.reviewedBy||'').startsWith('agent:')?'Reviewed by an assistant. Not confirmed by Adrian yet.':'Reviewed, not confirmed by Adrian yet';
@@ -1019,7 +1018,6 @@
   /** Close without saving; focus goes back to the control that opened it (or, when that is gone, the words that replaced it). */
   function closeConfirm(){
    const job=cf.job;cf.job=null;cf.state='idle';
-   if(cf.home){cf.home=false;setZoom(null);return;}// opened from the one-card page: back to it, where the next thing is
    paintNow();
    if(job)focusSoon(`[data-cs="open"][data-job="${cssq(job)}"],[data-cs-confirmed],[data-cs-reviewed]`);
   }
@@ -1056,7 +1054,7 @@
    const boxes=sp.filter(s=>!s.name).map(s=>`<label class="subj-cs-name"><span>Who is ${esc(label(s.id))}?</span><input type="text" data-cs-name="${esc(s.id)}" maxlength="120" autocomplete="off" value="${esc(cf.names[s.id]||'')}"></label>`).join('');
    const loose=segs.some(g=>g.speaker==null||!sp.some(s=>s.id===g.speaker))?'<p class="subj-cs-note">A line with no speaker has to be settled in Advanced before this can be confirmed.</p>':'';
    const busy=cf.state==='busy';
-   return open(`<div class="subj-cs-words" data-cs-words tabindex="0" role="region" aria-label="The transcript's words">${words||'<p>The transcript has no words.</p>'}</div>${loose}${boxes}<div class="subj-cs-btns">${segs.length?`<button type="button" class="${gathering()?CP+' pri':CB} subj-btn" data-cs="confirm"${busy?' disabled':''}>Confirm</button>`:''}<button type="button" class="${CQ} v2-ghost" data-cs="cancel"${busy?' disabled':''}>Not now</button></div>`);
+   return open(`<div class="subj-cs-words" data-cs-words tabindex="0" role="region" aria-label="The transcript's words">${words||'<p>The transcript has no words.</p>'}</div>${loose}${boxes}<div class="subj-cs-btns">${segs.length?`<button type="button" class="${CB} subj-btn" data-cs="confirm"${busy?' disabled':''}>Confirm</button>`:''}<button type="button" class="${CQ} v2-ghost" data-cs="cancel"${busy?' disabled':''}>Not now</button></div>`);
   }
   // ===== confirm a transcript and use it for Check: END =====
 
@@ -1064,7 +1062,7 @@
    if(s.state==='unknown'&&s.id!=='publish'&&!(s.id==='transcript'&&gathering()))return notKnown(s,form);
    switch(s.id){
     case 'have':return toolHave(s,form);
-    case 'transcript':return (gathering()?toolHave(s,form,true):'')+(gathering()&&cf.job?'':toolTranscript(s,form));
+    case 'transcript':return (gathering()?toolHave(s,form,true):'')+toolTranscript(s,form);
     case 'facts':return toolFacts(s,form);
     case 'dish':return toolDish(s,steps,form);
     case 'form':return waitsFor(s,steps)+`<div class="subj-actions"><button type="button" class="pri" data-subj-add>Add a form</button></div>`+links(own(s,form));
@@ -1126,7 +1124,6 @@
    };
    const list=rest.length?`<ul class="subj-have">${rest.slice(0,capList).map(x=>`<li data-subj-src="${esc(x.id)}" data-title="${esc(x.title)}" data-kind="${x.kind}" tabindex="0" role="button">${ownIcon(IC[x.kind])}<b title="${esc(x.title)}">${esc(x.title)}</b><small>${x.recordingId?'Transcript':KIND[x.kind]}</small>${where(x)}</li>`).join('')}${rest.length>capList?`<li><small>and ${rest.length-capList} more. Full size shows them all.</small></li>`:''}</ul>`:'';
    const tray=photos.length?`<div class="subj-tray">${photos.slice(0,capTray).map(x=>`<img data-subj-src="${esc(x.id)}" data-title="${esc(x.title)}" data-kind="photos" tabindex="0" role="button" src="/api/sources/blob?id=${encodeURIComponent(x.id)}" alt="${esc(x.title)}" loading="lazy">`).join('')}${photos.length>capTray?`<span>+${photos.length-capTray}</span>`:''}</div>`:'';
-   if(talksOnly&&cf.job)return confirmMarkup();// reading one: its words, and nothing beside them
    if(talksOnly)return (!known?reading():'')+(list||(known?'<p class="subj-quiet">Add a recording, and its transcript is made here.</p>':''))+csPanels()+borrowed('source','readSources readTranscript');
    const any=s.state==='done'||list||tray;
    if(!any)return (!known?reading():'')+ways()+borrowed('source','readSources readTranscript');
@@ -1250,13 +1247,13 @@
   page.addEventListener('click',e=>{
    // The ways in open the Capture sheet for this subject when the app has one; without it they open Material in Advanced.
    const csb=e.target.closest('[data-cs]');
-   if(csb){e.preventDefault();const w=csb.dataset.cs;if(w==='open')openConfirm(csb.dataset.job);else if(w==='cancel')closeConfirm();else if(w==='confirm')doConfirm();else cs.handle(csb);return;}
+   if(csb){e.preventDefault();const w=csb.dataset.cs;if(w==='open'){if(reader)reader.open(csb.dataset.job);else openConfirm(csb.dataset.job);}else if(w==='cancel')closeConfirm();else if(w==='confirm')doConfirm();else cs.handle(csb);return;}
    const cap=e.target.closest('[data-subj-capture]');
    if(cap&&typeof v2.capture==='function'){e.preventDefault();const f=st.standing?.facts||{};v2.capture({subject:{id,name:st.standing?.title||'',title:st.standing?.title||'',bindingId:f.bindingId||null,projectId:f.projectId||null}});return;}
    const rb=e.target.closest('[data-subj-rec]');
    if(rb){e.preventDefault();if(st.busy)return;const job=rb.dataset.job,action=rb.dataset.subjRec;
     if(action==='use'){
-     keepTranscript(job);return;}
+     if(reader)useTranscript(job);else keepTranscript(job);return;}
     act(['recordings','tree'],async()=>{await v2.call('.transcription.id.action',{id:job,action});v2.ui.say(action==='start'?'The transcript is being made.':'Trying the transcript again.',{tone:'good'});});return;}
    if(e.target.closest('[data-subj-look]')){e.preventDefault();chooseLook();return;}
    if(e.target.closest('[data-subj-readclose]')){e.preventDefault();const s=st.reader?.sec;st.reader=null;paintNow();secOf(s)?.querySelector('h2')?.focus({preventScroll:true});return;}
@@ -1365,9 +1362,30 @@
   }
 
   const jobNow=job=>(ok(rec('recordings'))?rec('recordings').jobs||[]:[]).find(j=>j.id===job);
+  // ---------- a transcript, read and put to use (version three's subject-transcript.js; version two does not load it) ----------
+  /** The transcript's own row in what Check can use: the one kept with this subject from this recording. */
+  const csRow=job=>{const own=new Set((ok(rec('brief'))?rec('brief').materials||[]:[]).filter(x=>x?.kind==='transcript'&&jobOfPath(x.path)===job).map(x=>x.sourceId));return (cs.state.list?.sources||[]).find(x=>own.has(x.id))||null;};
+  /** Where a transcript stands, from the records: his to read, confirmed but not in use, or done. What Check holds comes from the server's own list. */
+  function stageOf(job){
+   const j=jobNow(job),how=j?reviewOf(j):null;if(how===null)return {state:'unknown'};
+   cs.ensure();const row=csRow(job),held=!!row?.captured&&!row.stopped;
+   if(how!=='human')return {state:'read',held};
+   if(!keptJobs().has(job)||row?.eligible)return {state:'use',held};
+   return {state:'done',held,say:row?.stopped?'Kept. You stopped Check from reading it.':held?'In use.':'Kept with this subject.'};
+  }
+  /** Everything a transcript touches, read again; what was on screen stays until the new answer is in. */
+  async function afterTranscript(job){
+   const [look]=await Promise.all([lookRead(job).catch(()=>null),cs.refresh(),...['recordings','tree','brief'].filter(k=>st.rec[k]!==undefined).map(k=>ask(k,true))]);
+   if(look){cf.seen=rec('recordings');cf.looks.set(job,look);cf.fresh.add(job);}
+   await refresh();
+  }
+  const putToUse=async job=>{try{await root.ArSubjectTranscript.use({v2,job,attach:keepWithSubject,scope:()=>{const b=st.standing?.facts?.bindingId;return b?{bindingId:b,parentStudyId:id}:null;}});}finally{await afterTranscript(job);}};
+  const useTranscript=job=>putToUse(job).catch(error=>v2.ui.say(error?.message||'That could not be done. Nothing was changed.',{tone:'bad'}));
+  const reader=root.ArSubjectTranscript&&root.ArSubjectIntake?root.ArSubjectTranscript.create({v2,page,signal:ctx.signal,subject:()=>st.standing?.title||'the subject',job:jobNow,title:job=>material()?.items.find(x=>x.id===jobNow(job)?.sourceId)?.title||jobNow(job)?.story||'',
+   stage:stageOf,use:putToUse,changed:()=>{},closed:job=>{void afterTranscript(job).then(()=>{if(gathering()&&!st.zoom&&!ctx.signal.aborted&&!reader.job&&(document.activeElement===document.body||!document.activeElement))intake.backTo(job);});if(gathering()&&!st.zoom)intake.backTo(job);else focusSoon(`[data-cs="open"][data-job="${cssq(job)}"],[data-cs-confirmed]`);}}):null;
   const intake=root.ArSubjectIntake&&typeof v2.upload==='function'?root.ArSubjectIntake.create({v2,page,signal:ctx.signal,id,standing:()=>st.standing,items:()=>material()?.items||null,jobs:()=>ok(rec('recordings'))?rec('recordings'):null,
-   review:job=>{const j=jobNow(job);return j?reviewOf(j):null;},look:job=>cf.looks.get(job)||null,kept:job=>keptJobs().has(job),again:keys=>Promise.all(keys.map(k=>ask(k,true))),refresh,
-   openStep:sid=>setZoom(sid),readTranscript:job=>{setZoom('transcript');cf.home=true;openConfirm(job);},keep:keepTranscript,addForm}):null;
+   stage:stageOf,look:job=>cf.looks.get(job)||null,again:keys=>Promise.all(keys.map(k=>ask(k,true))),refresh,
+   openStep:sid=>setZoom(sid),readTranscript:job=>reader.open(job),useTranscript,addForm}):null;
   // First paint comes from the one command; the look's name and his direction sentence follow, each from one read.
   call('looks',{}).then(r=>{if(!ok(r)||ctx.signal.aborted)return;st.looks=r.looks||[];st.look=new Map(st.looks.map(l=>[l.id,l.name]));paintNow();});
   ask('direction');ask('board');

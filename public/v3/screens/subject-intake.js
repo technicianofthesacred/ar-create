@@ -197,8 +197,8 @@
   link:'<path d="M6.5 9.5l3-3M7.5 4.5l1-1a2.83 2.83 0 0 1 4 4l-1 1M8.5 11.5l-1 1a2.83 2.83 0 0 1-4-4l1-1"/>',other:'<path d="M4 1.5h5l3 3v10H4zM9 1.5v3h3"/>'};
  const sign=type=>`<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">${PATHS[type]||PATHS.other}</svg>`;
  const THUMBS=6;
- /** deps: v2, page, signal, id, standing(), items() (null until read), jobs(), review(job), look(job), again(keys), refresh(), act(keys,run),
-     openStep(id), readTranscript(job), addForm(). */
+ /** deps: v2, page, signal, id, standing(), items() (null until read), jobs(), stage(job) (where a transcript stands: read,
+     use, done or unknown), look(job), again(keys), refresh(), openStep(id), readTranscript(job), useTranscript(job), addForm(). */
  function create(deps){
   const {v2,page,signal,id}=deps,esc=v2.ui.esc,store=storeFor(id);
   const coss=o=>{try{return root.coss.button(o);}catch{return '';}},PRI=coss({variant:'default',size:'sm'}),SEC=coss({variant:'outline',size:'sm'}),QUIET=coss({variant:'ghost',size:'sm'});
@@ -208,6 +208,7 @@
     <div data-in-body></div>
     <form class="subj-in-word" data-in-form hidden><label for="subj-in-text">Paste a link, or write a note</label><textarea id="subj-in-text" rows="3" data-in-text></textarea><div class="subj-in-acts"><button type="submit" class="${PRI}">Add</button><button type="button" class="${QUIET}" data-in="unword">Cancel</button></div></form>
     <p class="subj-in-said" role="status" data-in-said></p></section>
+   <section class="subj-in-card done" data-in-done hidden aria-label="Transcripts in use"></section>
    <section class="subj-in-card now" data-in-now hidden aria-labelledby="subj-in-next"></section>
    <p class="subj-in-then" data-in-then></p>
    <input type="file" multiple hidden data-in-files tabindex="-1" aria-hidden="true">`;
@@ -253,29 +254,33 @@
    }
    for(const n of had.values())n.remove();
   }
-  /** The one thing that needs him next: the first transcript he has not read through, else one he read but has not kept. */
+  const factsOf=r=>{const job=(deps.jobs()?.jobs||[]).find(j=>j.id===r.job),long=minutes(job?.durationSeconds),who=root.ArSubjectTranscript.voices(deps.look(r.job)?.speakers,job?.speakerCount),facts=[long,who].filter(Boolean).join(', ');return facts?facts.charAt(0).toUpperCase()+facts.slice(1)+'. ':'';};
+  const talks=()=>rows.filter(r=>r.type==='recording'&&r.state==='ready'&&r.job);
+  /** The one thing that needs him next: the first transcript he has not read, or one he confirmed that is not in use yet. */
   function next(){
    if(!v2.isHuman())return null;
-   for(const r of rows){
-    if(r.type!=='recording'||r.state!=='ready'||!r.job)continue;
-    const how=deps.review(r.job);if(how===null)continue;
-    if(how!=='human'){const look=deps.look(r.job);if(look&&!look.__error&&!(look.segments||[]).length)continue;return {kind:'read',row:r,look};}
-    if(!deps.kept(r.job))return {kind:'keep',row:r};
+   for(const r of talks()){
+    const s=deps.stage(r.job),look=deps.look(r.job);
+    if(s.state==='use'||s.state==='read'&&!(look&&!look.__error&&!(look.segments||[]).length))return {kind:s.state,row:r,look,changed:s.state==='read'&&s.held};
    }
    return null;
+  }
+  /** What is done: each transcript in use, with what it holds and one quiet way back into it. */
+  function paintDone(){
+   const box=$('[data-in-done]'),all=talks().map(r=>({r,s:deps.stage(r.job)})).filter(x=>x.s.state==='done'),many=rows.filter(r=>r.type==='recording').length>1;box.hidden=!all.length;
+   put(box,all.map(({r,s})=>`<div class="subj-in-did"><div><h2>The transcript</h2><p>${esc((many?r.name+(/[.?!]$/.test(r.name)?' ':'. '):'')+factsOf(r)+s.say)}</p></div>${b('read','Open',QUIET,` data-job="${esc(r.job)}" aria-label="${esc('Open the transcript'+(many?': '+r.name:''))}"`)}</div>`).join(''));
   }
   function paintNow(n){
    const box=$('[data-in-now]');box.hidden=!n;if(!n){put(box,'');return;}
    const head=`<div class="subj-in-head"><h2 id="subj-in-next">The transcript</h2><span class="you">Needs you</span></div>`,many=rows.filter(r=>r.type==='recording').length>1?esc(n.row.name)+'. ':'';
-   if(n.kind==='keep'){put(box,head+`<p class="body">${many}You have read it through. Keep it with this subject, so your quotes can rest on it.</p><div class="subj-in-acts">${b('keep','Use the transcript',PRI+' subj-in-wide',` data-job="${esc(n.row.job)}"`)}</div>`);return;}
-   const job=(deps.jobs()?.jobs||[]).find(j=>j.id===n.row.job),long=minutes(job?.durationSeconds),names=(n.look?.speakers||[]).map(s=>s.name).filter(Boolean),all=names.length&&names.length===(n.look.speakers||[]).length;
-   const who=all?listed(names):job?.speakerCount>0?(job.speakerCount===1?'one voice':word(job.speakerCount)+' voices'):'',facts=[long,who].filter(Boolean).join(', '),open=opening(n.look);
-   put(box,head+`<p class="body">${many}${facts?esc(facts.charAt(0).toUpperCase()+facts.slice(1))+'. ':''}Read it through once. After that your quotes and Check rest on it.</p>${open?`<p class="words"><span>${esc(open.named?open.who+', at the start':open.who)}</span>${esc(open.text)}</p>`:''}<div class="subj-in-acts">${b('read','Read the transcript',PRI+' subj-in-wide',` data-job="${esc(n.row.job)}"`)}</div>`);
+   if(n.kind==='use'){put(box,head+`<p class="body">${many}You have read it through, and it is not in use yet. After this your quotes and Check rest on it.</p><div class="subj-in-acts">${b('use','Use this transcript',PRI+' subj-in-wide',` data-job="${esc(n.row.job)}"`)}</div>`);return;}
+   const open=opening(n.look);
+   put(box,head+`<p class="body">${many}${esc(factsOf(n.row))}${n.changed?'It changed since you used it. Check reads the earlier words until you use it again.':'Read it through once. After that your quotes and Check rest on it.'}</p>${open?`<p class="words"><span>${esc(open.named?open.who+', at the start':open.who)}</span>${esc(open.text)}</p>`:''}<div class="subj-in-acts">${b('read','Read the transcript',PRI+' subj-in-wide',` data-job="${esc(n.row.job)}"`)}</div>`);
   }
   function paintThen(n){
    const steps=new Map((deps.standing()?.steps||[]).map(s=>[s.id,s])),bare=!deps.items()?.length,open=k=>steps.has(k)&&(steps.get(k).state!=='done'||bare),go=(k,label)=>`<button type="button" data-in="step" data-step="${k}">${label}</button>`;
    const talk=!rows.length||rows.some(r=>r.type==='recording'&&r.state!=='kept'),parts=[];
-   const readAll=rows.some(r=>r.type==='recording')&&rows.every(r=>r.type!=='recording'||r.state==='kept'||r.state==='ready'&&deps.review(r.job)==='human'&&deps.kept(r.job));
+   const readAll=rows.some(r=>r.type==='recording')&&rows.every(r=>r.type!=='recording'||r.state==='kept'||r.state==='ready'&&deps.stage(r.job).state==='done');
    if(!n&&talk&&!readAll&&open('transcript'))parts.push(go('transcript','the transcript'));
    if(open('facts'))parts.push(go('facts','the facts'));
    if(open('dish'))parts.push(go('dish','naming the dish'));
@@ -297,7 +302,7 @@
    if(mode!==want){mode=want;last.delete($('[data-in-body]'));put($('[data-in-body]'),want==='rows'?filled():want==='empty'?empty():'');}
    const t=tally(rows);put($('[data-in-tally]'),esc(t.say));$('[data-in-tally]').classList.toggle('you',t.you);
    put($('[data-in-said]'),esc(store.said));
-   paintRows();const n=items&&jobs?next():null;paintNow(n);paintThen(n);drag();watch();
+   paintRows();const n=items&&jobs?next():null;paintDone();paintNow(n);paintThen(n);drag();watch();
   }
   // ---------- keeping up: while something is being written out, ask how far it is ----------
   function watch(){
@@ -366,7 +371,7 @@
     case 'step':deps.openStep(t.dataset.step);return;
     case 'form':deps.addForm();return;
     case 'read':deps.readTranscript(t.dataset.job);return;
-    case 'keep':deps.keep(t.dataset.job);return;
+    case 'use':if(!t.disabled){t.disabled=true;deps.useTranscript(t.dataset.job).finally(()=>{t.disabled=false;});}return;
     case 'drop':store.uploads=store.uploads.filter(u=>u.id!==r?.upload);paint();return;
     case 'open':if(r)open(r);return;
     case 'row':if(r)again(r,t);return;
@@ -397,7 +402,9 @@
    catch(error){s.body.innerHTML=`<p role="alert">${esc(error?.message||'This could not be read.')}</p>${file}`;}
   }
   function sheet(name,body){const s=v2.ui.sheet({title:name,body});s.el.classList.add('subj-in-sheet');signal.addEventListener('abort',()=>s.close(),{once:true});return s;}
-  return {paint,show(on){if(el.hidden===!on)return;el.hidden=!on;page.toggleAttribute('data-intake',on);},focus:()=>$('[data-in-title]').focus({preventScroll:true})};
+  return {paint,show(on){if(el.hidden===!on)return;el.hidden=!on;page.toggleAttribute('data-intake',on);},focus:()=>$('[data-in-title]').focus({preventScroll:true}),
+   /** Back from a transcript: to its own button, wherever its card is now, or to the name of the subject. */
+   backTo:job=>([...el.querySelectorAll('[data-in][data-job]')].find(x=>x.dataset.job===job)||$('[data-in-title]')).focus({preventScroll:true})};
  }
 
  const api=Object.freeze({create,...pure});

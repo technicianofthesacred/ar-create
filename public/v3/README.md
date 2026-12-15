@@ -43,6 +43,12 @@ card, What you have. Files dropped anywhere on it go whole through `v2.upload` (
 attach to the subject, and are written out or read without another press; each row says where its file is, from the app's
 own records. Once there is a form, version two's page is shown as before.
 
+**Reading a transcript.** `screens/subject-transcript.js` and `subject-transcript.css` draw it over the subject's page, with or
+without a form. He hears a passage, types over a wrong word, names a voice in place, and presses Use this transcript once. That
+press writes the names he left (Speaker 1, Speaker 2), confirms, keeps it as a source, attaches it, and gives Check that one
+transcript; pressed again after a failure, it does only what is left. Every step is his alone on the server as well. A change made
+later asks for the press again, and Check keeps the earlier words until then. Version two keeps its own Confirm panel.
+
 **Undo and Put back in Write.** The bar's Undo takes back only the latest saved change, and only when the app says it can be
 undone. It never saves first and never reaches past that change: with unsaved words, a save running, or the app not
 answering, it is off in its place and its name and title say why (typing is the browser's own Ctrl or Cmd Z). A change that

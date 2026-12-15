@@ -39,6 +39,8 @@
 .v3-band kbd{font:400 var(--size-detail)/var(--lh-solid) var(--font-ui);color:var(--fg-muted)}
 .v3-needs>i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--warm);flex:none}
 .v3-needs b{font-weight:600}
+/* With nothing waiting the link is not there: the master button style would draw it anyway, as "Needs you · 0". */
+@layer ar-master{.v3-band .v3-needs[hidden]{display:none!important}}
 .v3-band .v2-ic,.v3-phone .v2-ic{width:16px;height:16px}
 
 /* ---------- the quiet control: no fill, quiet tone, 32 tall; the same look for a button and a link ----------

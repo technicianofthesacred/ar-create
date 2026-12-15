@@ -250,6 +250,7 @@ test('Adrian types over any paragraph: words are spread over its lines, an empti
  let r=await f.page('GET',base);
  assert.ok(r.body.paragraphs.length>=1);assert.ok(r.body.segments.every(s=>typeof s.shown==='string'));
  assert.ok(r.body.segments[0].words.length>0,'word times for tap-to-hear');
+ assert.deepEqual(r.body.speakers,[{id:'speaker',name:'Invented speaker'}]);assert.ok(r.body.segments.every(s=>s.speaker==='speaker'),'each line says whose voice it is');
  // Lines 3 to 4 ("Thank you to all the listeners too." "Aged tea and brush.") retyped: the first emptied, the second changed.
  const indexes=[3,4];
  assert.equal((await f.agent('POST',base+'/edit',{indexes,text:'Agate and brush.',expected:r.body.expected})).status,403,'agents never type over his words');

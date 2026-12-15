@@ -123,6 +123,59 @@ await check('no sideways scroll at any width; on a phone every control is at lea
     await ctx.close();
   }
 });
+// ---------- the transcript, read and put to use ----------
+const get = async route => (await fetch(base + route, {headers})).json();
+/** A real sound, so the page can play it: a minute and a half of a low hum. */
+const hum = name => {const n = 8000 * 90, b = Buffer.alloc(44 + n, 128); b.write('RIFF', 0); b.writeUInt32LE(36 + n, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(8000, 24); b.writeUInt32LE(8000, 28); b.writeUInt16LE(1, 32); b.writeUInt16LE(8, 34); b.write('data', 36); b.writeUInt32LE(n, 40); b[50] = name.length; return file(name, b);};
+const reader = p => p.waitForSelector('.subj-tr-row'), shut = p => p.waitForSelector('.subj-tr', {state: 'detached', timeout: 20000}), foot = (p, text) => p.waitForFunction(t => document.querySelector('[data-tr-say]')?.textContent.startsWith(t), text, {timeout: 10000});
+/** He types over a word, as a hand does: the passage is pressed, its words replaced, and Enter keeps them. */
+const retype = async (p, from, to) => {const words = p.locator('[data-tr-words]', {hasText: from}).first(); await words.click(); await words.fill((await words.innerText()).replace(from, to)); await p.keyboard.press('Enter');};
+const scopeOf = async id => ({bindingId: (await get('/api/subject/standing?parentStudyId=' + id)).facts.bindingId, parentStudyId: id}), query = s => '?' + new URLSearchParams(s);
+let used;
+await check('two presses from ready to in use, and Check finds a quote in it with nothing else to do', async () => {
+  used = await subject('Two presses'); const {p, ctx, cdp, errors} = await open(used); await drop(cdp, [hum('Mrs. Oda.wav')]); await p.waitForSelector('[data-in-now]:not([hidden])', {timeout: 30000});
+  const scope = await scopeOf(used), draft = await get('/api/study-draft/read' + query(scope));
+  await post('/api/study-draft/save', {...scope, expected: draft.expected, operationId: randomUUID(), operations: [{kind: 'insert', id: randomUUID(), beforeId: null, raw: '"My mother counted on her fingers and so do I."\n'}]});
+  const run = async () => post('/api/study-draft/check', {...scope, operationId: randomUUID(), expected: (await get('/api/study-draft/read' + query(scope))).expected});
+  assert.equal((await run()).status, 'held', 'before, Check has nothing to look in');
+  await p.getByRole('button', {name: 'Read the transcript'}).click(); await reader(p); assert.deepEqual(await p.locator('[data-tr=name]').allInnerTexts(), ['Speaker 1', 'Speaker 2']);
+  await p.getByRole('button', {name: 'Use this transcript'}).click(); await shut(p);
+  await p.waitForFunction(() => /48 minutes, two voices\. In use\./.test(document.querySelector('[data-in-done]').textContent)); assert.ok(await p.locator('[data-in-now]').isHidden());
+  const after = await run(); assert.equal(after.status, 'checked', JSON.stringify(after.issues)); assert.deepEqual(errors, []); await ctx.close();
+});
+await check('a wrong word is typed over and undone, a voice is named in place, and a later change asks for his press again', async () => {
+  const {p, ctx} = await open(used); await p.getByRole('button', {name: 'Open the transcript'}).click(); await reader(p); await foot(p, 'In use.'); assert.ok(await p.getByRole('button', {name: 'Use this transcript'}).isHidden());
+  await retype(p, 'nineteen', 'eighteen'); await foot(p, 'Changed since you used it.'); assert.ok(await p.getByRole('button', {name: 'Use this transcript'}).isVisible());
+  await p.getByRole('button', {name: 'Undo last'}).click(); await p.locator('[data-tr-words]', {hasText: 'nineteen'}).waitFor();
+  const first = p.locator('[data-tr-words]').first(), was = await first.innerText(); await first.click(); await first.fill(''); await p.keyboard.press('Enter'); await foot(p, 'A passage cannot be emptied'); assert.equal(await first.innerText(), was);
+  await first.click(); await first.fill('Something else'); await p.keyboard.press('Escape'); assert.equal(await first.innerText(), was, 'Escape leaves the passage as it was'); assert.equal(await p.locator('.subj-tr').count(), 1);
+  await p.getByRole('button', {name: 'Speaker 1'}).first().click(); await p.keyboard.type('Mrs. Oda'); await p.keyboard.press('Enter'); await p.getByRole('button', {name: 'Mrs. Oda', exact: true}).first().waitFor();
+  await retype(p, 'fingers', 'hands'); await p.keyboard.press('Escape'); await shut(p);
+  await p.waitForFunction(() => /It changed since you used it/.test(document.querySelector('[data-in-now]').textContent)); const scope = await scopeOf(used), held = async () => (await get('/api/study-draft/capture-sources/list' + query(scope))).sources.find(x => x.kind === 'transcript');
+  assert.equal((await held()).capturedCurrent, false, 'Check was not given the new words behind his back');
+  await p.getByRole('button', {name: 'Read the transcript'}).click(); await reader(p); await p.getByRole('button', {name: 'Use this transcript'}).click(); await shut(p); assert.equal((await held()).capturedCurrent, true); await ctx.close();
+});
+await check('any passage can be heard, and with no sound to play there is no play button to press', async () => {
+  const {p, ctx} = await open(used); await p.getByRole('button', {name: 'Open the transcript'}).click(); await reader(p); await p.waitForSelector('.subj-tr.heard');
+  await p.locator('.subj-tr-play').nth(1).click(); await p.waitForSelector('.subj-tr-row.on'); assert.equal(await p.locator('.subj-tr-row.on').getAttribute('data-i'), '1'); await p.getByRole('button', {name: 'Stop'}).click(); await p.waitForSelector('.subj-tr-row.on', {state: 'detached'}); await ctx.close();
+  const q = await open(first); await q.p.getByRole('button', {name: 'Read the transcript'}).click(); await reader(q.p); await q.p.waitForTimeout(500);
+  assert.ok(await q.p.locator('.subj-tr-play').first().isDisabled()); assert.equal(await q.p.locator('.subj-tr-play svg').first().evaluate(n => getComputedStyle(n).visibility), 'hidden'); await q.ctx.close();
+});
+await check('two recordings: the one in use stays done while the next one asks', async () => {
+  const {p, ctx, cdp} = await open(used); await p.waitForSelector('[data-in-done]:not([hidden])'); await drop(cdp, [hum('Her brother on the old tea.wav')]); await p.waitForSelector('[data-in-now]:not([hidden])', {timeout: 30000});
+  assert.match(await p.locator('[data-in-done]').innerText(), /Mrs\. Oda\..*In use\./s); assert.match(await p.locator('[data-in-now]').innerText(), /Her brother on the old tea\./); await ctx.close();
+});
+await check('an assistant can read it and change nothing', async () => {
+  const ctx = await browser.newContext(), p = await ctx.newPage(); await p.goto(`${base}/v3/index.html?reviewActor=agent:codex#/subject/${used}`); await p.waitForSelector('[data-in-done]:not([hidden])'); assert.ok(await p.locator('[data-in-now]').isHidden());
+  await p.getByRole('button', {name: 'Open the transcript'}).click(); await reader(p); assert.equal(await p.locator('.subj-tr [contenteditable],.subj-tr [data-tr=name]').count(), 0); assert.ok(await p.locator('.subj-tr-foot').isHidden()); await ctx.close();
+});
+await check('the reading page fits a phone, with every control at least 44, and Escape or Back leaves it', async () => {
+  for (const width of [390, 700, 1280]) {
+    const {p, ctx} = await open(used, {width}); await p.getByRole('button', {name: 'Read the transcript'}).click(); await reader(p); assert.ok(await p.evaluate(() => {const r = document.querySelector('.subj-tr'); return r.scrollWidth <= r.clientWidth && document.documentElement.scrollWidth <= innerWidth;}), 'sideways at ' + width);
+    if (width === 390) assert.deepEqual(await p.locator('.subj-tr button:visible').evaluateAll(all => all.map(b => [b.textContent, Math.round(b.getBoundingClientRect().height)]).filter(x => x[1] < 44)), []);
+    if (width === 700) await p.keyboard.press('Escape'); else await p.getByRole('button', {name: 'Back to Two presses'}).click(); await shut(p); await ctx.close();
+  }
+});
 await check('with less motion asked for, nothing slides', async () => {
   engine.say({mode: 'hold', chunks: 0}); const {p, ctx, cdp} = await open(await subject('Still'), {reducedMotion: 'reduce'}); await drop(cdp, [talk]);
   await p.waitForFunction(() => /Recording, 48 minutes\. Writing it out\.$/.test(document.querySelector('.subj-in-row .say')?.textContent || ''), null, {timeout: 20000});

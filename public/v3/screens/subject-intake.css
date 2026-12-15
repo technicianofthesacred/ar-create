@@ -9,6 +9,12 @@
 .subj-in-sub{margin-top:var(--s1);font-size:var(--size-detail);color:var(--fg-muted)}
 .subj-in-card{margin-top:var(--s2);padding:var(--s5);border:1px solid var(--edge);border-radius:var(--r-surface);background:var(--surface-card)}
 .subj-in-card.first{margin-top:var(--s5)}
+.subj-in-card.done{padding-block:var(--s4)}
+.subj-in-did{display:flex;align-items:center;justify-content:space-between;gap:var(--s3)}
+.subj-in-did+.subj-in-did{margin-top:var(--s3);padding-top:var(--s3);border-top:1px solid var(--edge)}
+.subj-in-did>div{min-width:0}
+.subj .subj-in-did h2{font:600 var(--size-ui)/1.4 var(--font-ui);letter-spacing:normal;overflow-wrap:anywhere}
+.subj-in-did p{font-size:var(--size-detail);color:var(--fg-muted)}
 .subj-in-card.now{border-color:var(--edge-accent)}
 .subj-in-card.over{outline:2px solid var(--ink);outline-offset:-1px;background:var(--sel)}
 .subj-in-card.over .subj-in-drop{border-color:var(--ink)}
@@ -62,12 +68,8 @@
  @media (max-width:850px){.subj .subj-in-then button{padding-block:14px!important;margin-block:-14px!important}}
 }
 
-/* The transcript, opened from the card: one reading column, the words first. */
+/* A later step, opened from the card: one column of the same measure. */
 .subj[data-intake] .subj-step.zoomed{padding-inline:max(var(--s6),calc((100vw - 760px)/2))}
-.subj[data-intake] .subj-cs-words{max-height:min(56vh,620px);padding:var(--s4)}
-.subj[data-intake] .subj-cs-words p{margin-bottom:var(--s3)}
-.subj[data-intake] .subj-cs-words p:last-child{margin-bottom:0}
-.subj[data-intake] .subj-cs-words b{display:block}
 @media (max-width:850px){.subj[data-intake] .subj-step.zoomed{padding-inline:var(--s4)}}
 
 dialog.v2-sheet.subj-in-sheet{width:min(680px,100%)}
