@@ -162,6 +162,15 @@ typed in a passage is saved before it is kept. The app's command `subject-lines`
 corrected line says so and shows what it said before, and one whose transcript can no longer be followed keeps his words and says
 why. A line let go in the list stays in its place until he leaves, so it can be kept again. An assistant reads, and has no press.
 
+**What he changed.** `screens/subject-lessons.js` and `subject-lessons.css`, part of the subject page. Once the article is
+checked, or is said to be out, a card counts the paragraphs that came from a suggestion and stand in his words now. "See
+them" lists each with the machine's words struck through beside his own, "Keep as a lesson" and "Leave", each with Undo
+while the list is open. Looking queues nothing. Keeping puts the pair with his approved voice lessons on this Mac
+(`voice-corrections.rewrites`, his alone; the words come from the app's own record, never from the screen). His voice files
+are not opened and nothing is sent: an approved lesson is handed on as before, through `voice-corrections.export`. The last
+suggestion for a paragraph counts, and one he put back as it was is not a rewrite. Tests: `tests/voice-rewrites.test.mjs`,
+`tests/v3-subject-lessons.test.mjs`, and in a real browser `tests/v3-subject-lessons.browser.mjs`.
+
 **A second opinion on a passage.** `screens/write-ask.js`, part of Write. With his cursor in a paragraph, "Ask" opens a small
 panel beside it: "Tighter", "A stronger opening", or his own sentence. One press sends that one paragraph (with the page it is in,
 to read) to his own Codex through `study-ai.prepare` and `study-ai.run`, and he goes on writing. The answer stands beside his words,

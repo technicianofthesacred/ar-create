@@ -199,7 +199,7 @@
  const sign=type=>`<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">${PATHS[type]||PATHS.other}</svg>`;
  const THUMBS=6;
  /** deps: v2, page, signal, id, standing(), items() (null until read), jobs(), stage(job) (where a transcript stands: read,
-     use, done or unknown), look(job), again(keys), refresh(), openStep(id), readTranscript(job), useTranscript(job), addForm(), kept (the lines he keeps, subject-kept.js), lookedUp (the facts, subject-facts.js), out (what is out, subject-out.js); and for its steps:
+     use, done or unknown), look(job), again(keys), refresh(), openStep(id), readTranscript(job), useTranscript(job), addForm(), kept (the lines he keeps, subject-kept.js), lookedUp (the facts, subject-facts.js), out (what is out, subject-out.js), lessons (what he rewrote, subject-lessons.js); and for its steps:
      steps() {form, steps, forms, apart, o: what subject-steps.js asks for}, href(step) (a step with a screen of its own),
      settled() (the records the steps are told from have been read), magazine() (where a story's own place is, or null). */
  function create(deps){
@@ -216,6 +216,7 @@
    <section class="subj-in-card done" data-in-done hidden aria-label="Done"></section>
    <section class="subj-in-card now" data-in-now hidden aria-labelledby="subj-in-next"></section>
    <section class="subj-in-card done" data-in-out hidden aria-label="Published"></section>
+   <section class="subj-in-card done" data-in-lessons hidden aria-label="What you changed"></section>
    <p class="subj-in-then" data-in-then></p>
    <input type="file" multiple hidden data-in-files tabindex="-1" aria-hidden="true">`;
   page.prepend(el);
@@ -311,6 +312,8 @@
    const box=$('[data-in-out]'),list=deps.out?.cards()||[];box.hidden=!list.length;
    put(box,list.map(c=>`<div class="subj-in-did"><div><h2>${esc(c.title)}</h2>${c.where?`<p class="so-where">${esc(c.form)}${deps.out.place(c.where,c.url)}</p>`:`<p>${esc(c.say)}</p>`}</div>${c.key?`<button type="button" class="${QUIET}" data-in="out" data-key="${esc(c.key)}" aria-label="${esc('Open: '+c.title)}">Open</button>`:''}</div>`).join(''));
   }
+  /** After it: the paragraphs he rewrote from a suggestion. */
+  function paintLessons(){const box=$('[data-in-lessons]'),c=deps.lessons?.card();box.hidden=!c;put(box,c?did(c.title,c.say,b('lessons','See them',SEC)):'');}
   function paintNow(n){
    const box=$('[data-in-now]');if(n?.kind==='row')n=null;box.hidden=!n;if(!n){put(box,'');return;}
    if(n.kind==='step'){
@@ -358,7 +361,7 @@
    const t=tally(rows);put($('[data-in-tally]'),esc(t.say));$('[data-in-tally]').classList.toggle('you',t.you);
    put($('[data-in-said]'),esc(store.said));
    if(magazine){put($('[data-in-body]'),kept());}else paintRows();
-   paintKept();paintFacts();paintDone();paintOut();paintNow(lead);if(magazine||known)paintThen(lead);drag();watch();
+   paintKept();paintFacts();paintDone();paintOut();paintLessons();paintNow(lead);if(magazine||known)paintThen(lead);drag();watch();
   }
   // ---------- keeping up: while something is being written out, ask how far it is ----------
   function watch(){
@@ -430,6 +433,7 @@
     case 'kept':deps.kept.open();return;
     case 'facts':deps.lookedUp.open();return;
     case 'out':deps.out.open(t.dataset.key);return;
+    case 'lessons':deps.lessons.open();return;
     case 'look':if(!t.disabled)void deps.lookedUp.look();return;
     case 'use':if(!t.disabled){t.disabled=true;deps.useTranscript(t.dataset.job).finally(()=>{t.disabled=false;});}return;
     case 'drop':store.uploads=store.uploads.filter(u=>u.id!==r?.upload);paint();return;
@@ -471,6 +475,7 @@
    /** Back from the kept lines: to the button that opened them, or to the name of the subject when none is left. */
    backToKept:()=>($('[data-in="kept"]')||$('[data-in-title]')).focus({preventScroll:true}),
    backToOut:()=>($('[data-in="out"]')||$('[data-in="step"][data-step="publish"]')||$('[data-in-title]')).focus({preventScroll:true}),
+   backToLessons:()=>($('[data-in="lessons"]')||$('[data-in-title]')).focus({preventScroll:true}),
    backToFacts:()=>($('[data-in="facts"]')||$('[data-in="look"]')||$('[data-in-title]')).focus({preventScroll:true}),
    /** Back from a transcript: to its own button, wherever its card is now, or to the name of the subject. */
    backTo:job=>([...el.querySelectorAll('[data-in][data-job]')].find(x=>x.dataset.job===job)||$('[data-in-title]')).focus({preventScroll:true})};

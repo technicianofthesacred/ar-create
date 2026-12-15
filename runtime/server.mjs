@@ -255,7 +255,7 @@ export async function createServer({ dataDir = path.join(root, 'data'), i64osDir
   const researchMaterial = createResearchMaterial({dataDir,library});
   const researchInput = input => {if(input.projectId!==store.get().project.id)throw new StateError('Research belongs to another project.',409);return input;};
   const guidance = createGuidance({ dataDir, referenceDir: path.join(root, 'reference', 'guidance'), voiceSource: resolveVoiceSource({ dataDir, option: i64osDirections, home: voiceHome }) });
-  const voiceCorrections = createVoiceCorrections({ dataDir });
+  const voiceCorrections = createVoiceCorrections({ dataDir, rewritten: scope => { if (!studyAI) throw new StateError('The writing is not connected.', 503); return studyAI.call('rewritten', scope); } });
   recordings = createRecordings({ dataDir, library, transcriptionRuntime });
   const transcriptTools=createTranscriptToolConnection({dataDir,library,recordings});
   const albums = createICloudAlbums({ dataDir, library, ...(ingestionOptions?.albumFetch ? { fetcher: ingestionOptions.albumFetch } : {}) });

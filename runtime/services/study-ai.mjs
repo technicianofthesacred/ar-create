@@ -15,7 +15,7 @@ export function createStudyAI({dataDir,drafts,humanDirection,editorialPlan,proje
   if(!input||typeof input!=='object'||Array.isArray(input))fail('Select an owned manuscript part.');
   const {bindingId,parentStudyId,...args}=structuredClone(input);
   if(!uuid.test(bindingId||'')||typeof parentStudyId!=='string'||!parentStudyId.trim()||parentStudyId.length>256||/[\x00-\x1f\x7f]/.test(parentStudyId))fail('Choose an explicit owned manuscript and parent project.');
-  if(!['read','prepare','context','propose','review','list','accept','reject','finish','contracts','humanContract','run','runStatus','cancel','standInContract'].includes(action))fail('Unknown manuscript proposal action.',404);
+  if(!['read','prepare','context','propose','review','list','accept','reject','finish','contracts','rewritten','humanContract','run','runStatus','cancel','standInContract'].includes(action))fail('Unknown manuscript proposal action.',404);
   // Ownership is verified even on a cached route. Rebound or absent manuscripts refuse.
   const current=await drafts.read({bindingId,parentStudyId});
   if(current.binding?.id!==bindingId||current.binding?.parentStudyId!==parentStudyId||current.binding?.authority!=='owned-working-copy'||current.readiness?.ready!==true)fail('Open a ready owned manuscript before preparing AI work.',409);
@@ -33,7 +33,7 @@ export function createStudyAI({dataDir,drafts,humanDirection,editorialPlan,proje
   const key=bindingId+'\0'+parentStudyId;
   if(!rooms.has(key))rooms.set(key,bridgeFactory({dataDir,drafts,binding:{bindingId,parentStudyId},humanDirection,editorialPlan,projectMaterial,learning,guidance,assistanceDirection,validateStandInTarget}));
   const bridge=rooms.get(key);if(typeof bridge[action]!=='function')fail('This proposal action is not connected.',503);
-  if(['read','list','contracts'].includes(action)&&Object.keys(args).length)fail('Read actions do not accept extra fields.');
+  if(['read','list','contracts','rewritten'].includes(action)&&Object.keys(args).length)fail('Read actions do not accept extra fields.');
   let result=await bridge[action](args);
   // His rewrites of machine paragraphs become voice corrections he approves later.
   if(action==='finish'&&voiceCorrections){const read=result.readThrough||{};let queued=true;for(const edit of read.edited||[]){try{voiceCorrections.queue({before:edit.before,after:edit.after,piece:{parentStudyId,bindingId,title:current.binding?.title||null},requestId:args.requestId,paragraphId:edit.id,operationId:args.operationId});}catch(error){queued=false;console.error('Voice correction was not queued:',error.message);}}result={...result,voiceCorrectionsQueued:queued};}
