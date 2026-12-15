@@ -73,8 +73,8 @@ await check('without Codex on this Mac it says so and offers nothing; an assista
 });
 await check('on a phone, light and dark: nothing sideways, room for a thumb, at most one filled button', async () => {
   for (const dark of [false, true]) {
-    const {p, ctx} = await page('/subject/' + id, {width: 390, dark}); await says(p, /to look at|findings/); await card(p).getByRole('button', {name: 'Open the facts'}).click(); await p.locator('.sf-one').first().waitFor();
-    const r = await p.evaluate(() => {const box = document.querySelector('.subj-sf'); return {side: box.scrollWidth > box.clientWidth || document.documentElement.scrollWidth > innerWidth, small: [...box.querySelectorAll('button,summary')].filter(x => x.offsetParent && x.getBoundingClientRect().height < 44).map(x => x.textContent)};}); assert.deepEqual(r, {side: false, small: []}); await ctx.close();
+    const {p, ctx} = await page('/subject/' + id, {width: 390, dark}); await says(p, /to look at|findings/); await card(p).getByRole('button', {name: 'Open the facts'}).click(); await p.locator('.sf-one').first().waitFor(); await p.locator('[data-sf=source]').first().click(); await p.locator('.sf-where').waitFor();
+    const r = await p.evaluate(() => {const box = document.querySelector('.subj-sf'); return {side: box.scrollWidth > box.clientWidth || document.documentElement.scrollWidth > innerWidth, small: [...box.querySelectorAll('button,summary,a')].filter(x => x.offsetParent && x.getBoundingClientRect().height < 44).map(x => x.textContent)};}); assert.deepEqual(r, {side: false, small: []}); await ctx.close();
   }
 });
 await browser.close(); await new Promise(r => {server.close(r); server.closeAllConnections?.();}); fs.rmSync(home, {recursive: true, force: true});

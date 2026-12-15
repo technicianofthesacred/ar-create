@@ -251,10 +251,11 @@ test('six invented subjects at different stages each show exactly what subject.s
   assert.deepEqual([st.words,st.check],['flag','wait']);assert.equal(st.publish,said.publish,'Publish is whatever the command says');
   assert.equal(doc.querySelector('[data-subj-panel] h2').textContent,'The words');
   // A step that is not known is never opened by the page, but he can always open it, and it offers its ways into Advanced.
-  const unknown=rowsOf(doc).filter(r=>r[1]==='unknown');assert.ok(unknown.length,'this subject has a step the command does not know');
-  for(const [sid] of unknown){assert.notEqual(doc.querySelector('.subj-row[data-open]').dataset.step,sid,'not chosen to open');
+  // Publish is known now (he says when a piece is out), and it offers its ways just the same.
+  const unknown=rowsOf(doc).filter(r=>r[1]==='unknown'||r[0]==='publish');assert.ok(unknown.some(r=>r[0]==='publish'&&r[1]!=='unknown'));
+  for(const [sid,state] of unknown){assert.notEqual(doc.querySelector('.subj-row[data-open]').dataset.step,sid,'not chosen to open');
    const btn=doc.querySelector(`.subj-row[data-step="${sid}"]>[data-subj-step]`);assert.ok(!btn.disabled&&btn.getAttribute('aria-disabled')!=='true','it can be opened');btn.click();
-   assert.match(doc.querySelector('[data-subj-panel] .subj-note').textContent,/Not known/);
+   if(state==='unknown')assert.match(doc.querySelector('[data-subj-panel] .subj-note').textContent,/Not known/);
    const secs=[...doc.querySelectorAll('[data-subj-panel] [data-subj-handoff]')].map(a=>sectionOf(a.getAttribute('href')));
    assert.deepEqual(secs,S.STEP_OUT[sid].map(k=>S.HANDOFFS[k].section),sid+' offers all its hand-offs');
    if(sid==='publish')assert.ok(secs.includes('outputs')&&secs.includes('audience'));}

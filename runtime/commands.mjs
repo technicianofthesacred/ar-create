@@ -11,6 +11,7 @@ import {TEMPLATES_COMMANDS, TEMPLATES_HUMAN_ONLY, TEMPLATES_BODY} from './comman
 import {TRANSCRIPT_CHECK_COMMANDS, TRANSCRIPT_CHECK_HUMAN_ONLY, TRANSCRIPT_CHECK_BODY} from './commands/transcript-check.mjs';
 import {PHONE_PICKUP_COMMANDS, PHONE_PICKUP_HUMAN_ONLY, PHONE_PICKUP_BODY} from './commands/phone-pickup.mjs';
 import {SUBJECT_LINES_COMMANDS, SUBJECT_LINES_HUMAN_ONLY, SUBJECT_LINES_BODY} from './commands/subject-lines.mjs';
+import {SUBJECT_OUT_COMMANDS, SUBJECT_OUT_HUMAN_ONLY, SUBJECT_OUT_BODY} from './commands/subject-out.mjs';
 import {SUBJECT_FACTS_COMMANDS, SUBJECT_FACTS_HUMAN_ONLY, SUBJECT_FACTS_BODY} from './commands/subject-facts.mjs';
 import {INSTAGRAM_KEPT_COMMANDS, INSTAGRAM_KEPT_HUMAN_ONLY, INSTAGRAM_KEPT_BODY} from './commands/instagram-kept.mjs';
 import {SUBJECT_PLACES_COMMANDS, SUBJECT_PLACES_HUMAN_ONLY, SUBJECT_PLACES_UNDO, SUBJECT_PLACES_BODY} from './commands/subject-places.mjs';
@@ -205,6 +206,7 @@ export const CUSTOM_COMMANDS = [
   ...SUBJECT_PLACES_COMMANDS,
   ...SUBJECT_LINES_COMMANDS,
   ...SUBJECT_FACTS_COMMANDS,
+  ...SUBJECT_OUT_COMMANDS,
   ...INSTAGRAM_KEPT_COMMANDS,
   ...STANDING_COMMANDS,
   ...RESEARCH_TOPICS_COMMANDS,
@@ -675,6 +677,9 @@ Object.assign(BODY, SUBJECT_LINES_BODY);
 // The facts looked up for a subject (runtime/commands/subject-facts.mjs): assistants read them; starting one and answering is his.
 for (const key of SUBJECT_FACTS_HUMAN_ONLY) HUMAN_ONLY.add(key);
 Object.assign(BODY, SUBJECT_FACTS_BODY);
+// Whether a piece is out (runtime/commands/subject-out.mjs): only he says so.
+for (const key of SUBJECT_OUT_HUMAN_ONLY) HUMAN_ONLY.add(key);
+Object.assign(BODY, SUBJECT_OUT_BODY);
 for (const key of INSTAGRAM_KEPT_HUMAN_ONLY) HUMAN_ONLY.add(key);
 Object.assign(BODY, INSTAGRAM_KEPT_BODY);
 // Research topics and groups (runtime/commands/research-topics.mjs): assistants read, file and propose; his line and his decisions are his.

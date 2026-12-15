@@ -146,6 +146,14 @@ typed in a passage is saved before it is kept. The app's command `subject-lines`
 corrected line says so and shows what it said before, and one whose transcript can no longer be followed keeps his words and says
 why. A line let go in the list stays in its place until he leaves, so it can be kept again. An assistant reads, and has no press.
 
+**Finished means out.** `screens/subject-out.js` and `subject-out.css` hold the page where he says a piece is out, and the settled
+card that ends the subject's page: "Published 15 December" and where it went. The app posts and publishes nothing; "It is out" keeps
+a record he can take back (`runtime/services/subject-out.mjs`, `data/subject-out`). There is one record of "published": a Magazine
+story's own draft says it for a story, and is refused here; this record says it for everything else. `runtime/standing-rule.mjs` reads
+both: a piece he says is out is finished, whatever was left undone, and a subject is Published when every one of its pieces is. Home
+then lists it there with the day. Only he can say it; an assistant reads. Tests: `tests/subject-out.test.mjs`,
+`tests/v3-subject-out.test.mjs`, `tests/standing-rule.test.mjs` and `tests/v3-subject-out.browser.mjs`.
+
 **The facts, waiting for him.** `screens/subject-facts.js` and `subject-facts.css` hold the subject's card and the page it opens.
 Nothing is looked up by itself: "Look up the facts" starts one run for each transcript in use, through the app's own Codex runner
 and his sign-in (`runtime/services/subject-facts.mjs`, records under `data/subject-facts`). The press says what it will read, the

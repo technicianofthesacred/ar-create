@@ -96,9 +96,9 @@ test('where subjects stand: one subject, all subjects, from CLI and HTTP, and fr
  const old = (await get('/api/subjects/standing')).subjects.find(s => s.id === 'demo-an-old-idea-set-aside');
  if (old) {assert.equal(old.station, 'resting'); assert.equal(old.resting, 'archived');}
 
- // Nothing records whether a piece is out: no subject is called published or not, and Publish says Not known.
- assert.ok((await get('/api/subjects/standing')).subjects.every(s => s.published === null && s.station !== 'published'));
- assert.equal(cup.forms[0].steps.find(s => s.id === 'publish').state, 'unknown');
+ // He has said nothing is out (tests/subject-out.test.mjs has the saying): so no subject is published, and Publish is still to come.
+ assert.ok((await get('/api/subjects/standing')).subjects.every(s => s.published === false && s.station !== 'published'));
+ assert.ok(['wait', 'todo', 'next'].includes(cup.forms[0].steps.find(s => s.id === 'publish').state));
 
  // A piece made the way the Subject screen's Add a form makes it (study.outputs.create, kind post, from the subject's
  // own writing place) is counted at once, in the one subject and in the list.

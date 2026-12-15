@@ -12,7 +12,7 @@
 .sf-where{margin:var(--s2) 0 0;padding:var(--s3) var(--s4);border-radius:var(--r-control);background:var(--grey-1)}
 .sf-where p{font:400 var(--size-body)/1.6 var(--font-words);color:var(--fg-soft);white-space:pre-line;overflow-wrap:anywhere}
 .sf-where mark{border-radius:2px;background:var(--sel);color:var(--fg-main)}
-.sf-where a{display:inline-flex;align-items:center;min-height:var(--ctl-h);margin-top:var(--s1);font-size:var(--size-detail)}
+@layer ar-master{.subj .sf-where a.subj-link{display:inline-flex!important;align-items:center!important;min-height:var(--ctl-h)!important}}
 .sf-acts{display:flex;align-items:center;gap:var(--s2);min-height:var(--ctl-h);margin-top:var(--s2)}
 .sf-acts span{font-size:var(--size-detail);font-weight:600;color:var(--fg-soft)}
 .sf-one.off .sf-words{color:var(--fg-muted)}
