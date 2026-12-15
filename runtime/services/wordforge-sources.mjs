@@ -166,7 +166,7 @@ export function readFolder(absDir, relDir, limits = { count: 0, max: 20000, trun
       folders.push(readFolder(childAbs, childRel, limits, depth + 1));
     } else if (e.isFile()) {
       let stat          ;
-      try { stat = fs.statSync(childAbs); } catch { continue; }
+      try { stat = fs.statSync(childAbs); } catch (error) { if (error.code === 'ENOENT') limits.gone?.push(childRel); continue; }
       const ext = path.extname(e.name).toLowerCase();
       const stamp = `${stat.dev}:${stat.ino}:${stat.size}:${stat.mtimeMs}:${stat.ctimeMs}`;
       let cached = limits.metadataCache?.get(childAbs);
