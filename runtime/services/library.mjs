@@ -302,6 +302,29 @@ export function createLibrary({ dataDir, connections = [], legacyState = () => (
     const source = { id, rootId: root.id, rel_path: rel, originalFile, hash: digest(bytes), fileStamp: fileStamp(stat), inode: `${stat.dev}:${stat.ino}`, provenance: { capturedAt: now(), ...provenance }, status: 'retained', missing: false };
     index.sources.push(source); return source;
   }
+  /** A file already on this disk (a streamed upload) becomes a Library file without being read into memory. The bytes are
+      linked in under a free name, never over another file; the kept original is a copy the disk shares with it. */
+  function savedPath(rootId, folder, name, file, hash, provenance) {
+    const root = rootById(rootId, true); safeRel(folder); safeRel(name, false); if (name.includes('/')) throw new StateError('File name must not contain a folder.');
+    resolveInside(root.path, folder, { directory: true, createParents: true });
+    const ext = path.extname(name), stem = name.slice(0, name.length - ext.length), id = randomUUID();
+    const originals = ensurePrivateDirectory(dataDir, 'source-originals'), originalFile = path.join(originals, `${digest(id)}-${hash}${ext}`);
+    fs.copyFileSync(file, originalFile, fs.constants.COPYFILE_EXCL | fs.constants.COPYFILE_FICLONE);
+    let rel = path.posix.join(folder, name), number = 2, target;
+    try {
+      for (;;) {
+        target = resolveInside(root.path, rel, { missing: true });
+        try { fs.linkSync(file, target); break; } catch (error) {
+          if (error.code !== 'EEXIST') throw error;
+          if (number > 50) throw new StateError('Too many name collisions; no file overwritten.', 409);
+          rel = path.posix.join(folder, `${stem}-${number++}${ext}`);
+        }
+      }
+    } catch (error) { fs.rmSync(originalFile, { force: true }); throw error; }
+    fs.unlinkSync(file);
+    const stat = regular(target), source = { id, rootId: root.id, rel_path: rel, originalFile, hash, fileStamp: fileStamp(stat), inode: `${stat.dev}:${stat.ino}`, provenance: { capturedAt: now(), ...provenance }, status: 'retained', missing: false };
+    index.sources.push(source); return source;
+  }
   function chatSourceId(operationId,slot){const key=digest(operationId+':'+slot);return key.slice(0,8)+'-'+key.slice(8,12)+'-4'+key.slice(13,16)+'-8'+key.slice(17,20)+'-'+key.slice(20,32);}
   // This reserved import path is already named by the durable intake intent before bytes appear.
   // A Library scan in the file/index crash gap must expose the final identity immediately.
@@ -741,6 +764,29 @@ export function createLibrary({ dataDir, connections = [], legacyState = () => (
     blob: (id, original = false) => serial(async () => { refresh(); const source = original ? index.sources.find(s => s.id === id) : sourceById(id); if (!source) throw new StateError('Source was not found.', 404); let file; if (original) { if (!source.originalFile) throw new StateError('This connected file remains at its original location.', 404); file = resolveInside(path.join(dataDir, 'source-originals'), path.basename(source.originalFile)); regular(file); } else { file = checkedFile(source); if (!source.hash) {source.hash=await streamHash(file);source.hashStatus='verified';if(source.pipelineStates)source.pipelineStates.retention.hash=source.hash;persist();} } return { file, source: publicSource(source) }; }),
     folder: input => serial(() => { makeFolder(input.rootId, input.folder); return refresh(); }),
     retainAlbumPhoto: input => serial(() => { refresh(); const source=savedFile('library',input.folder,input.name,input.bytes,input.provenance); persist(); refresh(); return publicSource(source); }),
+    // A streamed upload: the file is on disk already and its hash was taken on the way in. The same bytes already in that
+    // folder are answered with the file that is there, so pressing twice or adding a folder again never makes a second copy.
+    importPath: input => serial(() => {
+      refresh(); const folder = input.folder || ''; safeRel(folder); string(input.name, 'File name', 240);
+      if (!/^[a-f0-9]{64}$/.test(input.hash || '')) throw new StateError('An upload needs the hash of its bytes.');
+      const same = index.sources.find(s => !s.missing && s.rootId === 'library' && path.posix.dirname(s.rel_path) === (folder || '.') && (s.provenance?.originalHash || s.hash) === input.hash);
+      if (same) { fs.rmSync(input.file, { force: true }); return { source: publicSource(same), same: true }; }
+      const source = savedPath('library', folder, input.name, input.file, input.hash, { kind: 'upload', originalName: input.name, originalHash: input.hash });
+      persist(); refresh(); return { source: publicSource(source), same: false };
+    }),
+    /** The words read out of a document, kept as a Markdown file beside it, and what became of the reading on the document itself. */
+    keepDocumentText: input => serial(() => {
+      refresh(); const of = sourceById(input.id), { state, reason = null, message = null, pages = null, words = null, text = null } = input.reading;
+      let textSource = null;
+      if (state === 'read') {
+        const name = `${path.posix.basename(of.rel_path).replace(/\.[^.]+$/, '')} (its words).md`.slice(-240);
+        textSource = savedFile(of.rootId, path.posix.dirname(of.rel_path) === '.' ? '' : path.posix.dirname(of.rel_path), name, `---\ntitle: ${JSON.stringify(input.title || of.title || of.name || 'Document')}\ndocument_id: ${JSON.stringify(of.id)}\n---\n\n${text}\n`, { kind: 'document-text', ofSourceId: of.id, ofHash: of.hash || of.provenance?.originalHash || null });
+      }
+      const kept = index.sources.find(s => s.id === of.id);
+      kept.document = { state, reason, message, pages, words, textSourceId: textSource?.id || null, at: now() };
+      persist(); refresh();
+      return { source: publicSource(kept), text: textSource ? publicSource(textSource) : null };
+    }),
     // Simmer from a chat: one photo or one note of Adrian's words, kept in the Library folder with its provenance.
     retainChatFile: input => serial(() => { refresh(); const source=retainedChatFile(input); persist(); refresh(); return publicSource(source); }),
     import: input => serial(async () => {

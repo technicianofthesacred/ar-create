@@ -29,6 +29,7 @@ import {parseArticle} from './article-codec.mjs';
 import {createResearchAnswers} from './services/research-answer.mjs';
 import {createFirstFlow} from './services/first-flow.mjs';
 import {createStudyBindings} from './services/study-bindings.mjs';
+import {createSubjectIntake} from './services/subject-intake.mjs';
 import {createStudyAI} from './services/study-ai.mjs';
 import {createStudyEditorialPlanContext} from './services/study-editorial-plan-context.mjs';
 import {createStudyFirstFlowPlanContext} from './services/study-first-flow-plan-context.mjs';
@@ -438,7 +439,9 @@ export async function createServer({ dataDir = path.join(root, 'data'), i64osDir
   const localTranscriptCandidates=createLocalTranscriptCandidates({dataDir,recordings,library});
   const sourceTranscript=createSourceTranscriptProposals({library,recordings,readCandidate:input=>localTranscriptCandidates.readCandidate(input)});
   const sourceLineChecks=createSourceLineChecks({dataDir});
-  const maintainedCommandRoutes=createRouteMap({captureStudySources,stopStudySources,listStudySources,nativeCarouselMake,voiceCorrections,sourceLineChecks,studyLanguage,sourceLanguage,sourceTranscript,localTranscriptCandidates,studyFootage,studyDirectionOptions:createStudyDirectionOptions({drafts:studyDrafts,bindings:studyBindings,firstFlow}),studyDirectionTarget:createStudyDirectionTarget({drafts:studyDrafts,bindings:studyBindings,outputs:studyOutputs,structureTests}),structureTestRecords,localAtlas,structureTests,albums,articleMake,articleVisual,carousel,carouselMake,conceptWork,connectedFolders,createStudyCollection,draftCall,execution,exports,extraction,firstFlow,guardCarouselOutput,guidance,ingestion,library,magazine,magazineRead,materialAlbums,materialFolder,originalRead,passageRevisions,recordings,requests,researchAction,researchAnswers,researchEnabled,researchInput,researchMaterial,sharedArticles,sourceSessions,stampSourceSession,store,studyAI,studyBindings,studyDerivedFindings,studyDraftChecks,studyQuoteLinks,studyDrafts,studyHumanDirection,studyMediaUsage,studyOriginals,studyOutputExports,studyOutputs,studyOwnedPhotoBindings,studyPhotos,studyResearchChoices,studyVideoBriefs,studyShare,consentDesk,terminal,transcriptTools,writingTemplates,magazineWorking,sourcedParagraphs,magazineMechanicalChecks,magazineLibraryPhotos,magazineOutputExports,magazineRoutes:createMagazineRoutes(magazineVault,magazineVault.extra)});
+  // Files added to a subject: kept, made one of its sources, and worked on without being asked.
+  const subjectIntake=createSubjectIntake({dataDir,library,recordings,bindings:studyBindings,attachStudy:input=>firstFlow.study.attach(input),attachProject:input=>firstFlow.attach(input)});
+  const maintainedCommandRoutes=createRouteMap({captureStudySources,stopStudySources,listStudySources,nativeCarouselMake,voiceCorrections,sourceLineChecks,studyLanguage,sourceLanguage,sourceTranscript,localTranscriptCandidates,studyFootage,studyDirectionOptions:createStudyDirectionOptions({drafts:studyDrafts,bindings:studyBindings,firstFlow}),studyDirectionTarget:createStudyDirectionTarget({drafts:studyDrafts,bindings:studyBindings,outputs:studyOutputs,structureTests}),structureTestRecords,localAtlas,structureTests,albums,articleMake,articleVisual,carousel,carouselMake,conceptWork,connectedFolders,createStudyCollection,draftCall,execution,exports,extraction,firstFlow,guardCarouselOutput,guidance,ingestion,library,magazine,magazineRead,materialAlbums,materialFolder,originalRead,passageRevisions,recordings,subjectIntake,requests,researchAction,researchAnswers,researchEnabled,researchInput,researchMaterial,sharedArticles,sourceSessions,stampSourceSession,store,studyAI,studyBindings,studyDerivedFindings,studyDraftChecks,studyQuoteLinks,studyDrafts,studyHumanDirection,studyMediaUsage,studyOriginals,studyOutputExports,studyOutputs,studyOwnedPhotoBindings,studyPhotos,studyResearchChoices,studyVideoBriefs,studyShare,consentDesk,terminal,transcriptTools,writingTemplates,magazineWorking,sourcedParagraphs,magazineMechanicalChecks,magazineLibraryPhotos,magazineOutputExports,magazineRoutes:createMagazineRoutes(magazineVault,magazineVault.extra)});
   const commandRoutes=context=>({...maintainedCommandRoutes(context),'/api/study/outputs/copy-retained-carousel':{POST:input=>draftCall(()=>{
     if([...context.url.searchParams].length)throw new StateError('Use the exact retained copy command without a query.',400);
     if(!retainedCarouselSource||!studyOutputs)throw new StateError('Retained carousel copying is not configured for this workspace.',503);
@@ -756,6 +759,18 @@ export async function createServer({ dataDir = path.join(root, 'data'), i64osDir
         if (request.method === 'HEAD' || !size) return response.end();
         const stream = createReadStream(file, { start, end }); stream.on('error', () => response.destroy()); response.on('close', () => stream.destroy()); stream.pipe(response); return;
       }
+      // One file as plain bytes, any size up to 4 GB: the subject page's files come this way.
+      if (pathname === '/api/sources/upload') {
+        if (request.method !== 'POST') { response.setHeader('Allow', 'POST'); throw new StateError('Method is not supported.', 405); }
+        checkWrite(request, server);
+        if ((request.headers['content-type'] || '').split(';')[0].trim().toLowerCase() !== 'application/octet-stream') throw new StateError('Use Content-Type: application/octet-stream.', 415);
+        const q = url.searchParams, allowed = ['name', 'parentStudyId', 'bindingId', 'title'];
+        if ([...q.keys()].some(key => !allowed.includes(key) || q.getAll(key).length !== 1)) throw new StateError('Give one name, and at most one subject.', 400);
+        const subject = q.get('parentStudyId') ? { parentStudyId: q.get('parentStudyId'), ...(q.get('bindingId') ? { bindingId: q.get('bindingId') } : {}), ...(q.get('title') ? { title: q.get('title') } : {}) } : null;
+        leases.check(scopeOf({ input: subject || {}, query: new URLSearchParams(), section: 'library' }), request.arActor);
+        request.arInput = { ...(subject ? { parentStudyId: subject.parentStudyId } : {}), name: q.get('name') };
+        return json(response, 200, await subjectIntake.receive(request, { name: q.get('name'), subject, length: request.headers['content-length'] }));
+      }
       if (pathname === '/api/media') {
         if (request.method !== 'POST') throw new StateError('Method is not supported.', 405);
         checkWrite(request, server);
@@ -852,7 +867,8 @@ export async function createServer({ dataDir = path.join(root, 'data'), i64osDir
   // Read where every subject stands once, so the first Home after a start is not the one that pays for it.
   // A home that has never listed its subjects (no subject-places folder yet) has nothing to warm, and the read would make that folder.
   server.once('listening',()=>{if(!subjectStanding||!fs.existsSync(path.join(dataDir,'subject-places')))return;const timer=setTimeout(()=>{if(server.listening)subjectStanding.all().catch(()=>{});},50);timer.unref();});
-  server.requestTimeout = 15_000;
+  // A long recording takes minutes to arrive over a slow connection. The headers still have to come at once (below).
+  server.requestTimeout = 60 * 60_000;
   server.headersTimeout = 10_000;
   return server;
   }catch(error){await store.close();throw error;}
