@@ -195,7 +195,7 @@ test('a subject opens while five-second Needs you and assistant activity reads a
  }});
  const row=await until(()=>doc.querySelector('.h3-row[data-id="inv-river"] .h3-row-open'),'the subject link',2000);
  row.click();
- await until(()=>doc.querySelector('[data-subj-head] h1')?.textContent==='Invented river','the open subject',2000);
+ await until(()=>doc.querySelector('.subj-in:not([hidden]) [data-in-title]')?.textContent==='Invented river','the open subject',2000);
  assert.deepEqual([...pending].sort(),[...slow].sort(),'both reads are still pending when the subject opens');
  w.v2.go('');
  await until(()=>doc.querySelector('.h3-needs-preview [data-needs-open]')&&doc.querySelector('.h3-row[data-id="inv-river"] .h3-held'),'the question and assistant activity');
