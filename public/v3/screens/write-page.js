@@ -706,10 +706,11 @@
     const top=$('[data-wr-conflict]');if(top){if(top._wrHtml!==html){top.innerHTML=html;top._wrHtml=html;}top.hidden=!html;}
     const box=$('[data-wr-text]');if(!box)return;
     box.querySelectorAll('[data-wr-side-m]').forEach(n=>n.remove());
-    if(!html)return;
+    if(!html)return void W.placeMargin?.();
     const anchor=st.conflict?.pairs.size?[...st.conflict.pairs.keys()][0]:st.recovered?.ids.size?[...st.recovered.ids][0]:st.recovered?st.recovered.added[0]?.afterId:null;
     const row=(anchor&&box.querySelector(`[data-row="${CSS.escape(anchor)}"]`))||box.querySelector('[data-row]');
     row?.querySelector('.wr-margin')?.insertAdjacentHTML('afterbegin',`<div class="wr-side" data-wr-side-m>${html}</div>`);
+    W.placeMargin?.();
    }
    function sideAct(act,v,k){
     if(act==='keep')return void keepVersion(k,v);

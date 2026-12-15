@@ -71,6 +71,21 @@
     if(loose)loose.innerHTML=looseHTML+(st.dropped?`<p class="wr-dim wr-stale">${esc(st.dropped===1?'A suggestion was set aside because the words changed after it was made.':st.dropped+' suggestions were set aside because the words changed after they were made.')}</p>`:'');
     W.paintOpinions?.(asking);
     W.paintConflict?.();// two versions, or words kept on the device, stand in the margin too
+    placeMargin();// Magazine stories have no conflict item of their own
+   }
+   /** Each margin hangs beside its paragraph (write.css), so a tall one could cover the next: that one then starts below it.
+       The sheet is made long enough to hold the last. Nothing he wrote is moved. */
+   const GAP=12;let sized=null;
+   function placeMargin(){
+    const box=$('[data-wr-text]'),sheet=box?.closest('.wr-sheet');if(!sheet)return;
+    if(!sized&&root.ResizeObserver){sized=new root.ResizeObserver(()=>placeMargin());ctx.signal.addEventListener('abort',()=>sized.disconnect(),{once:true});}
+    sized?.observe(box);let below=-Infinity;
+    for(const m of box.querySelectorAll('.wr-margin')){
+     if(!m.childElementCount||root.getComputedStyle(m).position!=='absolute'){m.style.top='';continue;}
+     sized?.observe(m);const row=m.parentElement.getBoundingClientRect().top,top=Math.max(0,Math.ceil(below+GAP-row));
+     m.style.top=top?top+'px':'';below=row+top+m.offsetHeight;
+    }
+    sheet.style.minHeight=below>-Infinity?Math.ceil(below-sheet.getBoundingClientRect().top+48)+'px':'';
    }
    function noteHTML(p,n,by){
     const ok=p.simple&&p.replacements.length||p.reads;
@@ -130,6 +145,6 @@
      forgetReading(prop.id);say('Left as you wrote it.','good');await loadProps();
     }catch(error){say(error.message,'bad');if(error.kind!=='owner-only')await loadProps();}
    }
-  return {loadProps,readKey,reading,keepReading,forgetReading,markedOf,paintNotes,noteHTML,decide,leaveOut};
+  return {loadProps,readKey,reading,keepReading,forgetReading,markedOf,paintNotes,placeMargin,noteHTML,decide,leaveOut};
  };
 })(window.v2);
