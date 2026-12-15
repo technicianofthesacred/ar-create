@@ -12,15 +12,19 @@
 <link rel="stylesheet" href="/document-study/c3-theme.css">
 <link rel="stylesheet" href="/v2/shell/shell.css">
 <link rel="stylesheet" href="/v2/shell/capture.css">
+<!-- One kind of sheet under this frame: restyles version two's sheet for version three only (see the file). -->
+<link rel="stylesheet" href="shell/sheet.css">
 <link rel="stylesheet" href="/document-study/graphite-controls.css">
 <link rel="stylesheet" href="screens/home.css">
+<link rel="stylesheet" href="screens/needs-you.css">
 <link rel="stylesheet" href="/v2/screens/subject.css">
-<link rel="stylesheet" href="/v2/screens/slides.css">
-<link rel="stylesheet" href="/v2/screens/looks.css">
+<link rel="stylesheet" href="screens/slides.css">
+<link rel="stylesheet" href="screens/looks.css">
 <link rel="stylesheet" href="/v2/screens/research.css">
+<link rel="stylesheet" href="screens/research.css">
 <link rel="stylesheet" href="screens/write.css">
-<link rel="stylesheet" href="/v2/screens/read.css">
-<link rel="stylesheet" href="/v2/screens/check.css">
+<link rel="stylesheet" href="screens/read.css">
+<link rel="stylesheet" href="screens/check.css">
 <link rel="stylesheet" href="shell/frame.css">
 <!-- coss ui's parts (ui-kit/, built by npm run build:ui): only elements that carry its classes change, in the app's own colours. -->
 <link rel="stylesheet" href="/ui/kit/app-parts.css">
@@ -39,16 +43,17 @@
 <!-- The route table: each screen is the file that registers its route. A screen version three builds takes over its
      address by replacing version two's file here (its .js above and its .css in the head); two files never claim one
      route (the frame refuses it). Until then every screen is version two's, unchanged. -->
+<script src="screens/needs-you.js"></script>
 <script src="screens/home.js"></script>
 <script src="/v2/screens/subject.js"></script>
-<script src="/v2/screens/slides.js"></script>
-<script src="/v2/screens/looks.js"></script>
-<script src="/v2/screens/research.js"></script>
+<script src="screens/slides.js"></script>
+<script src="screens/looks.js"></script>
+<script src="screens/research.js"></script>
 <script src="screens/write-page.js"></script>
 <script src="screens/write-margin.js"></script>
 <script src="screens/write-versions.js"></script>
 <script src="screens/write.js"></script>
-<script src="/v2/screens/read.js"></script>
-<script src="/v2/screens/check.js"></script>
+<script src="screens/read.js"></script>
+<script src="screens/check.js"></script>
 </body>
 </html>

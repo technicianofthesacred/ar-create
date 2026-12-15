@@ -1,0 +1,77 @@
+/* Version three: Needs you, and the same paper item where Home shows it (design/2026-11-write/NOTES.md, the third pass).
+   Every rule starts with .v3-ny, so nothing here reaches another screen; every class is n3-.
+   The system, in short: the interface face only; 14 (everything ordinary) and 13 (quiet details); weights 400 and 600;
+   two text tones (--ink main, --dim quiet) and the accent (--warm) only for what needs him: the dot, and the border of the
+   first one waiting; corners 6 for controls and 8 for paper; three kinds of button, all 32 tall (44 on a phone): main
+   (filled dark, one per item), ordinary (quiet grey fill), quiet text (no fill). Nothing changes size or place on hover
+   or focus. Colours are the app's own tokens (c3-theme.css) and the frame's (--v3-fill, --v3-fill2, --v3-edge). */
+
+.v3-ny{color:var(--fg-main);font:400 var(--size-ui)/var(--lh-ui) var(--font-ui)}
+.v3-ny [hidden]{display:none!important}
+.v3-ny .v2-ic{width:16px;height:16px;flex:none;pointer-events:none}
+.v3-ny :focus-visible{outline:2px solid var(--edge-ink);outline-offset:-2px;border-radius:6px}
+.v3-ny .n3-title{margin:0;font:600 var(--size-ui)/var(--lh-snug) var(--font-ui);letter-spacing:0;color:var(--fg-main);overflow-wrap:anywhere}
+.v3-ny .n3-quiet{margin:0;font:400 var(--size-detail)/var(--lh-ui) var(--font-ui);color:var(--fg-muted);overflow-wrap:anywhere}
+.v3-ny .n3-says{margin:8px 0 0;font:400 var(--size-ui)/var(--lh-ui) var(--font-ui);color:var(--fg-main);overflow-wrap:anywhere}
+.v3-ny .n3-link{color:var(--fg-main);text-decoration:underline;text-decoration-color:var(--v3-edge);text-underline-offset:3px}
+.v3-ny .n3-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--warm);flex:none}
+.v3-ny .n3-grow{flex:1 1 0;min-width:0}
+
+/* ---------- the page: one centred column ---------- */
+.v3-ny.n3-page{max-width:736px;padding-top:28px;gap:0;justify-items:start}
+.v3-ny.n3-page>*{min-width:0}
+.v3-ny.n3-page>[data-needs-fail],.v3-ny.n3-page>[data-needs-list],.v3-ny.n3-page>.n3-foot{justify-self:stretch}
+.v3-ny .n3-back{margin-left:-10px}
+.v3-ny .n3-head{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;min-height:var(--h-control);margin-top:8px}
+.v3-ny.n3-page>[data-needs-fail],.v3-ny.n3-page>[data-needs-list]{margin-top:16px}
+.v3-ny .n3-foot{display:grid;gap:4px;margin-top:12px;padding:0 2px}
+.v3-ny .n3-foot:empty{display:none}
+.v3-ny .n3-later{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;margin-top:12px;padding:0 2px}
+.v3-ny .n3-empty{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;padding:12px 16px;border:1px solid var(--edge);border-radius:8px;background:var(--surface-card)}
+.v3-ny .n3-empty p{flex:1 1 200px;min-width:0;margin:0}
+
+/* ---------- one ask: a piece of paper ---------- */
+.v3-ny .n3-list{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;min-width:0}
+.v3-ny .n3-list.n3-three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.v3-ny .n3-ask{display:flex;flex-direction:column;min-width:0;border:1px solid var(--edge);border-radius:8px;background:var(--surface-card);scroll-margin-top:64px}
+.v3-ny .n3-ask.n3-now{border-color:var(--warm)}
+.v3-ny .n3-ask:focus-visible{outline-offset:1px;border-radius:8px}
+.v3-ny .n3-q{flex:1 1 auto;min-width:0;padding:14px 16px 12px}
+.v3-ny .n3-a{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0;padding:10px 16px;border-top:1px solid var(--edge)}
+.v3-ny .n3-three .n3-q{padding:12px 12px 10px}
+.v3-ny .n3-three .n3-a{padding:10px 12px}
+.v3-ny .n3-state{display:flex;align-items:center;gap:6px;margin-bottom:2px}
+.v3-ny .n3-said{display:inline-block;margin:8px 0 0;padding:6px 12px;border-radius:8px;background:var(--v3-fill);color:var(--fg-main);font:400 var(--size-ui)/var(--lh-snug) var(--font-ui);overflow-wrap:anywhere}
+.v3-ny .n3-due{margin-top:4px}
+
+/* ---------- the three kinds of button, 32 tall ----------
+   Graphite's control layer sets every plain button with !important, so these are declared in version two's control layer
+   (named first by shell.css), which wins over it. Hover and focus change colour and background only. */
+@layer v2-controls{
+ .v3-ny :is(button,a).n3-btn:not(.coss),.v3-ny :is(button,a).n3-pri:not(.coss),.v3-ny :is(button,a).n3-ghost:not(.coss){display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:6px!important;box-sizing:border-box!important;height:var(--h-control)!important;min-height:var(--h-control)!important;max-height:none!important;width:auto!important;min-width:0!important;padding:0 12px!important;margin:0!important;border:0!important;border-radius:6px!important;font:600 var(--size-ui)/var(--lh-solid) var(--font-ui)!important;letter-spacing:0!important;text-transform:none!important;text-decoration:none!important;white-space:nowrap!important;box-shadow:none!important;filter:none!important;transform:none!important;transition:none!important;flex:none!important;background-clip:border-box!important;cursor:pointer!important}
+ .v3-ny :is(button,a).n3-btn:not(.coss){background:var(--v3-fill)!important;color:var(--fg-main)!important}
+ .v3-ny :is(button,a).n3-btn:not(.coss):not(:disabled):hover,.v3-ny button.n3-btn:not(.coss)[aria-pressed="true"]{background:var(--v3-fill2)!important}
+ .v3-ny :is(button,a).n3-pri:not(.coss){background:var(--surface-ink)!important;color:var(--fg-on-ink)!important}
+ .v3-ny :is(button,a).n3-pri:not(.coss):not(:disabled):hover{background:color-mix(in srgb,var(--surface-ink) 86%,var(--surface-card))!important}
+ .v3-ny :is(button,a).n3-ghost:not(.coss){background:transparent!important;color:var(--fg-muted)!important}
+ .v3-ny :is(button,a).n3-ghost:not(.coss):not(:disabled):hover{background:var(--v3-fill)!important;color:var(--fg-main)!important}
+ .v3-ny button:disabled{opacity:.42!important;cursor:default!important}
+ .v3-ny :is(button,a).n3-pri:focus-visible{outline:2px solid var(--edge-ink)!important;outline-offset:2px!important}
+ .v3-ny :is(button,a):not(.n3-pri):focus-visible{outline:2px solid var(--edge-ink)!important;outline-offset:-2px!important}
+ /* an answer that is long wraps instead of running sideways */
+ .v3-ny .n3-a :is(button,a).n3-btn,.v3-ny .n3-a a.n3-pri{height:auto!important;min-height:var(--h-control)!important;padding-top:6px!important;padding-bottom:6px!important;line-height:var(--lh-snug)!important;white-space:normal!important;text-align:left!important;overflow-wrap:anywhere!important;max-width:100%!important;flex:0 1 auto!important}
+ .v3-ny .n3-a button small{font:400 var(--size-button)/var(--lh-snug) var(--font-ui);color:var(--fg-muted)}
+ .v3-ny .n3-a button.n3-ghost{flex:none!important}
+ @media (max-width:850px),(pointer:coarse){
+  .v3-ny :is(button,a).n3-btn,.v3-ny :is(button,a).n3-pri,.v3-ny :is(button,a).n3-ghost{height:var(--h-touch)!important;min-height:var(--h-touch)!important}
+  .v3-ny .n3-a :is(button,a).n3-btn,.v3-ny .n3-a a.n3-pri{height:auto!important;min-height:var(--h-touch)!important}
+ }
+}
+
+/* ---------- narrower ---------- */
+@media (max-width:850px){
+ .v3-ny.n3-page{padding-top:20px}
+ .v3-ny .n3-list.n3-three{grid-template-columns:minmax(0,1fr)}
+ .v3-ny .n3-q,.v3-ny .n3-three .n3-q{padding:12px 12px 10px}
+ .v3-ny .n3-a,.v3-ny .n3-three .n3-a{padding:10px 12px}
+}

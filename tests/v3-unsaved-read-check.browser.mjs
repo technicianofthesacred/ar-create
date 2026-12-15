@@ -35,12 +35,12 @@ try{
  await write.waitForFunction(b=>Object.keys(localStorage).some(k=>k.startsWith('ar-v3-write:'+b)),binding);
  await write.waitForTimeout(1700);
  const read=await context.newPage();await read.goto(address('read'));
- await read.waitForSelector('.rd-text');
- assert.equal(await read.locator('.rd-text').getByText(original,{exact:true}).count()>0,true,'Read shows saved text');
+ await read.waitForSelector('[data-rd-text]');
+ assert.equal(await read.locator('[data-rd-text]').getByText(original,{exact:true}).count()>0,true,'Read shows saved text');
  assert.equal(await read.locator('[data-rd-unsaved]').isVisible(),expectWarning,'Read labels the saved text as older');
  const check=await context.newPage();await check.goto(address('check'));
- await check.waitForSelector('.ck-work');
- assert.equal(await check.locator('.ck-note').isVisible(),expectWarning,'Check says it covers saved words only');
+ await check.waitForSelector('[data-ck-work],.ck-work');
+ assert.equal(await check.locator('[data-ck-note],.ck-note').isVisible(),expectWarning,'Check says it covers saved words only');
  assert.equal((await readSaved()).expected.workflow.draft,before.expected.workflow.draft,'failed save did not change file revision');
  assert.equal(await words(edit),typed,'Write retains exact words');
  const second=await context.newPage();await second.route('**/api/study-draft/save',route=>route.abort());
@@ -52,7 +52,7 @@ try{
  assert.equal(await words(edit),typed,'second tab did not replace first tab’s unsaved words');
  assert.equal(await words(secondEdit),secondTyped);
  assert.equal(await read.locator('[data-rd-unsaved]').isVisible(),expectWarning);
- assert.equal(await check.locator('.ck-note').isVisible(),expectWarning);
+ assert.equal(await check.locator('[data-ck-note],.ck-note').isVisible(),expectWarning);
  await write.reload();await write.waitForSelector('.wr-ed[data-ed]');
  assert.equal(await words(write.locator('.wr-ed[data-ed]').first()),typed,'failed-save words return after reload');
  assert.equal(await words(secondEdit),secondTyped,'the other tab keeps its separate words after reload');
@@ -62,7 +62,7 @@ try{
   await read.screenshot({path:path.join(shots,'read.png')});await check.screenshot({path:path.join(shots,'check.png')});await write.screenshot({path:path.join(shots,'write.png')});
   await read.setViewportSize({width:390,height:844});await check.setViewportSize({width:390,height:844});
   assert.equal(await read.locator('[data-rd-unsaved]').isVisible(),expectWarning);
-  assert.equal(await check.locator('.ck-note').isVisible(),expectWarning);
+  assert.equal(await check.locator('[data-ck-note],.ck-note').isVisible(),expectWarning);
   await read.screenshot({path:path.join(shots,'read-phone.png')});await check.screenshot({path:path.join(shots,'check-phone.png')});
  }
  await context.close();

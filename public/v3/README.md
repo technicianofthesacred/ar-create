@@ -11,6 +11,19 @@ it: Home, Research, Looks, Library; the subjects on the desk; Find, Needs you, C
 links, "Version two" and "Advanced"), the phone bar (Home, Research, Capture, Needs you), the message area and the main
 area. One shell only is loaded: version two's `shell.js` and its top bar never are.
 
+**The two bars keep one clean line** (step 4, 15 December 2026). On a phone (850 wide and under) the top bar holds three
+things that always fit: the mark, a Find field (`.v3-find`, drawn only there) and the theme switch. Needs you and Capture
+are in the phone bar, so they leave the top; "Version two" and "Advanced" stay on the computer bar, and Home carries
+"Advanced" as one quiet link at its foot on a phone (`.h3-adv`). A subject on the desk with no cover picture shows its
+name only. The piece bar (`bar()` in `screens/write.js`, shared by Write, Read and Check) reads: the way back, which is
+an arrow and the subject's name ("Back to" is its label and title); the piece tabs; Write, Read, Check; the status in
+its one place on the right; then Write's tools by name (Undo, Versions, Sources, Focus; icons with the same names under
+1200). On a phone it keeps two fixed lines: the way back with the status, then the pieces with Write, Read, Check. Try
+again, Put back and Leave focus are drawn only when they are needed. Write's Sources column is a heading, a count and
+one plain list of his sources; the page carries no "Not built yet" box. The master button style (`/ui/tokens.css`, the
+layer `ar-master`) outranks every other sheet, so a button the bars must hide is hidden in that same layer
+(`frame.css`, `write.css`). Tests: `tests/v3-shell.test.mjs`, `tests/v3-write.test.mjs`, `tests/v3-home.test.mjs`.
+
 **The contract is version two's.** `frame.js` gives the global `v2` with the same names as version two's shell (see
 `public/v2/README.md`): `v2.screen`, `v2.call`, `v2.href`, `ctx.setAdvanced`, `v2.ui`, `v2.shared` and the rest. So a
 version two screen file runs here unchanged, and a version three screen is written to the same contract. Version two's
@@ -29,13 +42,75 @@ answers that route here, inside this frame.
 place of version two's `write.js` and `write.css`. It is a copy of version two's Write with the approved look (one
 `plaintext-only` element per paragraph, the page as a sheet in Lora, the hairline under kept phrases, Focus, the
 failed-save panel, the phone bar); the saving machinery is copied on purpose (plan, "Shared or copied"). It keeps the
-shared name `v2.shared.write` that Read and Check, still version two's files, use for their piece bar and for finding
-the piece: the bar is drawn by version three's Write, in its look, with the subject's name taken from the page title
-the frame holds when Read and Check do not pass it, so all three tabs share one bar. Read and Check's own pages take
-their `wr-` styles from `screens/write.css` (version two's `write.css` is no longer loaded here); their redo is a later
-piece. Version two's files are not changed.
+shared name `v2.shared.write` that Read and Check use for their piece bar and for finding the piece: the bar is drawn by
+version three's Write, in its look, so all three tabs share one bar (Read and Check pass the subject's name; without it
+the bar takes it from the page title the frame holds). Version two's files are not changed.
 
-**Home** (route ``, the app's own address) is version three's own too: `screens/home.js` and `home.css`, listed in `index.html` in place of version two's two Home files. It is a copy of version two's Home (the same commands through `v2.call`, the same sections, controls and wording, and the same `v2.shared.home`) in the approved look: every class is `h3-`, every rule in `home.css` starts with `.v3-home`, the Needs you panel, each desk card and each folder group are paper, navigation is plain text with a line under the chosen one, Move up and Move down are always drawn, a desk card with no cover picture has no cover block, and the Needs you panel is tighter on a phone. Home keeps one key of its own on the device, `ar-v3-home-covers`: a JSON list of the ids of the desk subjects that had a cover picture last time (ids only, every read and write in try/catch), so a desk card keeps its cover block from first paint and the page does not jump when the covers arrive; when the covers have been read the list is updated to match. It never reads or writes version two's keys (the grouping and view choice, `ar-create-v2-home`, is shared on purpose). Test: `tests/v3-home.test.mjs`.
+**Read** (`read/:id`) is version three's own: `screens/read.js` and `read.css`, listed in `index.html` in place of version
+two's two Read files. It is a copy of version two's Read (the same commands, the same keeping up with the saved words,
+the same shared name `v2.shared.read`, and it never writes) drawn as the piece will be published: paper from edge to
+edge, his words in Lora on a measure of about 660 centred on it, the title large, nothing beside the text and nothing
+over it. At the end, under a hairline, one quiet line ("99 words. About half a minute to read.", at 230 words a minute)
+and two buttons, "Check it" (the main one) and "Change the words". The bar keeps only the saved status: "Saved 14:06"
+from the draft's own record of saves, or "Saved" when the read does not say when (a Magazine story); no time is made
+up. Unsaved words kept by Write on this device (version two's key and every version three slot of this piece) are said
+on a paper with the accent edge above the text. Every class is `rd3-` and every rule starts with `.rd3`; the `data-rd-`
+attributes are version two's. `read.css` ends with three rules that are version two's, unchanged, for the story prose
+box (`V2Parts.storyProse`, class `rd`), because version three's Write draws a Magazine story's uneditable lines in that
+box and used to take those rules from version two's `read.css`. Test: `tests/v3-read.test.mjs`.
+
+**The title size of a piece** is one custom property, `--v3-piece-title`, set on one line at the top of `read.css` for
+Read and Check: 32, and 28 on a phone (`--v3-piece-title-phone`, the master file's `--size-display`), as the approved
+sample draws it. Write still draws 22 (`--size-page-title`) until Adrian chooses; whichever he chooses is that one
+line, and Write joins by reading the same property.
+
+**Check** (`check/:id`) is version three's own: `screens/check.js` and `check.css`, in place of version two's two Check
+files. It is a copy of version two's Check with the same machinery (`study-draft.check.get` and `.post`,
+`current-work.read`, `study-ai.read`, `/lib/decision-coverage.js`, `consent.desk`, the Sources list from the subject
+screen, the change stream; it saves a check and nothing else). The page is the same Lora sheet as Read. The findings
+column keeps its place beside it (352 wide; above the page on a phone) and everything in it is one piece of paper drawn
+by one function, `v2.shared.check.item({title, quiet, need, label, words, says, more, acts, now, attrs})`: a title, one
+quiet line, then his or someone's words in Lora under a quiet label, a plain sentence, and at most one row of buttons
+under a hairline. A new kind of finding is one more call of `item()`; nothing about a paper is special to its kind. The
+column's heading says the state once ("Not checked yet", "Checked", "Checked: 1 to look at", "The last check is out of
+date", "Could not check yet"); the paper with the accent edge is the one waiting for him ("Check this piece" until a
+check covers the saved words) or the finding he pressed. One quiet sentence at the foot says what Check does not judge.
+The bar keeps only the saved status; an assistant's "Opened as ..." note is the status's title and is not shown on the
+page.
+
+Check's plain titles never claim more than the app knows. Pressing "Check it now" compares quoted words with the sources
+kept for the piece, letter for letter, and looks for a quote split in two; the paper says exactly that. The decisions in
+the piece (`decisionPlain()` in `check.js`, one entry for each kind `/lib/decision-coverage.js` can produce, pinned by
+the test) are only read where they are about meaning, and say so: "Your direction: Not compared with the page yet",
+"Your sources: Nothing to compare yet". Only an exact-words result is put in the accent ("Words you kept exact are not
+on the page"). There are no pills, no "Not built yet" boxes and no system words; the fingerprints of a saved check stay
+inside the closed "Details of this check". Where something cannot be done on this screen there is a real button to
+where it can ("Add a person" and "Open Share" open Share in Advanced) or nothing is said (comparing versions, viewing
+the source beside a finding, decisions for a Magazine story, an empty list of claims). Every class is `ck3-` and every
+rule starts with `.ck3`; the `data-ck-` attributes are version two's. Test: `tests/v3-check.test.mjs`.
+
+**Home** (route ``, the app's own address) is version three's own too: `screens/home.js` and `home.css`, listed in `index.html` in place of version two's two Home files. It is a copy of version two's Home (the same commands through `v2.call`, the same sections, controls and wording, and the same `v2.shared.home`) in the approved look: every class is `h3-`, every rule in `home.css` starts with `.v3-home`, each desk card and each folder group are paper, navigation is plain text with a line under the chosen one, Move up and Move down are always drawn, and a desk card with no cover picture has no cover block. Home answers three things in order. Needs you leads, with the accent dot and how many wait: the first three questions in full, each on the Needs you page's own paper item (`v2.shared.needs`), so he can answer from Home with the same call and an assistant sees the same buttons off; one answered there keeps its place with "Change it" until he leaves; "See all N" opens the page when there are more than three. On your desk keeps its five cards; each card's next step names the action on one line that never wraps ("Check it", "Write the words", "Look at the facts", "Confirm 2 words" when the transcript has words to confirm; any other step keeps its own name, and the full text is the link's title). Everything has one quiet sentence ("29 subjects: 6 in Gather, 13 in Research, 10 in Create", only the stations that hold any) in place of the six station filters, and one control line: By folder, By tag, By station, Recent on the left; Find, then Rows or Covers on the right. A row shows a cover only when its subject has one, and its "Move or archive" button is out of sight until the row is pointed at or holds the keyboard (always drawn where there is no pointer to hover with). On a phone each desk subject is one line and each row is two. Home keeps one key of its own on the device, `ar-v3-home-covers`: a JSON list of the ids of the desk subjects that had a cover picture last time (ids only, every read and write in try/catch), so a desk card keeps its cover block from first paint and the page does not jump when the covers arrive; when the covers have been read the list is updated to match. It never reads or writes version two's keys (the grouping and view choice, `ar-create-v2-home`, is shared on purpose). Test: `tests/v3-home.test.mjs`.
+
+**Needs you** (route `needs-you`) is version three's own: `screens/needs-you.js` and `needs-you.css`, listed in `index.html` before Home's files (it was drawn by Home's file until then). Every class is `n3-` and every rule in `needs-you.css` starts with `.v3-ny`. The page is one centred column; each question is a piece of paper: the question as the title, one quiet line (its subject as a link when the app says that subject exists, then who asked and when), then its answers as ordinary buttons under a hairline, with "Answer later" as the quiet one. The first one waiting has the accent border. A task that is not a yes or no (a link, with nothing to choose but "Done") shows its first sentence as the title, the rest as a plain line, and one main button that takes him there. Answering is `needs-you.answer`, as before; an answered question keeps its place with "Change it". "Answer later" sends nothing and answers nothing: it closes the question on this page until the page is opened again, and a quiet line offers it back ("Show it"). For an assistant every answer, "Change it" and "Answer later" is off with the reason. When nothing waits the page says "Nothing needs you." and offers "Back to Home". The file gives `v2.shared.needs` (the paper item and its answering, `askList`), which Home uses for the same item. Test: `tests/v3-needs-you.test.mjs`.
+
+**Research** (route `research`) is version three's own list: `screens/research.js` and `research.css`, listed in `index.html` in place of version two's `research.js`. One centred column: the title and one quiet line, "New topic" as an ordinary button, one wide Find field whose placeholder says what it does ("Find exact words in everything you have gathered"), the views as plain-text tabs with their counts (All topics, Made for you this week, Has something to read, and Let go only when something was let go; `?show=week`, `saying`, `gone`, `none` as before), and each group a headed piece of paper. A row says the name once, then where it comes from, then an arrow: a topic the app made from a subject's research (named "<subject>: research") shows the subject's name and "Made from this subject's research". An empty view says its one quiet sentence only when he opens it. Controls take the app's master classes from `public/ui/tokens.css` (`ar-primary`, `ar-secondary`, `ar-quiet`, `ar-icon`, `ar-tab`, and `h3-find` for the field); every other class is `r3-` and every rule in `research.css` starts with `.v3-research`. The same file also registers a group (`research/group/:id`) and a topic (`research/topic/:id`), carried over from version two's `research.js` as they are, because that one file registers all three routes and two files may never claim one route. Those two pages keep version two's look, so `/v2/screens/research.css` stays loaded beside the new sheet until they are redone; the only change to them is wording (the view is called "Has something to read" everywhere, and a group's Find field says "Find exact words in the ticked sources" instead of the sentence about answers not being built). Where answers go later: `findField()` draws the field, `wireFind()` calls `research-topics.ask`, and `findResult(q, answer)` is the one place the answer is drawn (what the app says, then each place the words stand); the results sit in their own piece of paper between the field and the tabs. Test: `tests/v3-research.test.mjs`.
+
+**Looks** (route `looks`) is version three's own too: `screens/looks.js` and `looks.css`, listed in `index.html` in place of version two's two Looks files. It is a copy of version two's Looks (the same commands through `v2.call`, the same import, the same forms) drawn as a brand sheet: the looks are plain-text tabs with their colour dot and "New look" is a quiet button at the end of that line; on the left one paper holds the logo on dark and on light and the look's four files, then "Posts to"; on the right each part is its own paper with a 14 title (Colour, Type, Logo marks and graphics, Rules Claude follows split into "Do" and "Do not" with no ticks, Slide templates with "Open them in the slide studio"); "Used by Carousel, Post, Story and Reel." is one quiet sentence. The type specimens, the logo and the marks stay in the brand's own faces and sizes, since they are the content; everything around them is the app's. The buttons "Change it by talking", "Open the folder" and "Tell it more" only answered "not built yet", so they are not drawn, nor is the empty part "What Claude knows you like" or the tint sample. One thing works better than in version two: when the app refuses an account (a link that is not a web address), what he typed stays in the form. Controls take the app's master classes; every other class is `l3-` and every rule in `looks.css` starts with `.v3-looks`. Test: `tests/v3-looks.test.mjs`.
+
+**The slide studio** (`slides/:id`) is version three's own: `screens/slides.js` and `slides.css`, listed in `index.html` in
+place of version two's two files. A Carousel from a subject's outputs (`#/slides/<output id>?kind=output&subject=<id>`)
+opens read only in the approved look, classes `s3-`: a bar drawn here to match Write's piece bar (the subject's name is
+the way back, the subject's forms are tabs, the count of slides in the status place, one quiet button "Change it in
+Advanced"), the slides down the left with a plain dark outline on the one he is on, the slide on the desk, and four
+pieces of paper beside it (this slide's words in Lora with its layout, the scroll test's one piece of advice, this
+slide's checks as plain sentences, every slide as a numbered list; a caption adds a fifth, The post text). On a phone the
+slide comes first, then the row of slides, then the papers. An address with no Carousel says "No Carousel is open" with
+Back to Home. The drawings are the workspace's own renderer in the same frames at the same size, untouched; only the
+renderer's words "no photo matched" are left off the slide, because the column says "No photograph on this slide".
+Room is kept for what comes next: `[data-s3-tools]` in the bar (saving pictures of the slides) and the words paper
+`[data-s3="words"]` (writing on the slide). An Instagram plan (`#/slides/<plan id>`) still opens the studio as version
+two draws it (classes `sl-`), its styles copied into `slides.css` with every rule under `.v3-slides`. Version two's files
+are not changed. Test: `tests/v3-slides.test.mjs`.
 
 **Undo and Put back in Write.** The bar's Undo takes back only the latest saved change, and only when the app says it can be
 undone. It never saves first and never reaches past that change: with unsaved words, a save running, or the app not
@@ -44,7 +119,18 @@ carried more than one paragraph is asked about first. What Undo takes back is ca
 offers Put back, which writes those exact words again through the ordinary save (a moved-on version becomes the newer-version
 choice). The words are kept on the device under `ar-v3-write-back:<draft>`. A page opened as an agent has no Undo.
 
-**Styles.** The page loads the app's tokens, version two's `shell.css`, `capture.css` and every version two screen's
+**One kind of sheet.** `shell/sheet.css` gives every sheet opened under this frame one look, with no change to the code
+that opens it: paper with a hairline edge and 8 corners, the page behind dimmed and sharp (no blur, no shadow), a 14 title
+with Close on one line, the body under one hairline, and on a phone a sheet that rises from the bottom at full width. A
+sheet is a dialog at the end of the page, after `#v3-frame`, so every rule starts with `:where(#v3-frame)~dialog.v2-sheet`;
+version two never loads the file and its sheets are unchanged. The file is loaded after version two's `shell.css` and
+`capture.css` and before every screen's styles, and its rules weigh the same as theirs, so a screen that wants a wider
+sheet says so with one plain rule (`dialog.my-sheet{width:min(520px,calc(100% - 24px))}`). Capture is version two's file
+and code; under this frame (it looks for `#v3-frame`) it draws Close beside the title, four equal rows that each say what
+happens (Speak has no filled look of its own), and where it goes as one quiet line at the foot. Version two keeps its
+tiles. Test: `tests/v3-sheet.test.mjs`.
+
+**Styles.** The page loads the app's tokens, version two's `shell.css` and `capture.css`, `shell/sheet.css`, every version two screen's
 styles (the borrowed screens need them), Graphite, then `frame.css` last. Every rule in `frame.css` starts with a
 `.v3-` class, and the band and the phone bar sit outside `#v2-app`, where version two's frame rules are scoped, so
 neither front's frame reaches the other's. The frame keeps to the approved system: the interface face only, sizes 13
@@ -61,8 +147,8 @@ new band, and its device store (`ar-v2-write:` for Write), because it is version
 brings its own (`ar-v3-write:<binding>`, or `:<n>` when another tab holds that key, one for each open tab under a Web
 Lock; `ar-v3-write-story:` for a Magazine story). A closed tab's words are offered once, in place ("Put them back",
 "Leave them out"); two versions of one paragraph stand in its place until he keeps one or both; the version he does
-not keep goes to `study-draft.set-aside` (or `ar-v3-write-aside:<binding>` when the app does not answer). It never reads, writes, adopts or deletes version two's keys. Until Read and Check are redone here, their
-quiet line "You have unsaved words in Write on this device" looks only for version two's key, so it does not mention
-words kept by version three's Write.
+not keep goes to `study-draft.set-aside` (or `ar-v3-write-aside:<binding>` when the app does not answer). It never reads, writes, adopts or deletes version two's keys. Read and Check
+only look (they never write a key): their line "You have unsaved words in Write on this device" looks at version two's
+key and at every version three slot of the same piece.
 
-Tests: `tests/v3-shell.test.mjs`, `tests/v3-write.test.mjs`, `tests/v3-write-start.test.mjs`, and in a real browser `tests/v3-write-editing.browser.mjs`. Nothing scrolls sideways: `node scripts/review-sideways.mjs --v3` (or `--only=v3`).
+Tests: `tests/v3-shell.test.mjs`, `tests/v3-home.test.mjs`, `tests/v3-needs-you.test.mjs`, `tests/v3-research.test.mjs`, `tests/v3-looks.test.mjs`, `tests/v3-write.test.mjs`, `tests/v3-write-start.test.mjs`, `tests/v3-read.test.mjs`, `tests/v3-check.test.mjs`, and in a real browser `tests/v3-write-editing.browser.mjs`. Nothing scrolls sideways: `node scripts/review-sideways.mjs --v3` (or `--only=v3`).

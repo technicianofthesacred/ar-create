@@ -1,0 +1,74 @@
+/* Version three: Read. Every rule starts with .rd3 (or .v2-page.rd3), apart from the three rules at the foot for the shared
+   story prose box. The page is the approved sheet (design/2026-11-write): paper from edge to edge, his words in Lora on a
+   measure of about 660 centred on it, the title large, nothing beside the text. The interface keeps to the system: sizes
+   13 and 14, weights 400 and 600, three tones, corners 6 and 8, buttons 32 tall. The bar is Write's (the .wr rules). */
+
+/* THE TITLE SIZE of a piece, for Read and Check: 32, and 28 on a phone, as the approved sample draws it. Write still draws
+   22 until Adrian chooses; whichever he chooses is changed on the next line only (22 is var(--size-page-title)). */
+.v2-page.rd3,.v2-page.ck3{--v3-piece-title:calc(32px * var(--z,1));--v3-piece-title-phone:var(--size-display)}
+
+@font-face{font-family:'AR Atlas Lora';font-style:normal;font-weight:700;font-display:swap;src:url('/assets/fonts/lora-700-normal-latin.woff2') format('woff2')}
+.v2-page.rd3{background:var(--surface-card)}
+.rd3 .rd3-work{background:var(--surface-card);min-height:calc(100dvh - var(--v2-top) - var(--bar));min-width:0}
+.rd3 .rd3-sheet{padding:56px 46px 120px;min-width:0}
+.rd3 .rd3-txt{max-width:660px;margin:0 auto;min-width:0}
+.rd3 .rd3-title{font:700 var(--v3-piece-title)/var(--lh-tight) var(--font-words);letter-spacing:-.01em;margin:0 0 28px;color:var(--fg-main);overflow-wrap:anywhere}
+.rd3 .rd3-status[hidden]{display:none}
+
+/* his words, as they will be published */
+.rd3 .rd3-text{min-width:0}
+.rd3 .rd3-p,.rd3 .rd3-q,.rd3 .rd3-h,.rd3 .rd .rd-p,.rd3 .rd .rd-q,.rd3 .rd .rd-h{margin:0 0 18px;color:var(--fg-main);font:400 var(--size-card-title)/var(--lh-page) var(--font-words);overflow-wrap:anywhere;white-space:pre-wrap}
+.rd3 .rd3-h,.rd3 .rd .rd-h{font:700 var(--size-page-title)/var(--lh-snug) var(--font-words);margin:40px 0 14px}
+.rd3 .rd3-text>.rd3-h:first-child,.rd3 .rd3-text>div:first-child>.rd>.rd-h:first-child{margin-top:0}
+.rd3 .rd3-q,.rd3 .rd .rd-q{color:var(--fg-soft);font-style:italic}
+.rd3 .rd3-empty{color:var(--fg-muted);font:400 var(--size-ui)/var(--lh-ui) var(--font-ui);overflow-wrap:anywhere}
+
+/* the end of the piece: a hairline, one quiet line, the two buttons */
+.rd3 .rd3-end{margin-top:40px;padding-top:20px;border-top:1px solid var(--edge);min-width:0}
+.rd3 .rd3-end:empty{display:none}
+.rd3 .rd3-quiet{font:400 var(--size-detail)/var(--lh-ui) var(--font-ui);color:var(--fg-muted);overflow-wrap:anywhere}
+.rd3 .rd3-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0}
+.rd3 .rd3-end .rd3-row{margin-top:12px}
+.rd3 .rd3-end .rd3-row:first-child{margin-top:0}
+
+/* an item set into the page: unsaved words kept in Write on this device (it needs him, so the accent edge), or saved
+   words that could not be read again */
+.rd3 .rd3-item{display:grid;gap:8px;margin:0 0 28px;padding:12px;background:var(--surface-panel);border:1px solid var(--edge);border-radius:var(--r-surface);min-width:0}
+.rd3 .rd3-item[hidden]{display:none}
+.rd3 .rd3-item.rd3-now{border-color:var(--edge-accent)}
+.rd3 .rd3-item h2{font:600 var(--size-ui)/var(--lh-snug) var(--font-ui);color:var(--fg-main);overflow-wrap:anywhere}
+.rd3 .rd3-says{font:400 var(--size-ui)/var(--lh-ui) var(--font-ui);color:var(--fg-main);overflow-wrap:anywhere}
+.rd3 .rd3-acts{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:4px -12px -12px;padding:10px 12px;border-top:1px solid var(--edge)}
+
+/* a message in the page's place */
+.rd3 .rd3-none{padding:44px var(--v2-gutter);display:grid;gap:14px;max-width:560px}
+.rd3 .rd3-none p{font:400 var(--size-ui)/var(--lh-ui) var(--font-ui);overflow-wrap:anywhere}
+
+/* The buttons: the ordinary kind (a quiet fill) and the main kind (filled dark, light in the dark theme), 32 tall, corner 6.
+   The Graphite look and the shell's touch size sit in this layer, so these win. Nothing changes size or place on hover or
+   focus. */
+@layer v2-controls{
+ .rd3 .rd3-b{display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:6px!important;box-sizing:border-box!important;height:var(--h-control)!important;min-height:var(--h-control)!important;width:auto!important;min-width:0!important;max-width:100%!important;padding:0 12px!important;margin:0!important;border:0!important;border-radius:var(--r-control)!important;background:color-mix(in srgb,var(--fg-main) 9%,var(--surface-card))!important;color:var(--fg-main)!important;font:600 var(--size-ui)/var(--lh-solid) var(--font-ui)!important;text-decoration:none!important;white-space:nowrap!important;box-shadow:none!important;flex:none!important;cursor:pointer!important}
+ .rd3 .rd3-b:hover{background:color-mix(in srgb,var(--fg-main) 14%,var(--surface-card))!important}
+ .rd3 .rd3-b.rd3-pri{background:var(--surface-ink)!important;color:var(--fg-on-ink)!important}
+ .rd3 .rd3-b.rd3-pri:hover{background:color-mix(in srgb,var(--surface-ink) 86%,var(--surface-card))!important}
+ .rd3 .rd3-b:focus-visible{outline:2px solid var(--edge-ink)!important;outline-offset:2px!important}
+ .rd3 .rd3-b .v2-ic{width:16px!important;height:16px!important;flex:none!important}
+}
+
+@media (max-width:1280px){.rd3 .rd3-sheet{padding:48px 36px 120px}}
+@media (max-width:850px){
+ .v2-page.rd3,.v2-page.ck3{--v3-piece-title:var(--v3-piece-title-phone)}
+ /* the paper runs down to the phone bar, which covers its foot */
+ .v2-page.rd3{min-height:calc(100dvh - var(--v2-top))}
+ .rd3 .rd3-work{min-height:0}
+ .rd3 .rd3-sheet{padding:28px 18px 120px}
+ .rd3 .rd3-title{margin-bottom:22px}
+}
+
+/* The shared story prose box (V2Parts.storyProse draws it with the class "rd"). Version three's Write shows a Magazine
+   story's lines that cannot be edited in this box, and took these three rules from version two's read.css, which is no
+   longer loaded here; they are version two's, unchanged. Inside Read the rules above set the box in Lora. */
+.rd .rd-p,.rd .rd-q,.rd .rd-h{margin:0 0 22px;color:var(--fg-main);font:400 var(--size-card-title)/var(--lh-page) var(--font-ui);overflow-wrap:anywhere;white-space:pre-wrap}
+.rd .rd-h{font-weight:700;margin-top:10px}
+.rd .rd-q{color:var(--fg-soft);font-style:italic}
