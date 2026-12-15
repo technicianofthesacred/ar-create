@@ -81,10 +81,15 @@ export function createRecordings({ dataDir, library, transcriptionRuntime = null
   const readiness = () => ({ ready, status: ready ? 'available-on-explicit-start' : 'saved-only', dependencies, problem, verification: ready ? config.asrModelDirectory ? 'Local speech and speaker models are configured. A recording added here starts its transcript by itself.' : 'Local runtime dependencies are installed. The first recording may require model downloads.' : 'Recordings can be retained; local transcription is not ready.' });
   const capability = { engine: 'Magazine local intake/jobs/workshop/outputs', ...readiness(), models: config.asrModelDirectory ? 'Explicit preinstalled model directories are read; outputs and scratch caches remain in ar-create-owned recording storage.' : 'Model caches and any downloads use ar-create-owned recording storage.', translation };
   let measuredAt = Date.now();
-  /** Ready now? A runner that was not ready is looked at again, at most every two seconds, so a repaired one works without a restart. */
+  /** Ready now? Asked whenever a transcript is about to be made: the runner is looked at again, at most every two seconds, so a
+      repaired one works without a restart and one that has gone is said to be gone. */
   function check() {
-    if (ready || Date.now() - measuredAt < 2000) return ready;
+    if (Date.now() - measuredAt < 2000) return ready;
     measure(); measuredAt = Date.now(); Object.assign(capability, readiness()); return ready;
+  }
+  /** For the list, which is read often: only a runner that was ready and whose own files have gone is looked at again. */
+  function stillThere() {
+    if (ready && (!fs.existsSync(python) || modelProblemNow())) { measure(); measuredAt = Date.now(); Object.assign(capability, readiness()); }
   }
   /** A name no other recording holds: the machine transcript is filed under it and is never overwritten. */
   function freeStory(wanted) {
@@ -185,6 +190,7 @@ export function createRecordings({ dataDir, library, transcriptionRuntime = null
     },
     state(sourceId) {const id=links[sourceId];return id?availabilityForJob(id):null;},
     async list() {
+      stillThere();
       // Reconcile physical renames without changing the original recording job ID.
       const originals=new Map();
       for (const [sourceId, id] of Object.entries(links)) {

@@ -113,6 +113,10 @@ test('a recording added now starts its transcript by itself and says how far it 
   assert.deepEqual([done.durationSeconds, done.speakerCount, done.progress], [2880, 2, null]);
   await a.post('/transcription/' + (await jobOf(a, old.source.id)).id + '/start', {});
   await until(() => jobOf(a, old.source.id), j => j.state === 'done', 'the older one, when asked');
+  // It has gone since it was last seen working: the next recording is kept and not started, and the list says so.
+  engine.say({ready: false}); await new Promise(r => setTimeout(r, 2100));
+  const late = await a.upload('After it went.m4a', 'a third invented recording', a.subject); assert.equal((await jobOf(a, late.source.id)).state, 'saved');
+  assert.equal((await a.get('/api/recordings')).capability.ready, false);
 });
 
 test('a transcript that stops keeps how far it got, and trying again finishes it', {timeout: 120_000}, async t => {
