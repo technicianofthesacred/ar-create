@@ -138,10 +138,13 @@
  // ---------- the frame ----------
  // The band and the phone bar sit outside #v2-app, so version two's frame rules (shell.css) never reach them; the
  // message area and the main area sit inside it, exactly where version two's screens expect them.
+ // On a phone the band holds three things that always fit: the mark, the Find field (.v3-find, drawn only there) and
+ // the theme switch. Needs you and Capture are in the phone bar; "Version two" and "Advanced" are on a computer only.
  function frameMarkup(){
   return `<a class="v3-skip" href="#v2-main" data-v2-skip>Skip to the work</a>
 <header class="v3-band" data-v3-band>
  <a class="v3-logo" href="#/" aria-label="Home"><i></i></a>
+ <button type="button" class="v3-find" data-v2-ask aria-label="Find" title="Find a subject, or words in the Library">${icon('search')}<span>Find</span></button>
  <nav class="v3-places" aria-label="Places">
   <a class="v3-place" data-v3-place="home" href="#/">Home</a><a class="v3-place" data-v3-place="research" href="#/research">Research</a><a class="v3-place" data-v3-place="looks" href="#/looks">Looks</a><a class="v3-place" data-v3-place="library" href="${esc(advanced({section:'library'}))}">Library</a>
  </nav>
@@ -193,7 +196,7 @@
  function paintDesk(){
   const nav=doc.querySelector('[data-v2-desk]');if(!nav)return;nav.hidden=!desk.length;
   const current=active?.screen.route.startsWith('subject/')?active.ctx.params.id:null;
-  nav.innerHTML=desk.map(d=>`<a class="v3-chip" href="${esc(href('subject/:id',{id:d.id}))}" title="${esc(d.title)}"${d.id===current?' aria-current="page"':''}>${d.cover?`<img src="${esc(d.cover)}" alt="">`:'<i aria-hidden="true"></i>'}<span>${esc(d.short||d.title)}</span></a>`).join('')
+  nav.innerHTML=desk.map(d=>`<a class="v3-chip" href="${esc(href('subject/:id',{id:d.id}))}" title="${esc(d.title)}"${d.id===current?' aria-current="page"':''}>${d.cover?`<img src="${esc(d.cover)}" alt="">`:''}<span>${esc(d.short||d.title)}</span></a>`).join('')
    +'<button type="button" class="v3-q v3-more" data-v2-desk-more hidden></button>';
   fitDesk();
  }

@@ -122,6 +122,34 @@ test('"Version two" opens the same place in version two, keeping the subject, th
  await goHash(w,'#/');assert.equal(two().getAttribute('href'),'/v2/index.html');
 });
 
+// The two bars, one clean line (step 4, 15 December 2026).
+test('on a phone the top bar holds the mark, a Find field and the theme switch; "Version two" and "Advanced" stay on the computer bar',async()=>{
+ const {doc}=await page({url:'http://local.test/v3/index.html#/'});
+ const band=doc.querySelector('[data-v3-band]');
+ assert.deepEqual([...band.children].map(e=>e.className.split(' ')[0]||e.tagName.toLowerCase()),['v3-logo','v3-find','v3-places','v3-desk','v3-grow','v3-wide','v3-wide','v3-wide',band.querySelector('[data-v2-theme]').className.split(' ')[0],'v3-other','v3-other'],'one line, in this order');
+ const find=band.querySelector('button.v3-find');
+ assert.equal(find.textContent,'Find');assert.equal(find.getAttribute('aria-label'),'Find');assert.ok(find.querySelector('svg'));
+ find.click();await settle();
+ assert.ok(doc.querySelector('dialog[data-v2-find]'),'the Find field opens Find, as the computer\'s button does');
+ assert.deepEqual([...band.querySelectorAll('.v3-other')].map(a=>a.textContent),['Version two','Advanced']);
+ assert.deepEqual([...band.querySelectorAll('.v3-wide')].map(e=>e.hasAttribute('data-v2-ask')?'find':e.hasAttribute('data-v2-needs')?'needs':e.hasAttribute('data-v2-capture')?'capture':'?'),['find','needs','capture'],'what leaves the top bar on a phone: Needs you and Capture are in the phone bar');
+ assert.deepEqual([...doc.querySelectorAll('[data-v3-phone]>*')].map(e=>e.textContent.replace(/\d+$/,'')),['Home','Research','Capture','Needs you']);
+ const css=read('public/v3/shell/frame.css').replace(/\/\*[\s\S]*?\*\//g,'');
+ // The master button style is an important rule in the first layer, so what leaves the phone's bar leaves in that layer.
+ assert.match(css,/@layer ar-master\{@media \(max-width:850px\)\{\.v3-band\[data-v3-band\] a\.v3-wide,\.v3-band\[data-v3-band\] button\.v3-wide,\.v3-band\[data-v3-band\] a\.v3-other\{display:none!important\}\}\}/);
+ assert.match(css,/button\.v3-find\{display:none!important\}\s*@media \(max-width:850px\)\{\s*button\.v3-find\{display:flex!important/,'the Find field is drawn on a phone only');
+ assert.doesNotMatch(css,/\.v3-band\{[^}]*flex-wrap:wrap/,'the band never takes a second line');
+});
+
+test('a subject on the desk with no cover picture shows its name only; one with a picture shows it',async()=>{
+ const {w,doc}=await page({url:'http://local.test/v3/index.html#/'});
+ await w.v2.desk.use(async()=>[{id:'s1',title:'Straw over the rows'},{id:'s2',title:'The first cup',cover:'/cover/s2.jpg'}]);await settle();
+ const chips=[...doc.querySelectorAll('[data-v2-desk] .v3-chip')];
+ assert.deepEqual(chips.map(c=>c.textContent),['Straw over the rows','The first cup']);
+ assert.deepEqual(chips.map(c=>[...c.children].map(e=>e.tagName).join()),['SPAN','IMG,SPAN'],'no grey square stands in for a missing picture');
+ assert.equal(chips[1].querySelector('img').getAttribute('src'),'/cover/s2.jpg');
+});
+
 test('"Advanced" opens the same place in the existing workspace, as version two\'s does, and names the way back',async()=>{
  const {w,doc}=await page({url:'http://local.test/v3/index.html#/subject/s1'});
  const adv=()=>doc.querySelector('a[data-v2-advanced]');

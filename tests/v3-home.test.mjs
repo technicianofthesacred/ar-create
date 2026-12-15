@@ -115,8 +115,14 @@ test('Home runs in version three\'s frame against the real server: the same sect
  assert.equal(home.querySelector('[data-home-needs]').hidden,true,'an empty queue takes no space');
  assert.ok(home.querySelector('header [data-home-new]'),'New subject');
  assert.equal(home.querySelector('header [data-home-new]').textContent.trim(),'New subject');
- const sections=[...home.children].map(e=>e.tagName+':'+(e.getAttribute('data-home-needs')!==null?'needs':e.getAttribute('data-home-desk')!==null?'desk':e.getAttribute('data-home-file')!==null?'file':e.getAttribute('data-home-all')!==null?'all':'header'));
- assert.deepEqual(sections,['HEADER:header','DIV:needs','SECTION:desk','SECTION:file','SECTION:all']);
+ const sections=[...home.children].map(e=>e.tagName+':'+(e.getAttribute('data-home-needs')!==null?'needs':e.getAttribute('data-home-desk')!==null?'desk':e.getAttribute('data-home-file')!==null?'file':e.getAttribute('data-home-all')!==null?'all':e.classList.contains('h3-adv')?'advanced':'header'));
+ assert.deepEqual(sections,['HEADER:header','DIV:needs','SECTION:desk','SECTION:file','SECTION:all','P:advanced']);
+ // On a phone the top bar has no room for "Advanced", so Home carries it as one quiet link at its foot (drawn only there).
+ const adv=home.querySelector('.h3-adv a[data-home-advanced]');
+ assert.equal(adv.textContent,'Advanced');assert.match(adv.getAttribute('href'),/^\/document-study\/index\.html\?section=home/);
+ const homeCss=read('public/v3/screens/home.css');
+ assert.match(homeCss,/\.v3-home \.h3-adv\{display:none\}/,'not on a computer, where the top bar has it');
+ assert.match(homeCss.slice(homeCss.lastIndexOf('@media (max-width:850px){')),/\.v3-home \.h3-adv\{display:flex/,'on a phone, at the foot');
  assert.deepEqual([...home.querySelectorAll('.h3-sec-h h2')].map(h=>h.textContent),['On your desk','Everything']);
  assert.deepEqual([...home.querySelectorAll('[data-group-by]')].map(b=>b.textContent),['By folder','By tag','By station','Recent']);
  assert.deepEqual([...home.querySelectorAll('[data-view]')].map(b=>b.textContent),['Rows','Covers']);
