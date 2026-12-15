@@ -1,6 +1,6 @@
 /* Version three: Home, in the approved look (design/2026-11-write/NOTES.md, third pass). It is a copy of version two's Home:
    Home shows a quiet entrance to Needs you, On your desk and Everything, on the app's real records only.
-   The full Needs you list has its own route. Every class here starts with h3-, and every rule in home.css starts with .v3-home.
+   The full Needs you list has its own route and its own file (screens/needs-you.js). Every class here starts with h3-, and every rule in home.css starts with .v3-home.
    Where every subject stands (its station, ring, next step, forms, when it last changed) comes from ONE read,
    subjects.standing, and nothing else: no per-subject reads, no list of projects. Where each subject lives (folder,
    tags, pin, archived, hand-set order in its folder, hand-set place on the desk) comes from subject-places, the folder
@@ -22,8 +22,6 @@
  const NAME=Object.fromEntries(STATIONS.map(s=>[s.id,s.name]));
  const plural=(n,one,many=one+'s')=>n+' '+(n===1?one:many);
  const quiet=p=>p.then(v=>v,()=>null);
- const readNeeds=()=>v2.call('needs-you',{status:'pending'});
- const readLeases=()=>quiet(v2.call('leases',{}));
  const needsHref=ask=>v2.href('needs-you',{},ask?{ask}:null);
  const isRecordingAsk=ask=>['recording-words','recording-check'].includes(ask.scope?.kind);
  function askLinks(ask){
@@ -114,7 +112,6 @@
   const exact=new Date(iso).toLocaleDateString('en-GB',{dateStyle:'long'});
   return `<small><time datetime="${esc(iso)}" title="Last worked on ${esc(exact)}">${esc(label)}</time></small>`;
  }
- function dueAt(iso){const t=Date.parse(iso||'');if(!Number.isFinite(t))return 'soon';const d=new Date(t),clock=d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});return when(iso)==='Today'?'at '+clock:'on '+when(iso)+' at '+clock;}
  const today=()=>{const d=new Date(),part=o=>d.toLocaleDateString('en-GB',o);return part({weekday:'long'})+' '+part({day:'numeric',month:'short',year:'numeric'});};
  const subjectHref=id=>v2.href('subject/:id',{id});
  const folderPath=path=>['Subjects',...path].join(' / ');
@@ -640,98 +637,4 @@ ${all.length&&ui.group==='folder'?`<div class="h3-foot"><button type="button" cl
   }
   return [...working].map(([name,count])=>`${name} is carrying on with ${plural(count,'thing')} by itself.`).join(' ');
  }
-
- v2.screen({id:'needs',title:'Needs you',route:'needs-you',
-  render:()=>`<div class="v2-page v3-home h3-review"><header><div><a class="h3-back" href="${esc(v2.href())}">${icon('back')}Home</a><h1 class="h3-title" tabindex="-1">Needs you</h1></div></header><div class="h3-needs" data-needs-list><p class="h3-quiet" role="status">Reading what needs you…</p></div></div>`,
-  async mount(el,ctx){
-   const root=el.querySelector('.h3-review'),slot=root.querySelector('[data-needs-list]');
-   const answeredHere=new Map(),changing=new Set(),saving=new Set(),askOrder=[],askBook=new Map();
-   let leases=[],failed=false,loading=false,again=false;
-   let requestedAsk=ctx.query.ask;
-   /** The questions waiting, in the order they first appeared. One answered here keeps its place; one that is gone from
-       the list because something else settled it drops out. */
-   function syncAsks(needs){
-    const fresh=new Map((needs.asks||[]).filter(a=>a.status==='open'||a.status==='defaulted').map(a=>[a.id,a]));
-    for(const [id,a] of fresh){askBook.set(id,a);if(!askOrder.includes(id))askOrder.push(id);}
-    for(let i=askOrder.length-1;i>=0;i--){const id=askOrder[i];if(!fresh.has(id)&&!answeredHere.has(id)&&!changing.has(id)&&!saving.has(id)){askOrder.splice(i,1);askBook.delete(id);}}
-   }
-   function paintNeeds(){
-    const human=v2.isHuman(),shown=askOrder.map(id=>askBook.get(id)).filter(Boolean);
-    const steer=shown.filter(a=>a.status==='open'&&a.band==='steer'&&a.default&&!answeredHere.has(a.id)).length;
-    const carrying=[carryingOn(leases),steer?`${plural(steer,'question')} will take ${steer===1?'its':'their'} default unless you choose.`:''].filter(Boolean).join(' ');
-    const rows=shown.map(a=>{
-     const off=human?(saving.has(a.id)?' disabled':''):' disabled title="Only Adrian answers these."';
-     const done=answeredHere.get(a.id)||(a.status==='defaulted'?{choice:a.resolution?.choice||a.default,auto:true}:null);
-     const about=a.about?`<small class="h3-about">${esc(a.about)}</small>`:'';
-     if(done&&!changing.has(a.id))return `<li class="ok" data-ask="${esc(a.id)}" tabindex="-1">${icon('check')}<p><span class="h3-state">${done.auto?'Applied by default':'Answered'}</span><b>${esc(a.question)}</b>${about}<span class="h3-said">${esc(done.choice||done.text||'')}</span></p><span class="h3-acts"><button type="button" class="${CQ} h3-q" data-ask-change="${esc(a.id)}"${off}>Change it</button></span></li>`;
-     const recording=isRecordingAsk(a);
-     const link=askLinks(a).map(({href,label})=>`<a class="h3-act" href="${esc(href)}">${esc(label)}${icon('right')}</a>`).join('');
-     const current=done?.choice;
-     const choices=recording?'':(a.choices||[]).map(c=>`<button type="button" class="${CB} h3-btn" data-ask-id="${esc(a.id)}" data-ask-choice="${esc(c)}"${current===c?' aria-pressed="true"':''}${off}>${esc(c)}${a.default===c&&!current?'<small>default</small>':''}</button>`).join('');
-     const due=a.band==='steer'&&a.applyAt&&a.status==='open'?`<span class="h3-due">Takes its default ${esc(dueAt(a.applyAt))} unless you choose.</span>`:'';
-     return `<li data-ask="${esc(a.id)}" tabindex="-1"><p><b>${esc(a.question)}</b>${about}${due}</p>${choices||link?`<span class="h3-acts">${choices}${link}</span>`:''}</li>`;
-    }).join('');
-    const active=document.activeElement,focused=slot.contains(active)?active:null;
-    slot.innerHTML=`${failed?`<div><p class="h3-quiet" role="status">The list could not be read.</p><button type="button" class="${CB} h3-btn" data-ask-retry>Try again</button></div>`:''}${rows?`<ul>${rows}</ul>`:(failed?'':'<p class="h3-quiet">Nothing needs you right now.</p>')}${carrying?`<p class="h3-quiet">${esc(carrying)}</p>`:''}${rows&&!human?'<p class="h3-quiet h3-reason">Only Adrian answers these.</p>':''}`;
-    if(focused?.isConnected===false){
-     const id=focused.closest('[data-ask]')?.dataset.ask;
-     const next=[...slot.querySelectorAll('[data-ask] button:not(:disabled),[data-ask] a')].find(b=>
-      b.closest('[data-ask]').dataset.ask===id&&b.dataset.askChoice===focused.dataset.askChoice&&
-      b.dataset.askChange===focused.dataset.askChange&&b.getAttribute('href')===focused.getAttribute('href'));
-     const row=focused.matches('[data-ask]')?findAsk(id):null;
-     (next||row||root.querySelector('h1')).focus({preventScroll:true});
-    }
-   }
-   function findAsk(id){
-    return [...slot.querySelectorAll('[data-ask]')].find(row=>row.dataset.ask===id);
-   }
-   async function answer(id,choice){
-    if(!v2.isHuman()||!askBook.has(id)||saving.has(id))return;
-    saving.add(id);
-    for(const b of root.querySelectorAll('[data-ask] button'))if(b.closest('[data-ask]').dataset.ask===id)b.disabled=true;
-    try{const saved=await v2.call('needs-you.answer',{id,choice});answeredHere.set(id,{choice:saved?.resolution?.choice||choice});changing.delete(id);
-     if(ctx.signal.aborted)return;
-     if(saved?.id===id)askBook.set(id,saved);saving.delete(id);paintNeeds();
-     [...root.querySelectorAll('[data-ask-change]')].find(b=>b.dataset.askChange===id)?.focus({preventScroll:true});v2.needs.refresh();}
-    catch(error){if(!ctx.signal.aborted)v2.ui.say(error.message,{tone:'bad'});}
-    finally{saving.delete(id);if(!ctx.signal.aborted)for(const b of root.querySelectorAll('[data-ask] button'))if(b.closest('[data-ask]').dataset.ask===id)b.disabled=false;}
-   }
-
-   async function load(){
-    if(loading){again=true;return;}
-    loading=true;
-    try{
-     const [needs,work]=await Promise.all([readNeeds(),readLeases()]);
-     if(ctx.signal.aborted)return;
-     syncAsks(needs);leases=work?.leases||[];failed=false;
-    }catch{failed=true;}
-    finally{loading=false;}
-    if(ctx.signal.aborted)return;
-    paintNeeds();
-    if(requestedAsk&&!failed){
-     const row=findAsk(requestedAsk);
-     requestedAsk=null;
-     if(row&&(document.activeElement===el||document.activeElement===document.body)){
-      row.focus({preventScroll:true});
-      row.scrollIntoView?.({block:'nearest'});
-     }
-    }
-    if(again){again=false;await load();}
-   }
-   root.addEventListener('click',e=>{
-    const t=e.target.closest?.('button');
-    if(!t||t.disabled)return;
-    if(t.hasAttribute('data-ask-retry')){t.disabled=true;void load();}
-    if(t.dataset.askChoice)return void answer(t.dataset.askId,t.dataset.askChoice);
-    if(t.dataset.askChange&&v2.isHuman()){
-     const id=t.dataset.askChange;changing.add(id);paintNeeds();
-     [...root.querySelectorAll('[data-ask-choice]')].find(b=>b.dataset.askId===id)?.focus();
-    }
-   });
-   ctx.on({kinds:['needs-you*','lease*']},e=>{if(!e?.reset)void load();});
-   ctx.on({},e=>{if(e?.reset&&!loading)void load();});
-   ctx.setAdvanced({section:'home'});
-   await load();
-  }
- });
 })(window.v2);

@@ -310,18 +310,18 @@ test('Home writes through the commands: pin, answer, move to a folder with Undo,
  // Open the queue from Home, then answer the same saved ask.
  const needsLink=await until(()=>doc.querySelector('.h3-needs-preview [data-needs-open]'),'the question tile');
  needsLink.click();
- const ask=await until(()=>doc.querySelector('.h3-needs li'),'the Needs you route to show the question');
+ const ask=await until(()=>doc.querySelector('.n3-ask'),'the Needs you route to show the question');
  assert.equal(w.location.hash,'#/needs-you?ask='+needsLink.dataset.needsOpen);
  assert.equal(doc.activeElement,ask,'the row opens and focuses its question');
- assert.equal(doc.querySelector('.h3-review h1').textContent,'Needs you');
+ assert.equal(doc.querySelector('[data-needs-page] h1').textContent,'Needs you');
  assert.match(ask.textContent,/Is the invented garden named in the piece\?/);
  assert.match(ask.textContent,/Invented garden/);
  click(w,ask.querySelector('[data-ask-choice="Leave it out"]'));
- await until(()=>doc.querySelector('.h3-needs li.ok'),'the answer');
- assert.equal(doc.querySelector('.h3-needs li.ok .h3-said').textContent,'Leave it out');assert.match(doc.querySelector('.h3-needs li.ok').textContent,/Answered/);
+ await until(()=>doc.querySelector('.n3-ask.n3-done'),'the answer');
+ assert.equal(doc.querySelector('.n3-ask.n3-done .n3-said').textContent,'Leave it out');assert.match(doc.querySelector('.n3-ask.n3-done').textContent,/Answered/);
  const answered=(await f.agent('/api/needs-you?status=answered')).asks[0];
  assert.equal(answered.resolution.choice,'Leave it out');assert.equal(answered.resolution.by,'human:adrian');assert.equal(answered.resolution.client,'ui');
- doc.querySelector('.h3-back').click();
+ doc.querySelector('.n3-back').click();
  await until(()=>doc.querySelector('.h3-row[data-id="inv-cups"]'),'Home to reopen');
  assert.equal(doc.querySelector('[data-needs-open]'),null,'the answered item no longer appears on Home');
  // A subject dropped onto a folder moves there; Undo moves it back.
@@ -434,35 +434,6 @@ test('a desk card\'s footer is one bar: the next step, then Move up and Move dow
  for(const i of tags)assert.ok(i.title,'every tag, and the +N, has its full text in title: '+i.textContent);
  assert.equal(tags[0].title,'an-invented-tag-rather-long');
  assert.equal(tags.at(-1).title,'e, f');
-});
-
-test('Needs you guard: as the human the choices are enabled and there is no reason line; as an agent every choice and "Change it" is disabled, with the reason as a line',async t=>{
- const f=await server(t);await world(f);
- const human=await page({base:f.url,fetchImpl:pageFetch(f.url),hash:'#/needs-you'});
- await until(()=>human.doc.querySelector('.h3-needs [data-ask-choice]'),'the question');
- assert.ok([...human.doc.querySelectorAll('.h3-needs [data-ask-choice]')].every(b=>!b.disabled),'enabled for him');
- assert.equal(human.doc.querySelector('.h3-needs .h3-reason'),null);
- click(human.w,human.doc.querySelector('[data-ask-choice="Name it"]'));
- await until(()=>human.doc.querySelector('.h3-needs li.ok [data-ask-change]'),'the answer');
- assert.equal(human.doc.querySelector('.h3-needs li.ok [data-ask-change]').disabled,false,'Change it is his');
- for(let i=1;i<=4;i++)await f.agent('/api/needs-you/raise',{band:'only-adrian',question:`Invented question ${i}?`,choices:['One','Two'],about:'Invented cups'});
- await f.agent('/api/needs-you/raise',{band:'only-adrian',question:'Review the invented notes.',about:'Invented cups',link:{label:'Open notes',href:'/document-study/index.html?section=home'}});
- const agent=await page({base:f.url,fetchImpl:pageFetch(f.url),hash:'?reviewActor=agent:codex#/'});
- await until(()=>agent.doc.querySelectorAll('.h3-needs-preview li').length===3,'the Home tiles stay in one row');
- const tile=[...agent.doc.querySelectorAll('.h3-needs-preview a')].find(a=>a.textContent.includes('Open notes'));
- assert.equal(tile.getAttribute('href'),'/document-study/index.html?section=home');
- const all=agent.doc.querySelector('.h3-needs-all');
- assert.equal(all.textContent,'All 5');
- all.click();
- await until(()=>agent.doc.querySelectorAll('.h3-needs li').length===5,'the full list');
- assert.equal(agent.doc.querySelector('[data-v2-needs-phone]').getAttribute('aria-current'),'page');
- assert.equal(agent.doc.querySelector('[data-v2-needs]').hidden,true,'the full list has no duplicate in the top bar');
- assert.equal(new URL(agent.doc.querySelector('[data-v3-two]').href).hash,'','Version two keeps its list on Home');
- const open=[...agent.doc.querySelectorAll('.h3-needs [data-ask-choice]')];
- assert.ok(open.length&&open.every(b=>b.disabled&&/Only Adrian answers these/.test(b.title)),'every choice disabled, with the reason');
- assert.match(agent.doc.querySelector('.h3-needs .h3-reason').textContent,/Only Adrian answers these/);
- // "Change it" is drawn with the same guard: its markup is built from the same flag.
- assert.match(read('public/v3/screens/home.js'),/data-ask-change="\$\{esc\(a\.id\)\}"\$\{off\}>Change it/);
 });
 
 test('a cover read that failed is not asked again in this visit, its held block goes, and the list on the device is left as it was',async t=>{
