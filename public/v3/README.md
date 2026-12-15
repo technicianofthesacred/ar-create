@@ -37,6 +37,21 @@ piece. Version two's files are not changed.
 
 **Home** (route ``, the app's own address) is version three's own too: `screens/home.js` and `home.css`, listed in `index.html` in place of version two's two Home files. It is a copy of version two's Home (the same commands through `v2.call`, the same sections, controls and wording, and the same `v2.shared.home`) in the approved look: every class is `h3-`, every rule in `home.css` starts with `.v3-home`, the Needs you panel, each desk card and each folder group are paper, navigation is plain text with a line under the chosen one, Move up and Move down are always drawn, a desk card with no cover picture has no cover block, and the Needs you panel is tighter on a phone. Home keeps one key of its own on the device, `ar-v3-home-covers`: a JSON list of the ids of the desk subjects that had a cover picture last time (ids only, every read and write in try/catch), so a desk card keeps its cover block from first paint and the page does not jump when the covers arrive; when the covers have been read the list is updated to match. It never reads or writes version two's keys (the grouping and view choice, `ar-create-v2-home`, is shared on purpose). Test: `tests/v3-home.test.mjs`.
 
+**The slide studio** (`slides/:id`) is version three's own: `screens/slides.js` and `slides.css`, listed in `index.html` in
+place of version two's two files. A Carousel from a subject's outputs (`#/slides/<output id>?kind=output&subject=<id>`)
+opens read only in the approved look, classes `s3-`: a bar drawn here to match Write's piece bar (the subject's name is
+the way back, the subject's forms are tabs, the count of slides in the status place, one quiet button "Change it in
+Advanced"), the slides down the left with a plain dark outline on the one he is on, the slide on the desk, and four
+pieces of paper beside it (this slide's words in Lora with its layout, the scroll test's one piece of advice, this
+slide's checks as plain sentences, every slide as a numbered list; a caption adds a fifth, The post text). On a phone the
+slide comes first, then the row of slides, then the papers. An address with no Carousel says "No Carousel is open" with
+Back to Home. The drawings are the workspace's own renderer in the same frames at the same size, untouched; only the
+renderer's words "no photo matched" are left off the slide, because the column says "No photograph on this slide".
+Room is kept for what comes next: `[data-s3-tools]` in the bar (saving pictures of the slides) and the words paper
+`[data-s3="words"]` (writing on the slide). An Instagram plan (`#/slides/<plan id>`) still opens the studio as version
+two draws it (classes `sl-`), its styles copied into `slides.css` with every rule under `.v3-slides`. Version two's files
+are not changed. Test: `tests/v3-slides.test.mjs`.
+
 **Undo and Put back in Write.** The bar's Undo takes back only the latest saved change, and only when the app says it can be
 undone. It never saves first and never reaches past that change: with unsaved words, a save running, or the app not
 answering, it is off in its place and its name and title say why (typing is the browser's own Ctrl or Cmd Z). A change that
