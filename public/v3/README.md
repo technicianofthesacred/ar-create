@@ -68,6 +68,17 @@ then tied with `study-draft.quote-link.post`, whose record keeps the moment. A t
 words that were changed or taken back are only words. There is no Place on a line whose transcript is not in use, or was corrected since: the line says
 which, and links to the subject. An assistant has no Place.
 
+**A Carousel from the lines he kept.** `screens/carousel.js` and `carousel.css` are the page `carousel/:id` (`#/carousel/<plan>`).
+Choosing Carousel on a subject calls `instagram.from-kept`, which arranges the kept lines word for word, with each photograph used
+once, and leaves the caption empty (`docs/contracts/instagram-kept.md`). With a recording and no kept line it says so and opens the
+transcript. On the page a slide is dragged to its place and a photograph onto its slide, with the mouse or a held finger; from the
+keys, Enter picks up a photograph and puts it on a slide, and Alt with an arrow key moves a slide. There are no arrow buttons. Each
+change is saved as it is made, and Undo takes back the latest. Nothing on the page writes on a slide. A kept line with no slide
+stands beside them with Add; one that cannot be used says why. Save the pictures writes numbered pictures through the app's own
+picture maker, and the page shows the folder and opens it. Nothing is posted. Version two's slide studio stays at `slides/:id` for
+layouts and the look; in this front its controls that do nothing yet, and its arrow buttons, are not drawn. `subject/:id?read=transcript`
+opens the transcript that is still to be put to use, or the first.
+
 **Undo and Put back in Write.** The bar's Undo takes back only the latest saved change, and only when the app says it can be
 undone. It never saves first and never reaches past that change: with unsaved words, a save running, or the app not
 answering, it is off in its place and its name and title say why (typing is the browser's own Ctrl or Cmd Z). A change that
@@ -96,4 +107,4 @@ not keep goes to `study-draft.set-aside` (or `ar-v3-write-aside:<binding>` when 
 quiet line "You have unsaved words in Write on this device" looks only for version two's key, so it does not mention
 words kept by version three's Write.
 
-Tests: `tests/v3-shell.test.mjs`, `tests/v3-write.test.mjs`, `tests/v3-write-start.test.mjs`, and in a real browser `tests/v3-write-editing.browser.mjs`. Nothing scrolls sideways: `node scripts/review-sideways.mjs --v3` (or `--only=v3`).
+Tests: `tests/v3-shell.test.mjs`, `tests/v3-write.test.mjs`, `tests/v3-write-start.test.mjs`, `tests/v3-carousel.test.mjs`, and in a real browser `tests/v3-carousel.browser.mjs`, `tests/v3-write-editing.browser.mjs`. Nothing scrolls sideways: `node scripts/review-sideways.mjs --v3` (or `--only=v3`).

@@ -490,7 +490,7 @@
   const id=ctx.params.id,page=el.querySelector('.subj');
   // rec[k]: undefined = not asked yet (the tool says Reading); null = nothing to read; {__error} = could not be read.
   let back={};try{back=JSON.parse(root.sessionStorage.getItem('ar-v2-subject:'+id)||'{}')||{};}catch{}
-  const st={standing:null,form:ctx.query?.form||back.form||null,open:ctx.query?.step||back.step||null,rec:{},pend:{},drafts:{},sayLine:'',busy:false,frames:new Map(),last:{},look:new Map(),looks:[],zoom:null,zoomY:0,hold:0,placed:false,came:!!(ctx.query?.step||back.step),backY:Number.isFinite(back.y)?back.y:null,reader:null};
+  const st={standing:null,form:ctx.query?.form||back.form||null,open:ctx.query?.step||back.step||null,rec:{},pend:{},drafts:{},sayLine:'',busy:false,frames:new Map(),last:{},look:new Map(),looks:[],zoom:null,zoomY:0,hold:0,placed:false,came:!!(ctx.query?.step||back.step),backY:Number.isFinite(back.y)?back.y:null,reader:null,toRead:ctx.query?.read==='transcript'};
   const phone=root.matchMedia?root.matchMedia('(max-width:850px)'):{matches:false};
   let timer=null,paintTimer=null;
   const $=sel=>page.querySelector(sel);
@@ -557,7 +557,15 @@
    if(st.open)need(st.open);
    if(gathering()){
     for(const k of STEP_READS.have)ask(k);if(steps.some(x=>x.id==='transcript'&&x.state==='flag'))ask('wordChecks');
-    if(!st.placed){st.placed=true;if(st.came&&st.open!=='have'){setZoom(st.open);return;}st.open='have';}
+    if(!st.placed){
+     // A step with a page of its own takes this address's place, so Back does not return here only to leave again.
+     const asked=st.came&&steps.find(x=>x.id===st.open),plans=form?.kind==='instagram'&&rec('planRecords')===undefined;
+     if(asked&&plans){ask('planRecords');return;}
+     st.placed=true;const to=asked?stepHref(asked,form):'';if(to){root.location.replace(to);return;}
+     if(st.came&&st.open!=='have'){setZoom(st.open);return;}st.open='have';
+    }
+    // "Open the transcript" from another page (?read=transcript): the one still to be put to use, else the first.
+    if(st.toRead&&ok(rec('recordings'))&&material()){const job=jobsHere()[0];if(job||!material().items?.some(x=>x.kind==='recordings'))st.toRead=false;if(job&&reader){intake.paint();reader.open(job);}}
     if(st.zoom&&!steps.some(x=>x.id===st.zoom)){st.zoom=null;document.documentElement.style.overflow='';}
     intake.cover(!!st.zoom);intake.paint();paintPanels(steps.filter(x=>x.id===st.zoom),form);return;
    }
@@ -1356,7 +1364,10 @@
    sheet.body.addEventListener('click',async e=>{const b=e.target.closest('[data-subj-make]');if(!b||b.disabled)return;b.disabled=true;
     try{
      if(b.dataset.subjMake==='article'&&!(st.standing.facts?.words?.paragraphs>0)){sheet.close();v2.go('write/:id',{id},{start:'article'});return;}// no words yet: Write starts it
-     const key=await make(b.dataset.subjMake);sheet.close();
+     const key=await make(b.dataset.subjMake);
+     if(key.none){sheet.body.innerHTML=`<p data-subj-nokept>No line is kept yet. A Carousel is made from the lines you keep as you read a transcript: press Keep beside a line.</p><div class="subj-actions"><button type="button" class="${CP} subj-btn pri" data-subj-toread>Open the transcript</button></div>`;
+      const to=sheet.body.querySelector('[data-subj-toread]');to.addEventListener('click',()=>{sheet.close();reader.open(key.none);});to.focus();return;}
+     sheet.close();if(key.go){v2.go('carousel/:id',{id:key.go});return;}
      // Say "added" only when the command, asked again, shows it. A refusal threw above and says its own words.
      let shown=false;
      for(let i=0;i<3&&!shown;i++){if(i)await new Promise(r=>setTimeout(r,500));await refresh();shown=!!st.standing?.forms?.some(f=>f.key===key);}
@@ -1371,6 +1382,13 @@
     const [tree,brief,plans]=await Promise.all(['tree','brief','planRecords'].map(k=>ask(k,true)));
     const items=materialFrom({tree,brief,planRecords:Array.isArray(plans)?plans:[]},f.projectId).items;
     const material=carouselMaterial(items);
+    // Version three arranges the lines he kept. With a recording and no kept line it says what comes first; with only notes an
+    // assistant still proposes the stories, as before.
+    if(gathering()){
+     const talks=jobsHere(),kept=talks.length?(await v2.call('subject-lines',{parentStudyId:id})).lines:[];
+     if(talks.length&&!kept.length)return {none:talks[0]};
+     if(kept.length){const made=await v2.call('instagram.from-kept',{subject:id,title:st.standing.title,material});return {go:made.id};}
+    }
     if(!material.transcripts.length)throw new v2.Error('Keep a transcript or add a note first.');
     const plan=await v2.call('instagram.plan.post',{subject:id,title:st.standing.title,material});return 'ig:'+plan.id;
    }
@@ -1381,6 +1399,11 @@
   }
 
   // ---------- version three's one column: what its steps are told from ----------
+  /** This subject's recordings that have a transcript, in order; the first still to be put to use comes first. */
+  function jobsHere(){
+   const jobs=(material()?.items||[]).filter(x=>x.kind==='recordings').map(x=>x.transcriptState?.jobId||x.recordingId).filter(j=>j&&stageOf(j).state!=='unknown');
+   return [...jobs].sort((a,b)=>(stageOf(a).state==='done')-(stageOf(b).state==='done'));
+  }
   /** Words to hear again that have a page of their own, for this subject's recordings. null until that is read. */
   function hears(){
    const w=rec('wordChecks'),m=material();if(w===undefined||!m)return null;
@@ -1389,6 +1412,9 @@
   }
   /** The address of a step that has a screen of its own; '' for one that opens over the page. */
   function stepHref(s,form){
+   // Version three's own Carousel page: slides already laid out, or a Carousel with nothing in it yet, which his kept lines fill.
+   const p=gathering()&&form?.kind==='instagram'?planOf(form):null,bare=p&&!p.stories?.length&&!Object.keys(p.layouts||{}).length;
+   if(p&&(p.layouts?.carousel?.frames?.length?['story','slides','posttext'].includes(s.id):bare&&s.id==='story'&&jobsHere().length))return v2.href('carousel/:id',{id:form.id});
    if(form?.kind==='article'&&s.id==='words')return v2.href('write/:id',{id},{piece:pieceFor(form)});
    if(form?.kind==='article'&&s.id==='check')return v2.href('check/:id',{id},{piece:pieceFor(form)});
    if(form?.kind==='instagram'&&s.id==='posttext'&&laidOut(form))return v2.href('slides/:id',{id:form.id});

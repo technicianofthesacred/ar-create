@@ -13,8 +13,8 @@ import {createServer} from '../runtime/server.mjs';
 const require=createRequire(new URL('../runtime/package.json',import.meta.url)),{JSDOM,VirtualConsole}=require('jsdom');
 const repo=path.resolve(import.meta.dirname,'..'),v3dir=path.join(repo,'public/v3'),v2dir=path.join(repo,'public/v2');
 const read=file=>fs.readFileSync(path.join(repo,file),'utf8');
-const SCREENS=['home','subject','slides','looks','research','write','read','check'];
-const ROUTES={home:'',needs:'needs-you','subject':'subject/:id',slides:'slides/:id',looks:'looks',research:'research','research-group':'research/group/:id','research-topic':'research/topic/:id',write:'write/:id',read:'read/:id',check:'check/:id'};
+const SCREENS=['home','subject','slides','carousel','looks','research','write','read','check'];
+const ROUTES={home:'',needs:'needs-you','subject':'subject/:id',slides:'slides/:id',carousel:'carousel/:id',looks:'looks',research:'research','research-group':'research/group/:id','research-topic':'research/topic/:id',write:'write/:id',read:'read/:id',check:'check/:id'};
 const scriptsOf=html=>[...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map(m=>m[1]);
 const stylesOf=html=>[...html.matchAll(/<link rel="stylesheet" href="([^"]+)">/g)].map(m=>m[1]);
 const fileOf=(src,dir)=>src.startsWith('/')?path.join(repo,'public',src):path.join(dir,src);
@@ -67,7 +67,7 @@ async function theWorld(){
 after(async()=>{if(world)await world.close();});
 
 // Screens version three has built are its own files (screens/<name>.js); every other screen is version two's file as it is.
-const OWN={home:['screens/home.js'],write:['screens/write-page.js','screens/write-margin.js','screens/write-words.js','screens/write-versions.js','screens/write.js']};
+const OWN={home:['screens/home.js'],carousel:['screens/carousel.js'],write:['screens/write-page.js','screens/write-margin.js','screens/write-words.js','screens/write-versions.js','screens/write.js']};
 // The subject is version two's page with version three's own parts: the one column it opens on, which of its steps is the one that needs him, the page a transcript is read on, and the lines he keeps there.
 const scriptOf=s=>s==='subject'?['screens/subject-transcript.js','screens/subject-kept.js','screens/subject-steps.js','screens/subject-intake.js','/v2/screens/subject.js']:OWN[s]||[`/v2/screens/${s}.js`],styleOf=s=>s==='subject'?['/v2/screens/subject.css','screens/subject-intake.css','screens/subject-transcript.css','screens/subject-kept.css']:OWN[s]?[`screens/${s}.css`]:[`/v2/screens/${s}.css`];
 test('index.html loads one shell only, version two\'s client, parts, Capture and every screen file it has not built as they are, its own screens, and its own frame',()=>{
