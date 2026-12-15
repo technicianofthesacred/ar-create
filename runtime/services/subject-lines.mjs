@@ -119,12 +119,16 @@ export function createSubjectLines({dataDir,transcript}={}){
 }
 
 const instances=new Map(),PREFIX='/api/subject-lines';
+/** The kept lines of this data folder, for the app's own services too: one owner, whoever asks first. */
+export function subjectLinesFor({dataDir,recordings,events}){
+ if(!instances.has(dataDir)){const owner={};instances.set(dataDir,{owner,lines:createSubjectLines({dataDir,transcript:id=>transcriptCheckFor({dataDir,...owner}).view(id)})});}
+ const {owner,lines}=instances.get(dataDir);Object.assign(owner,{recordings,events});return lines;
+}
 /** One registration line in the server hands requests here; returns false for any other path. */
 export async function handleSubjectLines(request,response,{dataDir,recordings,events,checkWrite}){
  const url=new URL(request.url||'/','http://local.invalid');
  if(url.pathname!==PREFIX&&!url.pathname.startsWith(PREFIX+'/'))return false;
- if(!instances.has(dataDir)){const owner={};instances.set(dataDir,{owner,lines:createSubjectLines({dataDir,transcript:id=>transcriptCheckFor({dataDir,...owner}).view(id)})});}
- const {owner,lines}=instances.get(dataDir);Object.assign(owner,{recordings,events});
+ const lines=subjectLinesFor({dataDir,recordings,events});
  const send=(status,body)=>{response.arResult=body;response.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});response.end(JSON.stringify(body));};
  try{
   const route=url.pathname.slice(PREFIX.length),writes={'/keep':i=>lines.keep(i),'/let-go':i=>lines.letGo(i)};

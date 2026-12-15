@@ -25,6 +25,8 @@ import {hearCodes} from '../src/donors/mag/carousel/ig-codes.mjs';
 import {deriveLines,deriveMoments,wholeness,detectFlags,correctedText,quotedSegments,coverage,loadTeaTerms,clock} from './instagram-transcript.mjs';
 import {readLibraryFile} from './word-prompt.mjs';
 import {sharedWordLibrary,libraryAsTerms} from './word-library.mjs';
+import {createInstagramKept} from './instagram-kept.mjs';
+import {subjectLinesFor} from './subject-lines.mjs';
 export {deriveLines} from './instagram-transcript.mjs';
 
 const SCHEMA='ar-create.instagram-plan.v1',PREFIX='/api/instagram/',MAX_BODY=2*1024*1024;
@@ -296,7 +298,8 @@ export function createInstagramStudio({dataDir,library,teaTerms,consentDesk=null
    const kind=part?.kind;
    if(kind==='quote'){const line=lineOf(p,part.lineId);if(!line)fail('Caption part '+(i+1)+': a quote names its transcript line.');const t=text(part.text,'A quote',600,{required:true});if(!line.text.includes(t)&&!correctedText(line,p.flags||[],p.confirmations||{}).includes(t))fail('Caption part '+(i+1)+': a quote is his exact words. Reworded speech is a "suggested" part, shown beside the original.',403);return {kind,lineId:line.id,text:t};}
    if(kind==='suggested'){const line=lineOf(p,part.lineId);if(!line)fail('Caption part '+(i+1)+': a suggested wording names the line it rewords.');return {kind,lineId:line.id,text:text(part.text??part.wording,'The suggested wording',600,{required:true}),original:line.text};}
-   if(kind==='draft'){const t=text(part.text,'Draft text',CAPTION.maxChars,{required:true});for(const q of quotedSegments(t))if(!anyLineHas(p,q))fail('Caption part '+(i+1)+': “'+q.slice(0,60)+'” is in quotation marks but is not what was said. Quote him exactly, or make it a "suggested" part.',403);return {kind,text:t};}
+   if(kind==='draft'){const t=text(part.text,'Draft text',CAPTION.maxChars,{required:true});// His own typed words are his to put in quotation marks; anyone else's draft is held to what was said.
+    if(!human())for(const q of quotedSegments(t))if(!anyLineHas(p,q))fail('Caption part '+(i+1)+': “'+q.slice(0,60)+'” is in quotation marks but is not what was said. Quote him exactly, or make it a "suggested" part.',403);return {kind,text:t};}
    fail('Caption part '+(i+1)+': a part is a quote, suggested or draft.');
   });
   const joined=parts.map(x=>x.text).join('\n\n');readCaption(joined);
@@ -322,7 +325,7 @@ export function createInstagramStudio({dataDir,library,teaTerms,consentDesk=null
  /** The files that get posted (frame PNGs, the reel's words) are held with the yes. */
  async function assertPostable({id},what){assertNotHeld(load(id),what);}
  /** Create a plan, or change its proposals: material, stories, gaps and what Adrian was heard to say in chat. */
- async function propose(input){
+ async function propose(input,{arrange=null}={}){
   requireWriteActor();
   const create=!input?.id;begin(input,{create});
   const key=create?'new:'+input.operationId:input.id;
@@ -333,7 +336,9 @@ export function createInstagramStudio({dataDir,library,teaTerms,consentDesk=null
    const subject=input.subject===undefined?before.subject:text(input.subject,'Subject',160);if(!SUBJECT.test(subject))fail('The subject is a project id.');
    const door=input.door===undefined?before.door:input.door;if(door&&!DOORS.includes(door))fail('A door is teajia, art, mandala-codes or personal.');
    const {material,lines,moments,autoFlags}=await readMaterial(input.material,before);
-   const stories=readStories(input.stories,lines,material.photos,before);
+   // A Carousel from his kept lines (instagram-kept.mjs) is proposed whole: the material, one story of those lines, and its slides.
+   const given=arrange?await arrange({lines,material}):null;
+   const stories=readStories(given?[given.story]:input.stories,lines,material.photos,before);
    // Lines or photos may have moved under existing stories: every reference must still hold.
    const lineIds=new Set(lines.map(l=>l.id)),photoIds=new Set(material.photos.map(p=>p.id));
    for(const s of stories)if(s.spine.some(l=>!lineIds.has(l))||s.matches.some(m=>!lineIds.has(m.lineId)||!photoIds.has(m.photoId)))fail('Story '+s.id+' points at lines or photos that are no longer in the material. Propose the stories again with it.',409);
@@ -362,7 +367,12 @@ export function createInstagramStudio({dataDir,library,teaTerms,consentDesk=null
    if(Object.keys(ready).length!==Object.keys(before.ready||{}).length&&!human())fail('Adrian already said yes to a piece built on this material. Ask him before changing it.',409);
    const chosen=before.chosen&&(!before.chosen.storyId||stories.some(s=>s.id===before.chosen.storyId))?before.chosen:null;
    if(before.chosen&&!chosen&&!human())fail('Adrian chose story '+before.chosen.storyId+'; it cannot be removed by an agent.',403);
-   return commit(before,{...before,subject,title:input.title===undefined?before.title:text(input.title,'Title',200),door,material,lines,moments,flags,confirmations,marks,meaningLog:before.meaningLog||[],stories,gaps,heard,chosen,layouts,ready},input,'propose');
+   const next={...before,subject,title:input.title===undefined?before.title:text(input.title,'Title',200),door,material,lines,moments,flags,confirmations,marks,meaningLog:before.meaningLog||[],stories,gaps,heard,chosen,layouts,ready};
+   if(!given)return commit(before,next,input,'propose');
+   const frames=readFrames(next,'carousel',given.frames);for(const [i,f] of frames.entries()){const why=refusedFor(next,f.templateId);if(why)fail('Slide '+(i+1)+': '+why,422);}
+   // His own press on Carousel is his choice of the lines he kept as its story. An assistant's leaves the choice to him.
+   if(human())next.chosen={storyId:stories[0].id,named:'',forWhom:'',...chatDecider(input,'Choosing the story'),at:new Date().toISOString()};
+   return setLayout(next,input,stories[0],'carousel',frames,'a Carousel from his kept lines');
   });
  }
  /** Lay out one story in one format: the server's default (frames omitted) or the caller's frames, checked. */
@@ -377,7 +387,7 @@ export function createInstagramStudio({dataDir,library,teaTerms,consentDesk=null
  /** Save checked frames as the plan's layout for one format: one path for layout and for codes (revision, actor stamp, journal). */
  function setLayout(before,input,story,format,frames,what){
   const old=before.layouts[format],caption=input.caption===undefined?(old?.storyId===story.id?old.caption:{parts:[],text:'',by:''}):readCaptionParts(before,input.caption);
-  const next={storyId:story.id,format,frames,caption,captionFinal:old?.storyId===story.id&&old.captionFinal?old.captionFinal:null,builtBy:actorNow(),at:new Date().toISOString()};
+  const next={storyId:story.id,format,frames,caption,captionFinal:old?.storyId===story.id&&old.captionFinal&&!(human()&&input.caption!==undefined)?old.captionFinal:null,builtBy:actorNow(),at:new Date().toISOString()};
   next.hash=layoutHash(next);
   const ready={...(before.ready||{})};delete ready[format];
   return commit(before,{...before,layouts:{...before.layouts,[format]:next},ready},input,what);
@@ -699,7 +709,7 @@ export function chrome(){
  }
  fail('PNG export is unavailable: no local headless Chrome was found. The frame still opens at full size.',503);
 }
-async function png(origin,{id,format,frame},studio){
+export async function png(origin,{id,format,frame},studio){
  await studio.render({id,format,frame});
  const f=FORMATS[format],out=fs.mkdtempSync(path.join(os.tmpdir(),'ar-instagram-')),shot=path.join(out,'frame.png');
  try{
@@ -747,7 +757,7 @@ export async function handOn(studio,input,{readKey=null,fetcher=globalThis.fetch
 const instances=new WeakMap();
 export function sharedInstagramStudio(options){let homes=instances.get(options.library);if(!homes){homes=new Map();instances.set(options.library,homes);}let owners=homes.get(options.dataDir);if(!owners){owners=new Map();homes.set(options.dataDir,owners);}if(!owners.has(options.consentDesk))owners.set(options.consentDesk,createInstagramStudio(options));return owners.get(options.consentDesk);}
 /** One registration line in the server hands requests here; returns false for any other path. */
-export async function handleInstagram(request,response,{dataDir,library,consentDesk=null}){
+export async function handleInstagram(request,response,{dataDir,library,consentDesk=null,recordings=null,events=null,openFolder}){
  const url=new URL(request.url||'/','http://local.invalid');if(!url.pathname.startsWith(PREFIX))return false;
  const studio=sharedInstagramStudio({dataDir,library,consentDesk});
  const headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'};
@@ -755,8 +765,10 @@ export async function handleInstagram(request,response,{dataDir,library,consentD
  const q=k=>url.searchParams.get(k)??undefined;
  try{
   const action=url.pathname.slice(PREFIX.length);
-  const GET={templates:()=>studio.templates(),plans:()=>studio.plans({subject:q('subject')}),plan:()=>studio.read({id:q('id')})};
-  const POST={plan:i=>studio.propose(i),layout:i=>studio.layout(i),'plan/codes':i=>studio.codes(i),look:i=>studio.setLook(i),account:i=>studio.setAccount(i),placed:i=>studio.setPlaced(i),template:i=>studio.saveTemplate(i),choose:i=>studio.choose(i),confirm:i=>studio.confirm(i),meaning:i=>studio.meaning(i),ready:i=>studio.ready(i),handoff:i=>handOn(studio,i)};
+  // His kept lines and the finished pictures (instagram-kept.mjs), on the same studio, so the same checks hold.
+  const kept=createInstagramKept({dataDir,library,studio,keptLines:subject=>subjectLinesFor({dataDir,recordings,events}).read({parentStudyId:subject}),picture:args=>{const port=request.socket?.localPort;if(!port)fail('PNG export needs the running app.',503);return png('http://127.0.0.1:'+port,args,studio);},...(openFolder?{openFolder}:{})});
+  const GET={'kept-lines':()=>kept.lines({id:q('id')}),pictures:()=>kept.pictures({id:q('id')}),templates:()=>studio.templates(),plans:()=>studio.plans({subject:q('subject')}),plan:()=>studio.read({id:q('id')})};
+  const POST={'from-kept':i=>kept.fromKept(i),pictures:i=>kept.save(i),'pictures/open':i=>kept.open(i),plan:i=>studio.propose(i),layout:i=>studio.layout(i),'plan/codes':i=>studio.codes(i),look:i=>studio.setLook(i),account:i=>studio.setAccount(i),placed:i=>studio.setPlaced(i),template:i=>studio.saveTemplate(i),choose:i=>studio.choose(i),confirm:i=>studio.confirm(i),meaning:i=>studio.meaning(i),ready:i=>studio.ready(i),handoff:i=>handOn(studio,i)};
   if(request.method==='GET'||request.method==='HEAD'){
    if(GET[action])return send(200,await GET[action]()),true;
    const args={id:q('id'),format:q('format'),frame:q('frame')===undefined?0:Number(q('frame'))};
