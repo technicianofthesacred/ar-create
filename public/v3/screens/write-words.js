@@ -90,8 +90,8 @@
   // ---------- what is beside him ----------
   const kindOf=s=>{const k=String(s.kind||s.role||'').toLowerCase();return /record|audio|voice|video|transcript/.test(k)?'Recording':/note/.test(k)?'Your note':/photo|image/.test(k)?'Photograph':/link|web/.test(k)?'Link':'Source';};
   async function load(){
-   // Just after a page is saved the app can refuse a read for a moment, so each is asked twice before it counts as refused.
-   const mine=++asked,read=(...a)=>v2.call(...a).catch(()=>new Promise(r=>setTimeout(r,400)).then(()=>v2.call(...a))),quiet=p=>p.then(v=>v,()=>null);
+   // Just after a page is saved the app can refuse a read for a moment, so one refused that way is asked again.
+   const mine=++asked,read=(...a)=>v2.call(...a).catch(e=>{if(e?.kind!=='stale')throw e;return new Promise(r=>setTimeout(r,400)).then(()=>v2.call(...a));}),quiet=p=>p.then(v=>v,()=>null);
    if(!D)paint();
    const [lines,places_,inUse,jobs,cat]=await Promise.all([read('subject-lines',{parentStudyId:id}).then(v=>v,error=>({error})),quiet(read('study-draft.quote-link.places',scope())),quiet(read('study-draft.capture-sources.list',scope())),quiet(read('recordings',{})),quiet(read('study-ai.read',scope()))]);
    if(mine!==asked||gone())return;
