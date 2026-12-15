@@ -90,9 +90,10 @@
   // ---------- what is beside him ----------
   const kindOf=s=>{const k=String(s.kind||s.role||'').toLowerCase();return /record|audio|voice|video|transcript/.test(k)?'Recording':/note/.test(k)?'Your note':/photo|image/.test(k)?'Photograph':/link|web/.test(k)?'Link':'Source';};
   async function load(){
-   const mine=++asked,quiet=p=>p.then(v=>v,()=>null);
+   // Just after a page is saved the app can refuse a read for a moment, so each is asked twice before it counts as refused.
+   const mine=++asked,read=(...a)=>v2.call(...a).catch(()=>new Promise(r=>setTimeout(r,400)).then(()=>v2.call(...a))),quiet=p=>p.then(v=>v,()=>null);
    if(!D)paint();
-   const [lines,places_,inUse,jobs,cat]=await Promise.all([v2.call('subject-lines',{parentStudyId:id}).then(v=>v,error=>({error})),quiet(v2.call('study-draft.quote-link.places',scope())),quiet(v2.call('study-draft.capture-sources.list',scope())),quiet(v2.call('recordings',{})),quiet(v2.call('study-ai.read',scope()))]);
+   const [lines,places_,inUse,jobs,cat]=await Promise.all([read('subject-lines',{parentStudyId:id}).then(v=>v,error=>({error})),quiet(read('study-draft.quote-link.places',scope())),quiet(read('study-draft.capture-sources.list',scope())),quiet(read('recordings',{})),quiet(read('study-ai.read',scope()))]);
    if(mine!==asked||gone())return;
    places=places_?.recordings||[];
    const sources=inUse?.sources||[],ids=new Set(sources.map(s=>s.id)),kept=lines?.lines||[],byId=new Map((jobs?.jobs||[]).map(j=>[j.id,j])),had=new Map((D?.recordings||[]).map(r=>[r.job,r])),recs=[];
@@ -100,7 +101,7 @@
    for(const j of jobs?.jobs||[])if(ids.has(j.sourceId)&&j.state==='done'&&j.transcriptReady)add(j.id,j.title);
    for(const p of places)add(p.jobId,p.title);for(const l of kept)add(l.jobId);
    const own=new Set([...(jobs?.jobs||[]).filter(j=>recs.some(r=>r.job===j.id)).map(j=>j.sourceId),...sources.filter(s=>s.kind==='transcript').map(s=>s.id)]);
-   const other=(cat?.sourceCatalog||[]).filter(s=>!/^author-page:/.test(String(s.id))&&s.title&&s.id!=='collection-initial-edition'&&!s.missing&&!own.has(s.sourceId||s.id)&&!/^added:/.test(String(s.id))).map(s=>({title:String(s.title),kind:kindOf(s)}));
+   const other=(cat?.sourceCatalog||[]).filter(s=>!/^author-page:/.test(String(s.id))&&s.title&&s.id!=='collection-initial-edition'&&!s.missing&&!own.has(s.sourceId||s.id)&&!/^added:/.test(String(s.id))).map(s=>({title:String(s.title),kind:kindOf(s)})).filter(s=>jobs||s.kind!=='Recording');// without the list of recordings, which of them are already above is not known
    if(!D)recs.forEach((r,i)=>{if(i)shut.add(r.job);});
    D={kept,keptError:lines?.error?lines.error.message||'The lines you kept could not be read.':'',recordings:recs,other};
    paint();

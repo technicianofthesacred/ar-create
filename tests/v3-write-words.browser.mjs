@@ -45,6 +45,11 @@ await check('the column starts closed, opens and closes with one press, is remem
   await p.reload(); await says(p).first().waitFor(); await p.locator('.wr-bar [data-wr=focus]').click(); assert.equal(await open(), false); await p.locator('[data-wr=unfocus]').click(); assert.equal(await open(), true);
   await p.getByRole('button', {name: 'Close sources'}).click(); assert.equal(await open(), false); await p.reload(); await p.waitForSelector('.wr-ed'); await p.waitForTimeout(400); assert.equal(await open(), false); assert.deepEqual(errors, []); await ctx.close();
 });
+await check('a read refused for a moment is asked again, and a recording is never listed twice', async () => {
+  const {p, ctx, errors} = await page('/write/' + a.id); let asked = 0, refuse = 1; await p.route(u => u.pathname === '/api/recordings', r => asked++ < refuse ? r.fulfill({status: 409, contentType: 'application/json', body: '{"error":"Not now."}'}) : r.continue());
+  const heads = async () => {await says(p).first().waitFor(); return p.locator('.wr-src h3').allInnerTexts();}; await p.waitForSelector('.wr-ed'); await sources(p).click(); assert.deepEqual(await heads(), ['2 kept lines', 'The transcript']); assert.equal(asked, 2);
+  asked = 0; refuse = 99; await p.reload(); assert.deepEqual(await heads(), ['2 kept lines', 'The transcript']); await p.getByRole('button', {name: 'Close sources'}).click(); assert.deepEqual(errors, []); await ctx.close();
+});
 await check('a line is heard from its moment, and one press places it at the cursor, word for word, tied to that moment; one Undo takes back only that', async () => {
   const {p, ctx, errors} = await page('/write/' + a.id); await p.waitForSelector('.wr-ed'); await sources(p).click(); await says(p).first().waitFor();
   await says(p).nth(1).getByRole('button', {name: 'Play from 0:30'}).click(); await p.waitForSelector('.wr-say.on'); await says(p).nth(1).getByRole('button', {name: 'Stop'}).click(); await p.waitForSelector('.wr-say.on', {state: 'detached'});
