@@ -29,11 +29,28 @@ answers that route here, inside this frame.
 place of version two's `write.js` and `write.css`. It is a copy of version two's Write with the approved look (one
 `plaintext-only` element per paragraph, the page as a sheet in Lora, the hairline under kept phrases, Focus, the
 failed-save panel, the phone bar); the saving machinery is copied on purpose (plan, "Shared or copied"). It keeps the
-shared name `v2.shared.write` that Read and Check, still version two's files, use for their piece bar and for finding
-the piece: the bar is drawn by version three's Write, in its look, with the subject's name taken from the page title
-the frame holds when Read and Check do not pass it, so all three tabs share one bar. Read and Check's own pages take
-their `wr-` styles from `screens/write.css` (version two's `write.css` is no longer loaded here); their redo is a later
-piece. Version two's files are not changed.
+shared name `v2.shared.write` that Read and Check use for their piece bar and for finding the piece: the bar is drawn by
+version three's Write, in its look, so all three tabs share one bar (Read passes the subject's name; Check, still version
+two's file, does not, and the bar takes it from the page title the frame holds). Check's own page takes its `wr-` styles
+from `screens/write.css`; its redo is the next piece. Version two's files are not changed.
+
+**Read** (`read/:id`) is version three's own: `screens/read.js` and `read.css`, listed in `index.html` in place of version
+two's two Read files. It is a copy of version two's Read (the same commands, the same keeping up with the saved words,
+the same shared name `v2.shared.read`, and it never writes) drawn as the piece will be published: paper from edge to
+edge, his words in Lora on a measure of about 660 centred on it, the title large, nothing beside the text and nothing
+over it. At the end, under a hairline, one quiet line ("99 words. About half a minute to read.", at 230 words a minute)
+and two buttons, "Check it" (the main one) and "Change the words". The bar keeps only the saved status: "Saved 14:06"
+from the draft's own record of saves, or "Saved" when the read does not say when (a Magazine story); no time is made
+up. Unsaved words kept by Write on this device (version two's key and every version three slot of this piece) are said
+on a paper with the accent edge above the text. Every class is `rd3-` and every rule starts with `.rd3`; the `data-rd-`
+attributes are version two's. `read.css` ends with three rules that are version two's, unchanged, for the story prose
+box (`V2Parts.storyProse`, class `rd`), because version three's Write draws a Magazine story's uneditable lines in that
+box and used to take those rules from version two's `read.css`. Test: `tests/v3-read.test.mjs`.
+
+**The title size of a piece** is one custom property, `--v3-piece-title`, set on one line at the top of `read.css` for
+Read and Check: 32, and 28 on a phone (`--v3-piece-title-phone`, the master file's `--size-display`), as the approved
+sample draws it. Write still draws 22 (`--size-page-title`) until Adrian chooses; whichever he chooses is that one
+line, and Write joins by reading the same property.
 
 **Home** (route ``, the app's own address) is version three's own too: `screens/home.js` and `home.css`, listed in `index.html` in place of version two's two Home files. It is a copy of version two's Home (the same commands through `v2.call`, the same sections, controls and wording, and the same `v2.shared.home`) in the approved look: every class is `h3-`, every rule in `home.css` starts with `.v3-home`, the Needs you panel, each desk card and each folder group are paper, navigation is plain text with a line under the chosen one, Move up and Move down are always drawn, a desk card with no cover picture has no cover block, and the Needs you panel is tighter on a phone. Home keeps one key of its own on the device, `ar-v3-home-covers`: a JSON list of the ids of the desk subjects that had a cover picture last time (ids only, every read and write in try/catch), so a desk card keeps its cover block from first paint and the page does not jump when the covers arrive; when the covers have been read the list is updated to match. It never reads or writes version two's keys (the grouping and view choice, `ar-create-v2-home`, is shared on purpose). Test: `tests/v3-home.test.mjs`.
 
@@ -61,8 +78,8 @@ new band, and its device store (`ar-v2-write:` for Write), because it is version
 brings its own (`ar-v3-write:<binding>`, or `:<n>` when another tab holds that key, one for each open tab under a Web
 Lock; `ar-v3-write-story:` for a Magazine story). A closed tab's words are offered once, in place ("Put them back",
 "Leave them out"); two versions of one paragraph stand in its place until he keeps one or both; the version he does
-not keep goes to `study-draft.set-aside` (or `ar-v3-write-aside:<binding>` when the app does not answer). It never reads, writes, adopts or deletes version two's keys. Until Read and Check are redone here, their
-quiet line "You have unsaved words in Write on this device" looks only for version two's key, so it does not mention
-words kept by version three's Write.
+not keep goes to `study-draft.set-aside` (or `ar-v3-write-aside:<binding>` when the app does not answer). It never reads, writes, adopts or deletes version two's keys. Read and Check
+only look (they never write a key): their line "You have unsaved words in Write on this device" looks at version two's
+key and at every version three slot of the same piece.
 
-Tests: `tests/v3-shell.test.mjs`, `tests/v3-write.test.mjs`, `tests/v3-write-start.test.mjs`, and in a real browser `tests/v3-write-editing.browser.mjs`. Nothing scrolls sideways: `node scripts/review-sideways.mjs --v3` (or `--only=v3`).
+Tests: `tests/v3-shell.test.mjs`, `tests/v3-write.test.mjs`, `tests/v3-write-start.test.mjs`, `tests/v3-read.test.mjs`, and in a real browser `tests/v3-write-editing.browser.mjs`. Nothing scrolls sideways: `node scripts/review-sideways.mjs --v3` (or `--only=v3`).
