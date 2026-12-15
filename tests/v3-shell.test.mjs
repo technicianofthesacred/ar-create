@@ -69,7 +69,7 @@ after(async()=>{if(world)await world.close();});
 // Screens version three has built are its own files (screens/<name>.js); every other screen is version two's file as it is.
 // Research's list is version three's; a group and a topic keep version two's look, so its sheet stays beside the new one.
 const KEEPS_V2_STYLES={research:['/v2/screens/research.css']};
-const OWN={home:['screens/home.js'],research:['screens/research.js'],write:['screens/write-page.js','screens/write-margin.js','screens/write-versions.js','screens/write.js']};
+const OWN={home:['screens/home.js'],research:['screens/research.js'],looks:['screens/looks.js'],write:['screens/write-page.js','screens/write-margin.js','screens/write-versions.js','screens/write.js']};
 const scriptOf=s=>OWN[s]||[`/v2/screens/${s}.js`],styleOf=s=>OWN[s]?[...(KEEPS_V2_STYLES[s]||[]),`screens/${s}.css`]:[`/v2/screens/${s}.css`];
 test('index.html loads one shell only, version two\'s client, parts, Capture and every screen file it has not built as they are, its own screens, and its own frame',()=>{
  const html=read('public/v3/index.html'),scripts=scriptsOf(html),styles=stylesOf(html);
