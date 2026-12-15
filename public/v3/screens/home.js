@@ -132,6 +132,7 @@
  <section class="h3-desk" data-home-desk aria-labelledby="h3-desk-h" hidden></section>
  <section class="h3-file" data-home-file aria-labelledby="h3-file-h" hidden></section>
  <section class="h3-all" data-home-all aria-labelledby="h3-all-h"><div class="h3-sec-h"><h2 class="h3-title" id="h3-all-h">Everything</h2></div><p class="h3-quiet" data-home-loading>Reading your subjects…</p></section>
+ <p class="h3-adv"><a class="h3-act" data-home-advanced href="${esc(v2.advanced({section:'home'}))}" title="The existing workspace">Advanced</a></p>
 </div>`,
   async mount(el,ctx){
    const root=el.querySelector('[data-home]');if(!root)return;

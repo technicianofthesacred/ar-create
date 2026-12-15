@@ -11,6 +11,19 @@ it: Home, Research, Looks, Library; the subjects on the desk; Find, Needs you, C
 links, "Version two" and "Advanced"), the phone bar (Home, Research, Capture, Needs you), the message area and the main
 area. One shell only is loaded: version two's `shell.js` and its top bar never are.
 
+**The two bars keep one clean line** (step 4, 15 December 2026). On a phone (850 wide and under) the top bar holds three
+things that always fit: the mark, a Find field (`.v3-find`, drawn only there) and the theme switch. Needs you and Capture
+are in the phone bar, so they leave the top; "Version two" and "Advanced" stay on the computer bar, and Home carries
+"Advanced" as one quiet link at its foot on a phone (`.h3-adv`). A subject on the desk with no cover picture shows its
+name only. The piece bar (`bar()` in `screens/write.js`, shared by Write, Read and Check) reads: the way back, which is
+an arrow and the subject's name ("Back to" is its label and title); the piece tabs; Write, Read, Check; the status in
+its one place on the right; then Write's tools by name (Undo, Versions, Sources, Focus; icons with the same names under
+1200). On a phone it keeps two fixed lines: the way back with the status, then the pieces with Write, Read, Check. Try
+again, Put back and Leave focus are drawn only when they are needed. Write's Sources column is a heading, a count and
+one plain list of his sources; the page carries no "Not built yet" box. The master button style (`/ui/tokens.css`, the
+layer `ar-master`) outranks every other sheet, so a button the bars must hide is hidden in that same layer
+(`frame.css`, `write.css`). Tests: `tests/v3-shell.test.mjs`, `tests/v3-write.test.mjs`, `tests/v3-home.test.mjs`.
+
 **The contract is version two's.** `frame.js` gives the global `v2` with the same names as version two's shell (see
 `public/v2/README.md`): `v2.screen`, `v2.call`, `v2.href`, `ctx.setAdvanced`, `v2.ui`, `v2.shared` and the rest. So a
 version two screen file runs here unchanged, and a version three screen is written to the same contract. Version two's

@@ -73,6 +73,8 @@
 /* a link that is a quiet text action, for "Open", "Go through them", "See it in Advanced" */
 .v3-home a.h3-act{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 10px;border-radius:6px;font:600 var(--size-ui)/var(--lh-snug) var(--font-ui);color:var(--fg-muted)}
 .v3-home a.h3-act:hover{background:var(--v3-fill);color:var(--fg-main)}
+/* The way to Advanced on a phone, where the top bar has no room for it: one quiet link at the foot of Home. */
+.v3-home .h3-adv{display:none}
 
 /* the progress ring keeps the app's own shape, in the quiet tone: the accent is kept for what needs him */
 .v3-home .v2-ring{background:conic-gradient(var(--dim) calc(var(--p,0)*1turn),var(--v3-edge) 0)}
@@ -216,6 +218,8 @@
 }
 @media (max-width:850px){
  .v3-home.v2-page{gap:24px}
+ .v3-home .h3-adv{display:flex;margin:0 0 0 -10px}
+ .v3-home .h3-adv a.h3-act{min-height:44px}
  .v3-home .h3-back,.v3-home .h3-needs a.h3-act{min-height:44px}
  .v3-home .h3-needs-link{display:grid;grid-template-columns:auto minmax(0,1fr);align-content:center;column-gap:4px;row-gap:0;padding-inline:6px}
  .v3-home .h3-needs-copy{display:contents}
