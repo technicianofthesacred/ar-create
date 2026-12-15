@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {spawn} from 'node:child_process';
 import {once} from 'node:events';
+import {SCRATCH, scratchFolder} from './helpers/magazine-fixture.mjs';
 
 const repo = path.resolve(import.meta.dirname, '..');
 const alive = pid => { try { process.kill(pid, 0); return true; } catch { return false; } };
@@ -44,4 +45,16 @@ test('a run that throws before its cleanup leaves no server and no fixture folde
   const run = await start('throw');
   await once(run.child, 'exit');
   await gone(t, run);
+});
+
+test('a fixture is still made when another run removes the empty scratch folder at that moment', t => {
+  let calls = 0;
+  const mkdir = (dir, options) => {
+    if (++calls < 3) throw Object.assign(new Error('ENOENT: no such file or directory, mkdir'), {code: 'ENOENT'});
+    return fs.mkdirSync(dir, options);
+  };
+  const dir = scratchFolder('race-' + process.pid + '-' + Date.now(), {mkdir});
+  t.after(() => fs.rmSync(dir, {recursive: true, force: true}));
+  assert.equal(calls, 3); assert.ok(fs.statSync(dir).isDirectory()); assert.equal(path.dirname(dir), SCRATCH);
+  assert.throws(() => scratchFolder('never', {mkdir: () => {throw Object.assign(new Error('no'), {code: 'EACCES'});}}), {code: 'EACCES'});
 });
