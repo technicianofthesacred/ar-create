@@ -315,10 +315,16 @@ body:has(.wr-w.wr-focus) .v3-band{display:none}
    ==================================================================================================================== */
 .wr-w .wr-conflict{display:none;margin:0 0 28px;padding:0;border:0;border-radius:0;background:none;gap:8px}
 .wr-w .wr-conflict[hidden]{display:none}
-/* beside the paragraph, without making its row taller: the item hangs from the top of the paragraph's margin */
-.wr-w .wr-margin:has(>.wr-side){position:relative;align-self:stretch}
-.wr-w .wr-side{position:absolute;z-index:2;top:0;left:0;right:0;display:grid;gap:8px;min-width:0}
-.wr-w .wr-margin:has(>:not(.wr-side)) .wr-side{position:static}/* a suggestion shares this margin: one under the other */
+/* Beside the paragraph, without making its row taller, so nothing on his page moves down when something arrives: the margin
+   hangs from the top of its paragraph. What shares one margin stands one under the other, and a margin that would touch the one
+   above it starts below it (placeMargin in write-margin.js). */
+.wr-w .wr-side{display:grid;gap:8px;min-width:0}
+@media (min-width:1101px){
+ .wr-w .wr-row{position:relative}
+ .wr-w .wr-margin:not(:empty){position:absolute;z-index:2;grid-column:2;top:0;left:0;right:0;display:grid;gap:var(--s2)}
+}
+/* with room on both sides, his text does not slide to the left either: the side opposite the margin is kept as wide (300 + 28) */
+@media (min-width:1440px){.wr-w:not(.wr-focus) .wr-work[data-src="closed"] .wr-sheet:has(.wr-margin:not(:empty)){padding-left:calc(46px + 328px)}}
 .wr-w .wr-two{display:grid;gap:10px;margin:0 -16px 18px;min-width:0}
 .wr-w .wr-v{display:grid;gap:6px;padding:12px 16px 14px;border-radius:8px;background:var(--surface-panel);min-width:0}
 .wr-w .wr-k{display:flex;align-items:center;gap:12px;min-height:32px;margin:0;font:400 var(--size-detail)/var(--lh-ui) var(--font-ui);color:var(--fg-muted)}
