@@ -1,6 +1,8 @@
 /* Version three: Home, in the approved look (design/2026-11-write/NOTES.md, third pass). It is a copy of version two's Home:
-   Home shows a quiet entrance to Needs you, On your desk and Everything, on the app's real records only.
-   The full Needs you list has its own route. Every class here starts with h3-, and every rule in home.css starts with .v3-home.
+   Home answers three things in order: what needs him (the first three questions in full, each on its own paper, with
+   its answers as buttons), what he is working on (On your desk), and where everything else is (Everything), on the
+   app's real records only. The full Needs you list has its own route and its own file (screens/needs-you.js), and the
+   paper item is that file's. Every class here starts with h3-, and every rule in home.css starts with .v3-home.
    Where every subject stands (its station, ring, next step, forms, when it last changed) comes from ONE read,
    subjects.standing, and nothing else: no per-subject reads, no list of projects. Where each subject lives (folder,
    tags, pin, archived, hand-set order in its folder, hand-set place on the desk) comes from subject-places, the folder
@@ -22,38 +24,10 @@
  const NAME=Object.fromEntries(STATIONS.map(s=>[s.id,s.name]));
  const plural=(n,one,many=one+'s')=>n+' '+(n===1?one:many);
  const quiet=p=>p.then(v=>v,()=>null);
- const readNeeds=()=>v2.call('needs-you',{status:'pending'});
- const readLeases=()=>quiet(v2.call('leases',{}));
  const needsHref=ask=>v2.href('needs-you',{},ask?{ask}:null);
- const isRecordingAsk=ask=>['recording-words','recording-check'].includes(ask.scope?.kind);
- function askLinks(ask){
-  const recording=isRecordingAsk(ask);
-  const links=recording?[
-   {href:ask.recording?.wordsHref||ask.wordsHref,label:'Check words'},
-   {href:ask.recording?.transcriptHref||ask.transcriptHref,label:'Check passages'},
-  ].filter(link=>link.href):[];
-  if(!links.length&&ask.link)links.push({href:ask.link.href,label:recording?'Go through them':ask.link.label||'Open'});
-  return links.map(link=>({
-   ...link,href:typeof link.href==='string'&&link.href.startsWith('#')?'/document-study/index.html'+link.href:link.href,
-  })).filter(link=>typeof link.href==='string'&&/^\/(?![/\\])/.test(link.href));
- }
- function askTile(ask){
-  const links=askLinks(ask);
-  const direct=ask.status==='open'&&links.length===1&&
-   (isRecordingAsk(ask)||(ask.choices||[]).every(choice=>choice==='Done'));
-  const href=direct?links[0].href:needsHref(ask.id);
-  const question=String(ask.question||'').trim();
-  const contextualLabel=direct&&links[0].label!=='Open'?links[0].label.replace(/^Open the /i,'Open '):'';
-  let label=question.split(/[?!.](?:\s|$)/,1)[0],symbol='ask';
-  if(isRecordingAsk(ask)){label=contextualLabel||'Check recording';symbol='mic';}
-  else if(/\b(?:what (?:month|year|date)|when did you|(?:confirm|check|verify) (?:the )?(?:visit )?date)\b/i.test(question)){label='Visit date';symbol='calendar';}
-  else if(/\b(?:introduce|introduction)\b/i.test(question)){label='Introduction';symbol='pen';}
-  else if(contextualLabel){label=contextualLabel;symbol='out';}
-  const context=ask.status==='defaulted'?'Applied by default':ask.about;
-  const detail=context?.split(' · ').at(-1);
-  const accessibleLabel=[label===question?'':label,question,context].filter(Boolean).join(' · ');
-  return `<li><a class="h3-needs-link" data-needs-open="${esc(ask.id)}" href="${esc(href)}" title="${esc(question)}" aria-label="${esc(accessibleLabel)}">${icon(symbol)}<span class="h3-needs-copy"><span>${esc(label)}</span>${detail?`<small>${esc(detail)}</small>`:''}</span></a></li>`;
- }
+ // The paper item for one ask, its answering and its guard for assistants are the Needs you page's own
+ // (screens/needs-you.js, loaded first), so Home and the page answer with one call and stay off in one way.
+ const needsApi=()=>{try{return v2.shared?.needs||null;}catch{return null;}};
  const fkey=path=>(path||[]).join('\u0001');
  const lower=s=>String(s||'').normalize('NFKC').trim().toLocaleLowerCase();
  const num=v=>typeof v==='number'&&Number.isFinite(v);
@@ -73,6 +47,16 @@
   const held=s.next.step==='check'&&s.next.state==='wait'&&typeof s.next.note==='string'&&s.next.note.trim();
   const say=held?s.next.note.trim():s.next.name;
   return s.next.formName&&(s.forms||[]).length>1?say+' · '+s.next.formName:say;
+ }
+ /** The next step as something to do, for a desk card: "Check it", "Confirm 2 words". One short line that never wraps;
+     the form is left to the card's title text. A held check says what it waits for, as nextOf does. */
+ const ACTION=Object.freeze({check:'Check it',words:'Write the words',facts:'Look at the facts'});
+ function actionOf(s){
+  if(!nextOf(s))return '';
+  const n=s.next,note=typeof n.note==='string'?n.note.trim():'';
+  if(n.step==='check'&&n.state==='wait'&&note)return note;
+  if(n.step==='transcript'){const m=/^(\d+) words? to confirm$/.exec(note);return m?`Confirm ${m[1]} ${m[1]==='1'?'word':'words'}`:'Read the transcript';}
+  return ACTION[n.step]||n.name;
  }
  const sharedApi=Object.freeze({nextOf,STATIONS});
  try{let shared=v2.shared;if(!shared){try{v2.shared={};}catch{}shared=v2.shared;}if(shared&&typeof shared==='object')shared.home=sharedApi;}catch{}
@@ -114,7 +98,6 @@
   const exact=new Date(iso).toLocaleDateString('en-GB',{dateStyle:'long'});
   return `<small><time datetime="${esc(iso)}" title="Last worked on ${esc(exact)}">${esc(label)}</time></small>`;
  }
- function dueAt(iso){const t=Date.parse(iso||'');if(!Number.isFinite(t))return 'soon';const d=new Date(t),clock=d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});return when(iso)==='Today'?'at '+clock:'on '+when(iso)+' at '+clock;}
  const today=()=>{const d=new Date(),part=o=>d.toLocaleDateString('en-GB',o);return part({weekday:'long'})+' '+part({day:'numeric',month:'short',year:'numeric'});};
  const subjectHref=id=>v2.href('subject/:id',{id});
  const folderPath=path=>['Subjects',...path].join(' / ');
@@ -122,7 +105,7 @@
  const V2Client=W.V2Client;
  const uuid=()=>{try{return crypto.randomUUID();}catch{return V2Client?.uuid?.()||String(Date.now());}};
  // The controls a repaint must hand focus back to, by what they are and which subject they belong to.
- const FOCUS_KEYS=['data-pin','data-v2-up','data-v2-down','data-row-menu','data-group-by','data-view','data-station','data-arrange','data-archived','data-show-all','data-home-find','data-file-in','data-file-more','data-needs-open','data-unarchive'];
+ const FOCUS_KEYS=['data-pin','data-v2-up','data-v2-down','data-row-menu','data-group-by','data-view','data-arrange','data-archived','data-show-all','data-home-find','data-file-in','data-file-more','data-needs-open','data-unarchive'];
 
  /* ======================= the screen ======================= */
  v2.screen({id:'home',title:'Home',route:'',
@@ -136,7 +119,7 @@
 </div>`,
   async mount(el,ctx){
    const root=el.querySelector('[data-home]');if(!root)return;
-   const ui={...prefs(),station:null,find:'',open:new Set(),archived:false,arrange:false,allFile:false};
+   const ui={...prefs(),find:'',open:new Set(),archived:false,arrange:false,allFile:false};
    let data=null,failed=null,loading=null,again=false,loadedAt=0,timer=0,dragId=null,dragging=false,deskStops=[],allStops=[],repaintWaiting=false;
    let dragPreview=null,needs=null,leases=[],leaseRead=0;
    const lookRoles=new Map(),lookNames=new Map();
@@ -212,11 +195,12 @@
    function applyCovers(){
     for(const node of root.querySelectorAll('.h3-card[data-id],.h3-cover[data-id],.h3-row[data-id]')){
      const url=covers.get(node.dataset.id);
-     // A card whose cover turned out not to exist loses the block kept for it.
-     if((url===''||(url===undefined&&failedCovers.has(node.dataset.id)))&&node.classList.contains('h3-card')){node.querySelector('.h3-card-pic:not(.has-img)')?.remove();continue;}
+     // A card or a row whose cover turned out not to exist loses the block kept for it.
+     if((url===''||(url===undefined&&failedCovers.has(node.dataset.id)))&&!node.classList.contains('h3-cover')){node.querySelector('.h3-card-pic:not(.has-img),.h3-row-pic:not(.has-img)')?.remove();continue;}
      if(!url)continue;
      let pic=node.querySelector('.h3-card-pic,.h3-cover-pic,.h3-row-pic');
      if(!pic&&node.classList.contains('h3-card')){node.querySelector('.h3-card-open')?.insertAdjacentHTML('afterbegin','<span class="h3-card-pic" aria-hidden="true"></span>');pic=node.querySelector('.h3-card-pic');}
+     if(!pic&&node.classList.contains('h3-row')){node.querySelector('.h3-row-open')?.insertAdjacentHTML('afterbegin','<span class="h3-row-pic" aria-hidden="true"></span>');pic=node.querySelector('.h3-row-pic');}
      if(pic&&!pic.querySelector('img')){pic.innerHTML=`<img src="${esc(url)}" alt="" loading="lazy">`;pic.hidden=false;pic.classList.add('has-img');}
     }
    }
@@ -322,7 +306,7 @@ ${more>0?`<button type="button" class="${CQ} h3-q h3-more" data-file-more>Show $
    }
    const inFolder=path=>live().filter(s=>fkey(s.place.folder)===fkey(path)).sort(byHand);
    function groups(){
-    const all=live(),rows=all.filter(s=>(!ui.station||s.station===ui.station)&&findMatch(s)),filtered=!!(ui.find||ui.station);
+    const all=live(),rows=all.filter(findMatch),filtered=!!ui.find;
     if(ui.group==='folder'){
      const out=folderList().map(f=>({key:'f:'+fkey(f.path),name:f.path[f.path.length-1],path:f.path,saved:f.saved,
       total:all.filter(s=>fkey(s.place.folder)===fkey(f.path)).length,items:rows.filter(s=>fkey(s.place.folder)===fkey(f.path)).sort(byHand)}));
@@ -339,7 +323,7 @@ ${more>0?`<button type="button" class="${CQ} h3-q h3-more" data-file-more>Show $
     const t=s=>Date.parse(s.workChangedAt||'')||0;
     return [{key:'r:',name:'Most recent first',total:all.length,items:rows.sort((a,b)=>t(b)-t(a)||byName(a,b))}];
    }
-   const canArrange=()=>ui.group==='folder'&&!ui.find&&!ui.station;
+   const canArrange=()=>ui.group==='folder'&&!ui.find;
    function folderLook(path){const looks=new Set(live().filter(s=>fkey(s.place.folder)===fkey(path)&&s.look).map(s=>s.look));return looks.size===1?[...looks][0]:null;}
 
    /* ---------- painting ---------- */
@@ -366,29 +350,45 @@ ${more>0?`<button type="button" class="${CQ} h3-q h3-more" data-file-more>Show $
     keepFocus(()=>{paintNeeds();paintDesk();paintFile();paintAll();applyCovers();});
    }
 
+   /** Needs you leads the page: the accent dot, how many wait, and the first three in full, each on its own paper with
+       its answers as buttons (the Needs you page's own item, so an answer here is the same call and the same guard).
+       One answered here keeps its place with "Change it" until he leaves Home. */
+   let asksBox=null,askCtl=null;
+   function paintNeedsHead(){
+    const head=root.querySelector('[data-needs-head]'),api=needsApi();if(!head||!askCtl||!api)return;
+    const n=askCtl.waiting().length,total=askCtl.count();
+    head.innerHTML=`${n?'<i class="h3-ndot" aria-hidden="true"></i>':''}<h2 class="h3-title" id="h3-needs-title">Needs you</h2><span>${esc(api.onlyYou(n))}</span><span class="h3-grow"></span>${total>3?`<a class="h3-see" data-needs-open href="${esc(needsHref())}">See all ${total}${icon('chev')}</a>`:''}`;
+   }
    function paintNeeds(){
-    const slot=root.querySelector('[data-home-needs]');
-    const asks=needs?.asks;
-    const carrying=asks?.length===0?carryingOn(leases):'';
-    slot.hidden=asks?.length===0&&!carrying;
-    if(!asks?.length){
+    const slot=root.querySelector('[data-home-needs]'),api=needsApi(),asks=needs?.asks;
+    if(api&&asks&&!askCtl){
+     asksBox=document.createElement('div');asksBox.className='v3-ny h3-asks';
+     askCtl=api.askList(asksBox,{signal:ctx.signal,home:true,limit:3,focusFallback:()=>root.querySelector('[data-needs-open]')||root.querySelector('[data-home-new]'),after:paintNeedsHead});
+    }
+    if(askCtl&&asks){askCtl.sync(needs);askCtl.subjects(new Map(live().map(s=>[s.id,s.title])));}
+    if(!askCtl?.count()){
+     const carrying=asks&&api?api.carryingOn(leases):'';
+     slot.hidden=!!asks&&!carrying;
      slot.innerHTML=asks?(carrying?`<p class="h3-quiet">${esc(carrying)}</p>`:''):
-      `<a class="h3-needs-link" data-needs-open href="${esc(needsHref())}"><span>Open Needs you</span>${icon('chev')}</a>`;
+      `<a class="h3-see" data-needs-open href="${esc(needsHref())}">Open Needs you${icon('chev')}</a>`;
      return;
     }
-    const tiles=asks.slice(0,3).map(askTile).join('');
-    const all=asks.length>3?`<a class="h3-needs-all" data-needs-open href="${esc(needsHref())}">All ${asks.length}${icon('chev')}</a>`:'';
-    slot.innerHTML=`<section class="h3-needs-shelf" aria-labelledby="h3-needs-title"><h2 class="h3-needs-title" id="h3-needs-title">Needs you:</h2><ul class="h3-needs-preview">${tiles}</ul>${all}</section>`;
+    slot.hidden=false;
+    if(!slot.contains(asksBox)){
+     slot.innerHTML='<section class="h3-needs" aria-labelledby="h3-needs-title"><div class="h3-sec-h" data-needs-head></div></section>';
+     slot.firstElementChild.append(asksBox);
+    }
+    askCtl.paint();
    }
 
    function card(s){
-    const who=holder(s.id),url=covers.get(s.id),next=nextOf(s);
+    const who=holder(s.id),url=covers.get(s.id),next=actionOf(s),full=[nextOf(s),s.next?.note].map(x=>String(x||'').trim()).filter((x,i,list)=>x&&x!==next&&list.indexOf(x)===i).join(' · ');
     // A card with no cover picture has no cover block at all: its name, its station and its next step. A subject that had
     // a cover last time keeps its block from first paint until the covers are read again.
     const hold=url===undefined&&remembered.has(s.id)&&!failedCovers.has(s.id);
     return `<article class="h3-card" data-id="${esc(s.id)}">
- <a class="h3-card-open" href="${esc(subjectHref(s.id))}">${url?`<span class="h3-card-pic has-img" aria-hidden="true"><img src="${esc(url)}" alt=""></span>`:hold?'<span class="h3-card-pic" aria-hidden="true"></span>':''}<b>${esc(s.title)}</b><span class="h3-st">${ring(s.ring)}${esc(s.stationName||NAME[s.station]||'')}</span>${who?`<small class="h3-held">${esc(who)} is working on it</small>`:''}</a>
- <a class="h3-card-next" href="${esc(subjectHref(s.id))}"${s.next?.note&&next&&!next.startsWith(s.next.note.trim())?` title="${esc(s.next.note)}"`:''}><span>${esc(next||'Open')}</span>${icon('right')}</a>
+ <a class="h3-card-open" href="${esc(subjectHref(s.id))}">${url?`<span class="h3-card-pic has-img" aria-hidden="true"><img src="${esc(url)}" alt=""></span>`:hold?'<span class="h3-card-pic" aria-hidden="true"></span>':''}<b title="${esc(s.title)}">${esc(s.title)}</b><span class="h3-st">${ring(s.ring)}${esc(s.stationName||NAME[s.station]||'')}</span>${who?`<small class="h3-held">${esc(who)} is working on it</small>`:''}</a>
+ <a class="h3-card-next" href="${esc(subjectHref(s.id))}"${next&&full?` title="${esc(full)}"`:''}><span>${esc(next||'Open')}</span>${icon('right')}</a>
 </article>`;
    }
    function paintDesk(){
@@ -397,12 +397,12 @@ ${more>0?`<button type="button" class="${CQ} h3-q h3-more" data-file-more>Show $
     if(!live().length){sec.hidden=true;sec.innerHTML='';return;}
     sec.hidden=false;
     if(!items.length){sec.innerHTML=`<div class="h3-sec-h"><h2 class="h3-title" id="h3-desk-h">On your desk</h2></div><p class="h3-quiet">Nothing on your desk yet.</p>`;return;}
-    sec.innerHTML=`<div class="h3-sec-h"><h2 class="h3-title" id="h3-desk-h">On your desk</h2><span>${items.length} · what you are working on now. Drag to reorder.</span></div><div class="h3-cards" data-home-cards>${items.map(card).join('')}</div>`;
+    sec.innerHTML=`<div class="h3-sec-h"><h2 class="h3-title" id="h3-desk-h">On your desk</h2><span>${plural(items.length,'subject')} you are working on now. Drag to reorder.</span></div><div class="h3-cards" data-home-cards>${items.map(card).join('')}</div>`;
     const box=sec.querySelector('[data-home-cards]');
     deskStops.push(v2.ui.reorder(box,{item:'.h3-card',label:el=>el.querySelector('b')?.textContent||'Subject',
      // The order is read from the screen at the press, not from what was painted earlier.
      onMove:()=>queueOrder('desk',[...box.querySelectorAll(':scope>.h3-card')].map(x=>x.dataset.id))}));
-    // The footer is one bar: the next step, and Move up and Move down beside it when they fit, under it when they do not.
+    // The footer is one bar on one line: the next step, then Move up and Move down.
     for(const c of box.querySelectorAll(':scope>.h3-card')){
      const bar=c.querySelector(':scope>.v2-move'),next=c.querySelector(':scope>.h3-card-next');if(!bar||!next)continue;
      const btns=document.createElement('span');btns.className='h3-move-btns';btns.append(...bar.querySelectorAll('button'));bar.prepend(next);bar.append(btns);
@@ -410,9 +410,12 @@ ${more>0?`<button type="button" class="${CQ} h3-q h3-more" data-file-more>Show $
    }
 
    const tagsOf=s=>{const tags=s.place.tags||[],extra=tags.length-TAGS_SHOWN;return `<span class="h3-tags">${tags.slice(0,TAGS_SHOWN).map(t=>`<i title="${esc(t)}">${esc(t)}</i>`).join('')}${extra>0?`<i class="h3-tag-more" title="${esc(tags.slice(TAGS_SHOWN).join(', '))}">+${extra}</i>`:''}</span>`;};
-   const pinBtn=s=>{const on=!!s.place.pinnedAt;return `<button type="button" class="${CI} h3-q h3-ic h3-pin" data-pin="${esc(s.id)}" aria-pressed="${on}" aria-label="${on?'Take off your desk':'Put on your desk'}: ${esc(s.title)}" title="${on?'On your desk':'Put on your desk'}">${PIN}</button>`;};
+   // The pin is Home's own quiet icon button (not the kit's): pressed, it is the main tone with no fill, as approved.
+   const pinBtn=s=>{const on=!!s.place.pinnedAt;return `<button type="button" class="h3-q h3-ic h3-pin" data-pin="${esc(s.id)}" aria-pressed="${on}" aria-label="${on?'Take off your desk':'Put on your desk'}: ${esc(s.title)}" title="${on?'On your desk':'Put on your desk'}">${PIN}</button>`;};
    const menuBtn=s=>`<button type="button" class="${CI} h3-q h3-ic h3-rowmenu" data-row-menu="${esc(s.id)}" aria-label="Move or archive: ${esc(s.title)}" title="Move or archive">${MORE}</button>`;
-   const rowPic=s=>{const url=covers.get(s.id);return `<span class="h3-row-pic${url?' has-img':''}" aria-hidden="true">${url?`<img src="${esc(url)}" alt="" draggable="false">`:''}</span>`;};
+   // A row shows a cover only when its subject has one: no empty square. A desk subject that had one last time keeps
+   // its place until the covers are read again, as its card does.
+   const rowPic=s=>{const url=covers.get(s.id),hold=url===undefined&&remembered.has(s.id)&&!failedCovers.has(s.id)&&!!s.place?.pinnedAt;return url||hold?`<span class="h3-row-pic${url?' has-img':''}" aria-hidden="true">${url?`<img src="${esc(url)}" alt="" draggable="false">`:''}</span>`:'';};
    function row(s){
     const who=holder(s.id),keys=canArrange()?' aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"':'';
     return `<li class="h3-row" data-id="${esc(s.id)}">
@@ -422,26 +425,28 @@ ${more>0?`<button type="button" class="${CQ} h3-q h3-more" data-file-more>Show $
    }
    const cover=s=>{const url=covers.get(s.id);return `<li class="h3-cover" data-id="${esc(s.id)}"><a href="${esc(subjectHref(s.id))}"><span class="h3-cover-pic${url?' has-img':''}" aria-hidden="true"${url?'':' hidden'}>${url?`<img src="${esc(url)}" alt="">`:''}</span><b>${esc(s.title)}</b><span class="h3-st">${ring(s.ring)}${esc(s.stationName||NAME[s.station]||'')}</span></a>${menuBtn(s)}${pinBtn(s)}</li>`;};
    function stationCounts(){const c={};for(const s of live())c[s.station]=(c[s.station]||0)+1;return c;}
+   /** "29 subjects: 6 in Gather, 13 in Research, 10 in Create": one quiet sentence, the stations that hold any, in order. */
+   function standingLine(){const c=stationCounts(),parts=STATIONS.filter(st=>c[st.id]).map(st=>`${c[st.id]} in ${st.name}`),n=live().length;return plural(n,'subject')+(n&&parts.length?': '+parts.join(', '):'');}
 
    function paintAll(){
     const sec=root.querySelector('[data-home-all]'),all=live(),archived=(data.subjects||[]).filter(s=>s.archived);
     allStops.forEach(f=>f());allStops=[];
-    const counts=stationCounts(),gs=all.length?groups():[],arrange=canArrange();
+    const gs=all.length?groups():[],arrange=canArrange();
     const list=gs.map(g=>{
      const cut=ui.find||ui.open.has(g.key)?Infinity:ui.view==='covers'?12:CUT[ui.group],items=g.items.slice(0,cut),more=g.items.length-items.length,folder=ui.group==='folder'&&!g.loose;
-     const count=!g.items.length?'Empty':ui.find||ui.station?`${g.items.length} of ${g.total}`:g.total;
+     const count=!g.items.length?'Empty':ui.find?`${g.items.length} of ${g.total}`:g.total;
      const head=`<header${ui.group==='folder'?` data-drop-folder`:''}>${folder&&g.saved?'<i class="h3-grip" aria-hidden="true"></i>':''}${folder?folderDot(g.path):''}<h3 class="h3-title">${esc(g.name)}</h3><span>${esc(count)}</span>${folder?`<small class="h3-path" title="A real folder">${esc(folderPath(g.path))}</small>`:''}</header>`;
      const body=!items.length?'':ui.view==='covers'?`<ul class="h3-covers" data-group="${esc(g.key)}">${items.map(cover).join('')}</ul>`:`<ul class="h3-rows" data-group="${esc(g.key)}">${items.map(row).join('')}</ul>`;
      return `<section class="h3-group${items.length?'':' h3-empty-folder'}" data-key="${esc(g.key)}"${folder&&g.saved?' data-saved':''}${g.path?` data-path="${esc(JSON.stringify(g.path))}"`:''}>${head}${body}${more>0?`<button type="button" class="${CQ} h3-q h3-more" data-show-all="${esc(g.key)}">Show all ${g.items.length}${icon('chev')}</button>`:''}</section>`;
     }).join('');
     const empty=!all.length?`<div class="h3-empty"><p>${archived.length?'Every subject is archived.':'No subjects yet.'}</p><button type="button" class="${CB} h3-btn" data-home-new>${icon('plus')}New subject</button></div>`
-     :!gs.length?`<p class="h3-quiet">No subject matches${ui.find?` "${esc(ui.find)}"`:''}${ui.station?' in '+esc(NAME[ui.station]):''}.</p>`:'';
+     :!gs.length?`<p class="h3-quiet">No subject matches${ui.find?` "${esc(ui.find)}"`:''}.</p>`:'';
     const archive=archived.length?`<div class="h3-archived"><button type="button" class="${CQ} h3-q" data-archived aria-expanded="${ui.archived}">${ui.archived?'Hide archived':'Archived'} · ${archived.length}</button>${ui.archived?`<ul class="h3-rows">${archived.sort(byName).map(s=>`<li class="h3-row" data-id="${esc(s.id)}"><a class="h3-row-open" href="${esc(subjectHref(s.id))}">${rowPic(s)}<b>${esc(s.title)}</b>${tagsOf(s)}<span class="h3-st">${ring(s.ring)}${esc(s.stationName||NAME[s.station]||'')}</span><span class="h3-next"></span>${workDate(s.workChangedAt)}</a><button type="button" class="${CQ} h3-q h3-unarchive" data-unarchive="${esc(s.id)}">Put back</button></li>`).join('')}</ul>`:''}</div>`:'';
-    sec.innerHTML=`<div class="h3-sec-h"><h2 class="h3-title" id="h3-all-h">Everything</h2><span>${plural(all.length,'subject')}</span>${all.length?`<label class="h3-find"><span class="h3-sr">Find a subject</span>${icon('search')}<input type="search" data-home-find placeholder="Find a subject" value="${esc(ui.find)}" autocomplete="off"></label>`:''}</div>
+    sec.innerHTML=`<div class="h3-sec-h"><h2 class="h3-title" id="h3-all-h">Everything</h2><span>${esc(standingLine())}</span></div>
 ${all.length?`<div class="h3-tools">
  <div class="h3-seg" role="group" aria-label="Group">${GROUPS.map(([k,l])=>`<button type="button" class="h3-nav" data-group-by="${k}" aria-pressed="${ui.group===k}">${l}</button>`).join('')}</div>
- <div class="h3-chips" role="group" aria-label="Show one station">${STATIONS.map(st=>`<button type="button" class="h3-nav" data-station="${st.id}" aria-pressed="${ui.station===st.id}">${st.name}<small>${counts[st.id]||0}</small></button>`).join('')}</div>
  <span class="h3-grow"></span>
+ <label class="h3-find"><span class="h3-sr">Find a subject</span>${icon('search')}<input type="search" data-home-find placeholder="Find a subject" value="${esc(ui.find)}" autocomplete="off"></label>
   <div class="h3-seg" role="group" aria-label="View">${[['rows','Rows'],['covers','Covers']].map(([k,l])=>`<button type="button" class="h3-nav" data-view="${k}" aria-pressed="${ui.view===k}">${l}</button>`).join('')}</div>
 </div>`:''}
 ${empty}<div class="h3-groups" data-home-groups>${list}</div>
@@ -573,7 +578,6 @@ ${all.length&&ui.group==='folder'?`<div class="h3-foot"><button type="button" cl
     if(t.matches('[data-home-retry]')){t.disabled=true;t.textContent='Reading again…';void v2.needs.refresh();void readLeases();return void load();}
     if(t.dataset.groupBy){ui.group=t.dataset.groupBy;ui.open.clear();if(ui.group!=='folder')ui.arrange=false;keepPrefs(ui);return keepFocus(paintAll);}
     if(t.dataset.view){ui.view=t.dataset.view;keepPrefs(ui);return keepFocus(()=>{paintAll();applyCovers();});}
-    if(t.dataset.station){const id=t.dataset.station;ui.station=ui.station===id?null:id;return keepFocus(()=>{paintAll();applyCovers();});}
     if(t.dataset.showAll){ui.open.add(t.dataset.showAll);return paintAll();}
     if(t.hasAttribute('data-arrange')){ui.arrange=!ui.arrange;return keepFocus(paintAll);}
     if(t.hasAttribute('data-archived')){ui.archived=!ui.archived;return keepFocus(paintAll);}
@@ -632,107 +636,5 @@ ${all.length&&ui.group==='folder'?`<div class="h3-foot"><button type="button" cl
    await load();
   },
   unmount(el,ctx){ctx.homeStop?.();void v2.desk.use(null);},
- });
-
- function carryingOn(leases){
-  const working=new Map();
-  for(const l of leases||[])if(String(l.actor||'').startsWith('agent:')&&Date.parse(l.expiresAt||0)>Date.now()){
-   const name=v2.actorName(l.actor);working.set(name,(working.get(name)||0)+1);
-  }
-  return [...working].map(([name,count])=>`${name} is carrying on with ${plural(count,'thing')} by itself.`).join(' ');
- }
-
- v2.screen({id:'needs',title:'Needs you',route:'needs-you',
-  render:()=>`<div class="v2-page v3-home h3-review"><header><div><a class="h3-back" href="${esc(v2.href())}">${icon('back')}Home</a><h1 class="h3-title" tabindex="-1">Needs you</h1></div></header><div class="h3-needs" data-needs-list><p class="h3-quiet" role="status">Reading what needs you…</p></div></div>`,
-  async mount(el,ctx){
-   const root=el.querySelector('.h3-review'),slot=root.querySelector('[data-needs-list]');
-   const answeredHere=new Map(),changing=new Set(),saving=new Set(),askOrder=[],askBook=new Map();
-   let leases=[],failed=false,loading=false,again=false;
-   let requestedAsk=ctx.query.ask;
-   /** The questions waiting, in the order they first appeared. One answered here keeps its place; one that is gone from
-       the list because something else settled it drops out. */
-   function syncAsks(needs){
-    const fresh=new Map((needs.asks||[]).filter(a=>a.status==='open'||a.status==='defaulted').map(a=>[a.id,a]));
-    for(const [id,a] of fresh){askBook.set(id,a);if(!askOrder.includes(id))askOrder.push(id);}
-    for(let i=askOrder.length-1;i>=0;i--){const id=askOrder[i];if(!fresh.has(id)&&!answeredHere.has(id)&&!changing.has(id)&&!saving.has(id)){askOrder.splice(i,1);askBook.delete(id);}}
-   }
-   function paintNeeds(){
-    const human=v2.isHuman(),shown=askOrder.map(id=>askBook.get(id)).filter(Boolean);
-    const steer=shown.filter(a=>a.status==='open'&&a.band==='steer'&&a.default&&!answeredHere.has(a.id)).length;
-    const carrying=[carryingOn(leases),steer?`${plural(steer,'question')} will take ${steer===1?'its':'their'} default unless you choose.`:''].filter(Boolean).join(' ');
-    const rows=shown.map(a=>{
-     const off=human?(saving.has(a.id)?' disabled':''):' disabled title="Only Adrian answers these."';
-     const done=answeredHere.get(a.id)||(a.status==='defaulted'?{choice:a.resolution?.choice||a.default,auto:true}:null);
-     const about=a.about?`<small class="h3-about">${esc(a.about)}</small>`:'';
-     if(done&&!changing.has(a.id))return `<li class="ok" data-ask="${esc(a.id)}" tabindex="-1">${icon('check')}<p><span class="h3-state">${done.auto?'Applied by default':'Answered'}</span><b>${esc(a.question)}</b>${about}<span class="h3-said">${esc(done.choice||done.text||'')}</span></p><span class="h3-acts"><button type="button" class="${CQ} h3-q" data-ask-change="${esc(a.id)}"${off}>Change it</button></span></li>`;
-     const recording=isRecordingAsk(a);
-     const link=askLinks(a).map(({href,label})=>`<a class="h3-act" href="${esc(href)}">${esc(label)}${icon('right')}</a>`).join('');
-     const current=done?.choice;
-     const choices=recording?'':(a.choices||[]).map(c=>`<button type="button" class="${CB} h3-btn" data-ask-id="${esc(a.id)}" data-ask-choice="${esc(c)}"${current===c?' aria-pressed="true"':''}${off}>${esc(c)}${a.default===c&&!current?'<small>default</small>':''}</button>`).join('');
-     const due=a.band==='steer'&&a.applyAt&&a.status==='open'?`<span class="h3-due">Takes its default ${esc(dueAt(a.applyAt))} unless you choose.</span>`:'';
-     return `<li data-ask="${esc(a.id)}" tabindex="-1"><p><b>${esc(a.question)}</b>${about}${due}</p>${choices||link?`<span class="h3-acts">${choices}${link}</span>`:''}</li>`;
-    }).join('');
-    const active=document.activeElement,focused=slot.contains(active)?active:null;
-    slot.innerHTML=`${failed?`<div><p class="h3-quiet" role="status">The list could not be read.</p><button type="button" class="${CB} h3-btn" data-ask-retry>Try again</button></div>`:''}${rows?`<ul>${rows}</ul>`:(failed?'':'<p class="h3-quiet">Nothing needs you right now.</p>')}${carrying?`<p class="h3-quiet">${esc(carrying)}</p>`:''}${rows&&!human?'<p class="h3-quiet h3-reason">Only Adrian answers these.</p>':''}`;
-    if(focused?.isConnected===false){
-     const id=focused.closest('[data-ask]')?.dataset.ask;
-     const next=[...slot.querySelectorAll('[data-ask] button:not(:disabled),[data-ask] a')].find(b=>
-      b.closest('[data-ask]').dataset.ask===id&&b.dataset.askChoice===focused.dataset.askChoice&&
-      b.dataset.askChange===focused.dataset.askChange&&b.getAttribute('href')===focused.getAttribute('href'));
-     const row=focused.matches('[data-ask]')?findAsk(id):null;
-     (next||row||root.querySelector('h1')).focus({preventScroll:true});
-    }
-   }
-   function findAsk(id){
-    return [...slot.querySelectorAll('[data-ask]')].find(row=>row.dataset.ask===id);
-   }
-   async function answer(id,choice){
-    if(!v2.isHuman()||!askBook.has(id)||saving.has(id))return;
-    saving.add(id);
-    for(const b of root.querySelectorAll('[data-ask] button'))if(b.closest('[data-ask]').dataset.ask===id)b.disabled=true;
-    try{const saved=await v2.call('needs-you.answer',{id,choice});answeredHere.set(id,{choice:saved?.resolution?.choice||choice});changing.delete(id);
-     if(ctx.signal.aborted)return;
-     if(saved?.id===id)askBook.set(id,saved);saving.delete(id);paintNeeds();
-     [...root.querySelectorAll('[data-ask-change]')].find(b=>b.dataset.askChange===id)?.focus({preventScroll:true});v2.needs.refresh();}
-    catch(error){if(!ctx.signal.aborted)v2.ui.say(error.message,{tone:'bad'});}
-    finally{saving.delete(id);if(!ctx.signal.aborted)for(const b of root.querySelectorAll('[data-ask] button'))if(b.closest('[data-ask]').dataset.ask===id)b.disabled=false;}
-   }
-
-   async function load(){
-    if(loading){again=true;return;}
-    loading=true;
-    try{
-     const [needs,work]=await Promise.all([readNeeds(),readLeases()]);
-     if(ctx.signal.aborted)return;
-     syncAsks(needs);leases=work?.leases||[];failed=false;
-    }catch{failed=true;}
-    finally{loading=false;}
-    if(ctx.signal.aborted)return;
-    paintNeeds();
-    if(requestedAsk&&!failed){
-     const row=findAsk(requestedAsk);
-     requestedAsk=null;
-     if(row&&(document.activeElement===el||document.activeElement===document.body)){
-      row.focus({preventScroll:true});
-      row.scrollIntoView?.({block:'nearest'});
-     }
-    }
-    if(again){again=false;await load();}
-   }
-   root.addEventListener('click',e=>{
-    const t=e.target.closest?.('button');
-    if(!t||t.disabled)return;
-    if(t.hasAttribute('data-ask-retry')){t.disabled=true;void load();}
-    if(t.dataset.askChoice)return void answer(t.dataset.askId,t.dataset.askChoice);
-    if(t.dataset.askChange&&v2.isHuman()){
-     const id=t.dataset.askChange;changing.add(id);paintNeeds();
-     [...root.querySelectorAll('[data-ask-choice]')].find(b=>b.dataset.askId===id)?.focus();
-    }
-   });
-   ctx.on({kinds:['needs-you*','lease*']},e=>{if(!e?.reset)void load();});
-   ctx.on({},e=>{if(e?.reset&&!loading)void load();});
-   ctx.setAdvanced({section:'home'});
-   await load();
-  }
  });
 })(window.v2);
