@@ -256,6 +256,6 @@
   ctx.on({kinds:['subject-lines*','transcript*','recordings*','study-draft.capture-sources*']},changed);
   function leaveWords(){clearTimeout(later);doc.removeEventListener('selectionchange',note);on=null;for(const a of audio.values()){a.pause();a.removeAttribute('src');}audio.clear();}
   ctx.signal.addEventListener?.('abort',leaveWords,{once:true});
-  return {paintSources:paint,loadSources:load,showSources:show,toggleSources:toggle,sourcesRemembered:remembered,takeTies:take,lookQuotes:look,hasQuotes:()=>links.length>0,quotesIn:rid=>marks.get(rid)||[],pressQuote,placing:()=>!!st.placing,hearQuotes:hear,place,leaveWords,playing:()=>on?.key||null};
+  return {settle,paintSources:paint,loadSources:load,showSources:show,toggleSources:toggle,sourcesRemembered:remembered,takeTies:take,lookQuotes:look,hasQuotes:()=>links.length>0,quotesIn:rid=>marks.get(rid)||[],pressQuote,placing:()=>!!st.placing,hearQuotes:hear,place,leaveWords,playing:()=>on?.key||null};
  };
 })(typeof window!=='undefined'?window:globalThis);

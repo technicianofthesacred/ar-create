@@ -24,7 +24,7 @@
     if(!st.bindingId)return;
     try{
      const list=await v2.call('study-ai.requests',scope());if(ctx.signal.aborted)return;
-     const items=list.items||[],pending=items.filter(i=>i.status==='pending'&&!i.stale);
+     const items=list.items||[];await W.takeLooks?.(items);const pending=items.filter(i=>i.status==='pending'&&!i.stale);
      const reviews=await Promise.all(pending.map(i=>v2.call('study-ai.review',{...scope(),requestId:i.id}).catch(()=>null)));
      if(ctx.signal.aborted)return;
      st.props=pending.map((i,k)=>reviews[k]&&reviews[k].status==='pending'&&!reviews[k].stale?proposalView(i,reviews[k]):null).filter(Boolean);
@@ -47,11 +47,13 @@
    const markedOf=p=>new Set(Object.keys(reading(p).marks).filter(k=>reading(p).marks[k]));
    function paintNotes(){
     const box=$('[data-wr-text]');if(!box)return;
-    const live=doc.activeElement?.dataset?.rt?{p:doc.activeElement.dataset.rt,r:doc.activeElement.dataset.rid,a:doc.activeElement.selectionStart,b:doc.activeElement.selectionEnd}:null;
+    const asking=W.heldOpinion?.(),live=doc.activeElement?.dataset?.rt?{p:doc.activeElement.dataset.rt,r:doc.activeElement.dataset.rid,a:doc.activeElement.selectionStart,b:doc.activeElement.selectionEnd}:null;
     box.querySelectorAll('.wr-drafts').forEach(n=>{n.innerHTML='';});box.querySelectorAll('.wr-margin').forEach(n=>{n.innerHTML='';});
     const loose=$('[data-wr-loose]');let looseHTML='';
     st.props.forEach((p,k)=>{
      const n=k+1,by=v2.actorName(p.by||'agent:'),shown=p.replacements.filter(r=>box.querySelector(`[data-row="${CSS.escape(r.id)}"]`)),off=markedOf(p),rd=p.reads?reading(p):null;
+     // New words for one paragraph stand beside it, with his (write-ask.js).
+     if(shown.length&&W.isOpinion?.(p)){const row=box.querySelector(`[data-row="${CSS.escape(shown[0].id)}"]`),ed=row.querySelector('[data-ed]');row.querySelector('.wr-margin').insertAdjacentHTML('beforeend',W.opinionHTML(p,by,ed?ed.value:row.textContent));return;}
      for(const r of shown){
       const row=box.querySelector(`[data-row="${CSS.escape(r.id)}"]`),left=off.has(r.id);
       const mark=p.reads&&st.human&&p.replacements.length>1?`<button type="button" class="wr-mark" data-act="mark" data-id="${esc(p.id)}" data-rid="${esc(r.id)}" aria-pressed="${left}">Not me</button>`:'';
@@ -67,6 +69,7 @@
     box.querySelectorAll('textarea.wr-dt').forEach(fit);
     if(live){const t=box.querySelector(`[data-rt="${CSS.escape(live.p)}"][data-rid="${CSS.escape(live.r)}"]`);if(t){t.focus({preventScroll:true});try{t.setSelectionRange(live.a,live.b);}catch{}}}
     if(loose)loose.innerHTML=looseHTML+(st.dropped?`<p class="wr-dim wr-stale">${esc(st.dropped===1?'A suggestion was set aside because the words changed after it was made.':st.dropped+' suggestions were set aside because the words changed after they were made.')}</p>`:'');
+    W.paintOpinions?.(asking);
     W.paintConflict?.();// two versions, or words kept on the device, stand in the margin too
    }
    function noteHTML(p,n,by){
@@ -107,6 +110,7 @@
       if(Array.isArray(result?.projection)&&!dirty())adopt(result);else adopt(await readDraft());
       forgetReading(rid);
       const entry=(st.base.history||[]).find(h=>h.operationId===operationId&&h.canUndo);
+      if(entry&&W.isOpinion?.(prop))st.saves.set(operationId,{count:1});// one paragraph: Undo in the bar takes it back at once
       const said=kind==='finish'&&edited?'Changed to your words.':`Changed to ${who}’s words.`;
       if(entry)v2.ui.undo(said,()=>W.undoOp(operationId));else say(said,'good');
      }else if(kind==='leave'){await leaveOut(prop,operationId);return;}

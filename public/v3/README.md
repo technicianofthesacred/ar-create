@@ -146,6 +146,15 @@ typed in a passage is saved before it is kept. The app's command `subject-lines`
 corrected line says so and shows what it said before, and one whose transcript can no longer be followed keeps his words and says
 why. A line let go in the list stays in its place until he leaves, so it can be kept again. An assistant reads, and has no press.
 
+**A second opinion on a passage.** `screens/write-ask.js`, part of Write. With his cursor in a paragraph, "Ask" opens a small
+panel beside it: "Tighter", "A stronger opening", or his own sentence. One press sends that one paragraph (with the page it is in,
+to read) to his own Codex through `study-ai.prepare` and `study-ai.run`, and he goes on writing. The answer stands beside his words,
+new words marked in it and what it leaves out marked in his paragraph, painted over them (the browser's Highlight API), never put in
+them. Nothing changes until "Use this"; one Undo takes it back; "Leave it" leaves all as it was; "Change it first" makes the words
+his before they go in. A request for named paragraphs stands while he edits elsewhere, and is set aside if he changes that
+paragraph (`targetsStand` in `runtime/services/study-mcp-bridge.mjs`). An assistant has no Ask. Tests never start Codex:
+`tests/v3-write-ask.test.mjs`, `tests/v3-write-ask.browser.mjs` and `tests/native-editorial-intents.test.mjs`.
+
 **Finished means out.** `screens/subject-out.js` and `subject-out.css` hold the page where he says a piece is out, and the settled
 card that ends the subject's page: "Published 15 December" and where it went. The app posts and publishes nothing; "It is out" keeps
 a record he can take back (`runtime/services/subject-out.mjs`, `data/subject-out`). There is one record of "published": a Magazine
