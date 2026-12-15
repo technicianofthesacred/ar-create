@@ -78,14 +78,16 @@ html:has(.v2-page.wr){--wr-band:var(--v3-band)}
 .wr .wr-sheet{padding:56px 20px 120px;display:grid;grid-template-columns:minmax(0,700px) 300px;column-gap:28px;justify-content:center;align-content:start;min-width:0}
 .wr .wr-sheet>*{grid-column:1;min-width:0}
 .wr .wr-sheet>.wr-text{grid-column:1/-1}
-.wr .wr-title{font:600 var(--size-card-title)/var(--lh-snug) var(--font-ui);margin:0 0 24px;overflow-wrap:anywhere}
+.wr .wr-title{font:700 var(--size-page-title)/var(--lh-tight) var(--font-words);margin:0 0 24px;overflow-wrap:anywhere}
 .wr .wr-text{display:grid;grid-template-columns:subgrid;row-gap:0;min-width:0}
 .wr .wr-row{display:grid;grid-column:1/-1;grid-template-columns:subgrid;align-items:start;min-width:0}
 .wr .wr-main{min-width:0;position:relative}
 /* his place in the page is a short bar in the margin, so the box itself sits exactly on the text column */
 .wr .wr-main:focus-within::before{content:'';position:absolute;left:-12px;top:0;bottom:22px;width:2px;background:var(--v2-br)}
 .wr .wr-main:has(.wr-ed[readonly])::before{display:none}
-.wr .wr-ed{display:block;box-sizing:border-box;width:100%;margin:0 0 22px;padding:0;color:var(--fg-main);font:400 var(--size-card-title)/var(--lh-page) var(--font-ui);resize:none;overflow:hidden;min-height:0;overflow-wrap:anywhere;white-space:pre-wrap}
+/* A Magazine story is written here too, so its words and its title are in the face his words have. */
+.wr .wr-text :is(.rd-p,.rd-h,.rd-q),.wr .wr-text :is(.wr-lock,.wr-draft,.wr-dt){font-family:var(--font-words)}
+.wr .wr-ed{display:block;box-sizing:border-box;width:100%;margin:0 0 22px;padding:0;color:var(--fg-main);font:400 var(--size-card-title)/var(--lh-page) var(--font-words);resize:none;overflow:hidden;min-height:0;overflow-wrap:anywhere;white-space:pre-wrap}
 /* The Graphite field look would put a box round every paragraph. This layer comes before it, so these win. */
 @layer v2-controls{
  .wr .wr-ed{border:0!important;border-radius:0!important;background:transparent!important;background-color:transparent!important;box-shadow:none!important;color:var(--fg-main)!important;min-height:0!important;font-weight:400!important;outline:0!important}

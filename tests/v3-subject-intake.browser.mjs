@@ -140,7 +140,7 @@ await check('two presses from ready to in use, and Check finds a quote in it wit
   assert.equal((await run()).status, 'held', 'before, Check has nothing to look in');
   await p.getByRole('button', {name: 'Read the transcript'}).click(); await reader(p); assert.deepEqual(await p.locator('[data-tr=name]').allInnerTexts(), ['Speaker 1', 'Speaker 2']);
   await p.getByRole('button', {name: 'Use this transcript'}).click(); await shut(p);
-  await p.waitForFunction(() => /48 minutes, two voices\. In use\./.test(document.querySelector('[data-in-done]').textContent)); assert.ok(await p.locator('[data-in-now]').isHidden());
+  await p.waitForFunction(() => /48 minutes, two voices\. In use\./.test(document.querySelector('[data-in-done]').textContent)); assert.match(await p.locator('[data-in-now] h2').textContent(), /^(?!The transcript)/, 'the next thing is another step');
   const after = await run(); assert.equal(after.status, 'checked', JSON.stringify(after.issues)); assert.deepEqual(errors, []); await ctx.close();
 });
 await check('a wrong word is typed over and undone, a voice is named in place, and a later change asks for his press again', async () => {
@@ -175,6 +175,28 @@ await check('the reading page fits a phone, with every control at least 44, and 
     if (width === 390) assert.deepEqual(await p.locator('.subj-tr button:visible').evaluateAll(all => all.map(b => [b.textContent, Math.round(b.getBoundingClientRect().height)]).filter(x => x[1] < 44)), []);
     if (width === 700) await p.keyboard.press('Escape'); else await p.getByRole('button', {name: 'Back to Two presses'}).click(); await shut(p); await ctx.close();
   }
+});
+await check('a line no voice was given is given one from its name, and the words under a name stay where they are', async () => {
+  engine.say({segments: [{start: 0, end: 4, speaker: 's1', text: 'The straw goes on twenty days before we pick.'}, {start: 4.4, end: 7, speaker: null, text: 'And if the rain comes early?'}, {start: 7.4, end: 12, speaker: 's2', text: 'Then we wait.'}]});
+  const {p, ctx, cdp, errors} = await open(await subject('No voice')); await drop(cdp, [hum('No voice on one line.wav')]); await p.getByRole('button', {name: 'Read the transcript'}).click({timeout: 30000}); await reader(p);
+  const line = p.locator('.subj-tr-row', {hasText: 'And if the rain'}); assert.ok(await line.locator('.subj-tr-who.none').isVisible()); await line.getByRole('button', {name: 'Speaker 2'}).click();
+  await p.waitForFunction(() => !document.querySelector('.subj-tr-who.none')); assert.equal(await line.locator('[data-tr=name]').innerText(), 'Speaker 2'); await p.reload(); await p.waitForSelector('.subj-in:not([hidden]) [data-in-body] button'); await p.getByRole('button', {name: 'Read the transcript'}).click(); await reader(p);
+  assert.equal(await line.locator('[data-tr=name]').innerText(), 'Speaker 2', 'it was kept'); assert.equal(await p.locator('.subj-tr-who.none').count(), 0);
+  const words = p.locator('[data-tr-words]').first(), before = (await words.boundingBox()).y; await p.getByRole('button', {name: 'Speaker 1'}).first().click(); const box = await p.locator('.subj-tr-who input').boundingBox(), after = (await words.boundingBox()).y;
+  assert.equal(after, before, 'the words moved'); assert.ok(after - (box.y + box.height) >= 4, 'the box touches the words'); assert.deepEqual(errors, []); await ctx.close();
+});
+/** The page as he sees it: filled buttons, warm edges, controls. */
+const weighed = p => p.evaluate(() => {const i = document.createElement('i'); document.body.append(i); const col = v => {i.style.color = v; return getComputedStyle(i).color;}, ink = col('var(--ink)'), edge = col('var(--edge-accent)'); const all = [...document.querySelectorAll('.subj *')].filter(n => n.getClientRects().length && getComputedStyle(n).visibility !== 'hidden'), out = {filled: all.filter(n => n.matches('a,button') && getComputedStyle(n).backgroundColor === ink).map(n => n.textContent), edges: all.filter(n => parseFloat(getComputedStyle(n).borderTopWidth) && getComputedStyle(n).borderTopColor === edge).length, controls: all.filter(n => n.matches('a[href],button,input,select,textarea')).length}; i.remove(); return out;});
+await check('a subject with a form: one thing needs him, with one filled button; a step opens over the page and Back returns to it', async () => {
+  const id = await subject('One next thing'), {p, ctx, cdp, errors} = await open(id);
+  assert.deepEqual(await weighed(p).then(w => [w.filled, w.edges]), [['Choose files'], 1], 'a new subject asks for his files');
+  await drop(cdp, [note]); await tally(p, 'Ready'); const scope = await scopeOf(id); await post('/api/study-draft/save', {...scope, expected: (await get('/api/study-draft/read' + query(scope))).expected, operationId: randomUUID(), operations: [{kind: 'insert', id: randomUUID(), beforeId: null, raw: 'The rows are dark by May.\n'}]});
+  await p.reload(); await p.waitForSelector('[data-in-now]:not([hidden])'); await p.locator('[data-in-then] [data-in=form]').click(); assert.doesNotMatch(await p.locator('dialog[open]').innerText(), /Not built/); await p.locator('dialog[open] button', {hasText: 'Article'}).first().click();
+  await p.waitForFunction(() => /What it will be\s*Article/.test(document.querySelector('[data-in-done]')?.textContent || ''), null, {timeout: 20000}); await p.waitForTimeout(800);
+  const w = await weighed(p); assert.equal(w.filled.length, 1, JSON.stringify(w)); assert.equal(w.edges, 1); assert.ok(w.controls < 20, String(w.controls)); await clean(p);
+  assert.equal(await p.locator('.subj-steps:visible,.subj-head:visible').count(), 0, 'no rail and no second header');
+  const then = p.locator('[data-in-then] [data-step=facts]'); await then.click(); await p.waitForSelector('.subj-step.zoomed'); assert.ok(await p.locator('.subj-in').evaluate(n => n.inert)); await clean(p);
+  await p.keyboard.press('Escape'); await p.waitForSelector('.subj-step.zoomed', {state: 'detached'}); assert.equal(await p.evaluate(() => document.activeElement.dataset.step), 'facts', 'and the focus is where he left it'); assert.deepEqual(errors, []); await ctx.close();
 });
 await check('with less motion asked for, nothing slides', async () => {
   engine.say({mode: 'hold', chunks: 0}); const {p, ctx, cdp} = await open(await subject('Still'), {reducedMotion: 'reduce'}); await drop(cdp, [talk]);

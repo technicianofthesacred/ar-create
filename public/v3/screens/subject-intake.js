@@ -1,4 +1,5 @@
-/* A subject before it has a form: everything he has, one card, and what each thing is doing. Files are dropped anywhere
+/* A subject's page: everything he has, one card, and what each thing is doing; then what is done, the one thing that needs
+   him, and the rest in a line (which step is which is decided in subject-steps.js). Files are dropped anywhere
    on the page (or chosen, recorded, pasted) and worked on without another press; a row says in plain words where each one
    is. Two halves, as in /v2/screens/subject.js, which mounts this: the pure half turns the records into rows and words (it
    also runs under node --test, tests/v3-subject-intake.test.mjs); the second half draws and listens.
@@ -198,7 +199,9 @@
  const sign=type=>`<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">${PATHS[type]||PATHS.other}</svg>`;
  const THUMBS=6;
  /** deps: v2, page, signal, id, standing(), items() (null until read), jobs(), stage(job) (where a transcript stands: read,
-     use, done or unknown), look(job), again(keys), refresh(), openStep(id), readTranscript(job), useTranscript(job), addForm(). */
+     use, done or unknown), look(job), again(keys), refresh(), openStep(id), readTranscript(job), useTranscript(job), addForm(); and for its steps:
+     steps() {form, steps, forms, apart, o: what subject-steps.js asks for}, href(step) (a step with a screen of its own),
+     settled() (the records the steps are told from have been read), magazine() (where a story's own place is, or null). */
  function create(deps){
   const {v2,page,signal,id}=deps,esc=v2.ui.esc,store=storeFor(id);
   const coss=o=>{try{return root.coss.button(o);}catch{return '';}},PRI=coss({variant:'default',size:'sm'}),SEC=coss({variant:'outline',size:'sm'}),QUIET=coss({variant:'ghost',size:'sm'});
@@ -208,20 +211,21 @@
     <div data-in-body></div>
     <form class="subj-in-word" data-in-form hidden><label for="subj-in-text">Paste a link, or write a note</label><textarea id="subj-in-text" rows="3" data-in-text></textarea><div class="subj-in-acts"><button type="submit" class="${PRI}">Add</button><button type="button" class="${QUIET}" data-in="unword">Cancel</button></div></form>
     <p class="subj-in-said" role="status" data-in-said></p></section>
-   <section class="subj-in-card done" data-in-done hidden aria-label="Transcripts in use"></section>
+   <section class="subj-in-card done" data-in-done hidden aria-label="Done"></section>
    <section class="subj-in-card now" data-in-now hidden aria-labelledby="subj-in-next"></section>
    <p class="subj-in-then" data-in-then></p>
    <input type="file" multiple hidden data-in-files tabindex="-1" aria-hidden="true">`;
   page.prepend(el);
-  const $=s=>el.querySelector(s),last=new Map();let over=0,mode=null,timer=null,rows=[];
+  const $=s=>el.querySelector(s),last=new Map(),S=root.ArSubjectSteps;let over=0,mode=null,timer=null,rows=[],lead=null,weights={done:[],later:[],away:[]};
   /** Set a part's words only when they changed, so nothing he is on is drawn again under him. */
   const put=(node,html)=>{if(!node||last.get(node)===html)return;last.set(node,html);const held=node.contains(document.activeElement);node.innerHTML=html;if(held)node.querySelector('button')?.focus({preventScroll:true});};
   const subject=()=>{const f=deps.standing()?.facts||{};return {parentStudyId:id,...(f.bindingId?{bindingId:f.bindingId}:{}),title:deps.standing()?.title||''};};
   const b=(act,label,kind=SEC,more='')=>`<button type="button" class="${kind}" data-in="${act}"${more}>${label}</button>`;
 
+  const firstIn=()=>!lead&&['next','todo',undefined].includes((deps.steps().steps||[]).find(x=>x.id==='have')?.state);
   function empty(){
    return `<div class="subj-in-drop"><p class="t" data-in-dropt>Drop your files here</p><p class="d" data-in-dropd>Recordings, photographs, PDFs, Word files, notes or a whole folder. Anywhere on this page works.</p>
-     <div class="subj-in-acts">${b('files','Choose files',PRI)}${b('record','Record')}${b('word','Link or note')}</div></div>
+     <div class="subj-in-acts">${b('files','Choose files',firstIn()?PRI:SEC)}${b('record','Record')}${b('word','Link or note')}</div></div>
     <p class="subj-in-foot">Everything you add stays in this subject. Recordings are written out and documents are read without you asking.</p>`;
   }
   const filled=()=>`<div data-in-rows role="list"></div><div class="subj-in-more">${b('files','Add files')}${b('record','Record')}${b('word','Link or note')}<span data-in-hint>or drop them anywhere on this page</span></div>`;
@@ -229,7 +233,7 @@
   const ACT={start:'Write it out',retry:'Try again',read:'Read it',again:'Try again'};
   function acts(r){
    const out=[];
-   if(r.act)out.push(b('row',r.state==='needs'?'Try again':ACT[r.act],r.state==='needs'?PRI:SEC,` aria-label="${esc((r.state==='needs'?'Try again':ACT[r.act])+': '+r.name)}"`));
+   if(r.act)out.push(b('row',r.state==='needs'?'Try again':ACT[r.act],lead?.kind==='row'&&lead.row.key===r.key?PRI:SEC,` aria-label="${esc((r.state==='needs'?'Try again':ACT[r.act])+': '+r.name)}"`));
    if(r.drop)out.push(b('drop','Leave it out',QUIET,` aria-label="${esc('Leave out '+r.name)}"`));
    else if(!r.upload&&(r.state==='ready'||r.state==='kept'||r.state==='idle'&&!r.act)&&(!r.photos||r.photos.length))out.push(b('open','Open',QUIET+' subj-in-open',` aria-label="${esc('Open '+r.name)}"`));
    return out.join('');
@@ -247,7 +251,7 @@
     if(!n){n=document.createElement('div');n.className='subj-in-row';n.dataset.key=r.key;n.setAttribute('role','listitem');n.innerHTML=`<span class="ic">${sign(r.type)}</span><div class="w"><p class="nm"></p><p class="say"></p><div class="bar" hidden><i></i></div><div class="thumbs" hidden></div></div><div class="acts"></div>`;}
     if(n!==at)box.insertBefore(n,at);else at=at.nextElementSibling;
     const q=s=>n.querySelector(s),bar=q('.bar'),pics=thumbs(r);
-    n.dataset.state=r.state;const nm=q('.nm');if(nm.textContent!==r.name){nm.textContent=r.name;nm.title=r.name;}
+    n.dataset.state=r.state;n.toggleAttribute('data-lead',lead?.kind==='row'&&lead.row.key===r.key);const nm=q('.nm');if(nm.textContent!==r.name){nm.textContent=r.name;nm.title=r.name;}
     put(q('.say'),esc(r.say));
     bar.hidden=r.bar==null;bar.classList.toggle('some',r.bar===true);bar.firstElementChild.style.width=typeof r.bar==='number'?Math.round(r.bar*100)+'%':'';
     q('.thumbs').hidden=!pics;put(q('.thumbs'),pics);put(q('.acts'),acts(r));
@@ -256,53 +260,87 @@
   }
   const factsOf=r=>{const job=(deps.jobs()?.jobs||[]).find(j=>j.id===r.job),long=minutes(job?.durationSeconds),who=root.ArSubjectTranscript.voices(deps.look(r.job)?.speakers,job?.speakerCount),facts=[long,who].filter(Boolean).join(', ');return facts?facts.charAt(0).toUpperCase()+facts.slice(1)+'. ':'';};
   const talks=()=>rows.filter(r=>r.type==='recording'&&r.state==='ready'&&r.job);
-  /** The one thing that needs him next: the first transcript he has not read, or one he confirmed that is not in use yet. */
-  function next(){
-   if(!v2.isHuman())return null;
+  /** The first transcript he has not read, or one he confirmed that is not in use yet. */
+  function talkNext(){
    for(const r of talks()){
     const s=deps.stage(r.job),look=deps.look(r.job);
     if(s.state==='use'||s.state==='read'&&!(look&&!look.__error&&!(look.segments||[]).length))return {kind:s.state,row:r,look,changed:s.state==='read'&&s.held};
    }
    return null;
   }
-  /** What is done: each transcript in use, with what it holds and one quiet way back into it. */
+  /** The one thing that needs him. Before there is a form: a transcript to read, a file that stopped, then the next step, once
+      nothing is being worked on. With a form, its own next step comes first. Never more than one. */
+  function next(){
+   const stuck=rows.find(r=>r.state==='needs'&&(r.act||r.drop)),row=stuck?{kind:'row',row:stuck}:null;
+   if(!v2.isHuman())return row;
+   const {form,steps,o}=deps.steps(),step=()=>{const s=deps.settled()&&S.choose(steps,form,o);return s?{kind:'step',step:s}:null;},talk=talkNext();
+   if(form)return step()||talk||row;
+   return talk||row||(!rows.length||rows.some(r=>r.state==='working')?null:step());
+  }
+  const link=(href,label,kind,more='')=>`<a class="${kind}" href="${esc(href)}"${more}>${label}</a>`;
+  /** A quiet way into a step: its own screen when it has one, else the step opened over the page. */
+  const into=(step,label='Open',kind=QUIET,more='')=>{const href=deps.href(step),aria=label==='Open'?` aria-label="${esc('Open: '+step.name)}"`:'';return href?link(href,label,kind,` data-step="${esc(step.id)}"${aria}${more}`):b('step',label,kind,` data-step="${esc(step.id)}"${aria}${more}`);};
+  const did=(title,say,button='',words='')=>`<div class="subj-in-did"><div><h2>${esc(title)}</h2>${words?`<p class="his">${esc(words)}</p>`:''}${say?`<p>${esc(say)}</p>`:''}</div>${button}</div>`;
+  /** What is done, one row each with its result: the transcripts in use, the steps behind him, and what it will be. */
   function paintDone(){
-   const box=$('[data-in-done]'),all=talks().map(r=>({r,s:deps.stage(r.job)})).filter(x=>x.s.state==='done'),many=rows.filter(r=>r.type==='recording').length>1;box.hidden=!all.length;
-   put(box,all.map(({r,s})=>`<div class="subj-in-did"><div><h2>The transcript</h2><p>${esc((many?r.name+(/[.?!]$/.test(r.name)?' ':'. '):'')+factsOf(r)+s.say)}</p></div>${b('read','Open',QUIET,` data-job="${esc(r.job)}" aria-label="${esc('Open the transcript'+(many?': '+r.name:''))}"`)}</div>`).join(''));
+   const box=$('[data-in-done]'),used=talks().map(r=>({r,s:deps.stage(r.job)})).filter(x=>x.s.state==='done'),many=rows.filter(r=>r.type==='recording').length>1;
+   const {form,forms,apart,o}=deps.steps(),early=['transcript','facts','dish'],step=s=>{const r=S.result(s,o);return did(r.title,r.say,into(s),r.words);};
+   const heard=used.map(({r,s})=>did('The transcript',(many?r.name+(/[.?!]$/.test(r.name)?' ':'. '):'')+factsOf(r)+s.say,b('read','Open',QUIET,` data-job="${esc(r.job)}" aria-label="${esc('Open the transcript'+(many?': '+r.name:''))}"`))).join('');
+   const done=weights.done.filter(s=>s.id!=='transcript'||!talks().length),magazine=deps.magazine();
+   const more=magazine?'':`<button type="button" class="${QUIET}" data-subj-add>Add a form</button>`,several=forms.length>1;
+   const pieces=!forms.length?'':several?did('What it will be',['','','Two','Three','Four','Five'][forms.length]?['','','Two','Three','Four','Five'][forms.length]+' pieces.':forms.length+' pieces.',more)+forms.map((f,i)=>{const on=f.key===form?.key;
+    return did(f.name,[f.to?'For '+f.to+'.':'',apart[i]?apart[i]+'.':'',on?'Its steps are shown here.':''].filter(Boolean).join(' '),on?'':`<button type="button" class="${QUIET}" data-subj-form="${esc(f.key)}" aria-label="${esc('Show the steps of '+f.name+(apart[i]?', '+apart[i]:''))}">Show</button>`);}).join(''):did('What it will be',forms[0].name+(forms[0].to?', for '+forms[0].to:'')+'.',more);
+   const html=heard+done.filter(s=>early.includes(s.id)).map(step).join('')+pieces+done.filter(s=>!early.includes(s.id)).map(step).join('');
+   box.hidden=!html;put(box,html);
   }
   function paintNow(n){
-   const box=$('[data-in-now]');box.hidden=!n;if(!n){put(box,'');return;}
+   const box=$('[data-in-now]');if(n?.kind==='row')n=null;box.hidden=!n;if(!n){put(box,'');return;}
+   if(n.kind==='step'){
+    const c=S.card(n.step,deps.steps().form,deps.steps().o),words=n.step.id==='dish'&&deps.steps().o.sentence;
+    put(box,`<div class="subj-in-head"><h2 id="subj-in-next">${esc(c.title)}</h2><span class="you">Needs you</span></div><p class="body">${esc(c.body)}</p>${words?`<p class="words"><span>Your direction so far</span>${esc(words)}</p>`:''}<div class="subj-in-acts">${n.step.id==='form'?b('form',c.go,PRI+' subj-in-wide'):into(n.step,c.go,PRI+' subj-in-wide')}</div>`);return;
+   }
    const head=`<div class="subj-in-head"><h2 id="subj-in-next">The transcript</h2><span class="you">Needs you</span></div>`,many=rows.filter(r=>r.type==='recording').length>1?esc(n.row.name)+'. ':'';
    if(n.kind==='use'){put(box,head+`<p class="body">${many}You have read it through, and it is not in use yet. After this your quotes and Check rest on it.</p><div class="subj-in-acts">${b('use','Use this transcript',PRI+' subj-in-wide',` data-job="${esc(n.row.job)}"`)}</div>`);return;}
    const open=opening(n.look);
    put(box,head+`<p class="body">${many}${esc(factsOf(n.row))}${n.changed?'It changed since you used it. Check reads the earlier words until you use it again.':'Read it through once. After that your quotes and Check rest on it.'}</p>${open?`<p class="words"><span>${esc(open.named?open.who+', at the start':open.who)}</span>${esc(open.text)}</p>`:''}<div class="subj-in-acts">${b('read','Read the transcript',PRI+' subj-in-wide',` data-job="${esc(n.row.job)}"`)}</div>`);
   }
   function paintThen(n){
-   const steps=new Map((deps.standing()?.steps||[]).map(s=>[s.id,s])),bare=!deps.items()?.length,open=k=>steps.has(k)&&(steps.get(k).state!=='done'||bare),go=(k,label)=>`<button type="button" data-in="step" data-step="${k}">${label}</button>`;
-   const talk=!rows.length||rows.some(r=>r.type==='recording'&&r.state!=='kept'),parts=[];
-   const readAll=rows.some(r=>r.type==='recording')&&rows.every(r=>r.type!=='recording'||r.state==='kept'||r.state==='ready'&&deps.stage(r.job).state==='done');
-   if(!n&&talk&&!readAll&&open('transcript'))parts.push(go('transcript','the transcript'));
-   if(open('facts'))parts.push(go('facts','the facts'));
-   if(open('dish'))parts.push(go('dish','naming the dish'));
-   parts.push(`<button type="button" data-in="form">the piece itself</button>`);
-   const working=rows.some(r=>r.state==='working'),quiet=working&&!n&&!rows.some(r=>r.state==='needs'),writing=rows.some(r=>r.type==='recording'&&r.state==='working');
+   const bare=deps.items()&&!rows.length,{form,o}=deps.steps(),go=s=>s.id==='form'?`<button type="button" data-in="form">${esc(S.phrase(s))}</button>`:deps.href(s)?`<a href="${esc(deps.href(s))}" data-step="${esc(s.id)}">${esc(S.phrase(s))}</a>`:`<button type="button" data-in="step" data-step="${esc(s.id)}">${esc(S.phrase(s))}</button>`;
+   const talkers=rows.filter(r=>r.type==='recording'),readAll=talkers.length&&talkers.every(r=>r.state==='kept'||r.state==='ready'&&deps.stage(r.job).state==='done');
+   const coming=rows.some(r=>r.type==='recording'&&r.state!=='kept')&&!readAll&&n?.kind!=='read'&&n?.kind!=='use',has=weights.later.some(s=>s.id==='transcript');
+   // The transcript is said from where its recordings stand; a subject with no recording has none to wait for.
+   const later=weights.later.filter(s=>s.id!=='transcript'||s.state==='flag'||coming),first=!has&&(coming||!form&&bare)?[{id:'transcript',name:'The transcript'}]:[];
+   const parts=[...first,...later].map(go),away=weights.away.map(go),where=deps.magazine()?'the Magazine':'Advanced';
+   const working=rows.some(r=>r.state==='working'),quiet=working&&!n,writing=rows.some(r=>r.type==='recording'&&r.state==='working');
    const now=!working?'':sending()?(quiet?'Nothing needs you yet. ':'')+'Keep this window open until everything is added. ':quiet?'Nothing needs you yet. This carries on if you leave the page'+(writing?', and the transcript appears here when it is made. ':'. '):'';
-   put($('[data-in-then]'),(now?`<span>${now}</span>`:'')+'Then: '+listed(parts)+'.');
+   const asks=deps.standing()?.asks||0,cap=html=>html.replace(/>([a-z])/,(m,c)=>'>'+c.toUpperCase());
+   put($('[data-in-then]'),(now?`<span>${now}</span>`:'')+(asks?`<span><a href="#/needs-you">${plural(asks,'question')}</a> about this subject ${asks===1?'is':'are'} waiting for you.</span>`:'')+(parts.length?`<span>Then: ${listed(parts)}.</span>`:!n&&form&&!working&&!rows.some(r=>r.state==='needs')?'<span>'+(asks?'Nothing else here needs you.':away.length?'Nothing here needs you.':'Everything is done.')+'</span>':'')+(away.length?`<span data-in-away>${cap(listed(away))} ${away.length===1&&!/^the facts$/.test(S.phrase(weights.away[0]))&&!['photos','words','slides'].includes(weights.away[0].id)?'is':'are'} done in ${where}.</span>`:''));
   }
+  /** A Magazine story keeps its material in the Magazine: what is there, counted, and the way to it. */
+  function kept(){
+   const m=deps.standing()?.facts?.material,row=(type,name)=>`<div class="subj-in-row" role="listitem"><span class="ic">${sign(type)}</span><div class="w"><p class="nm">${esc(name)}</p><p class="say">Kept in the Magazine</p></div></div>`;
+   const list=[m?.recordings&&row('recording',plural(m.recordings,'recording')),m?.notes&&row('note',plural(m.notes,'written source')),m?.links&&row('link',plural(m.links,'link')),m?.photos&&row('photo',plural(m.photos,'photograph'))].filter(Boolean).join('');
+   return `${list?`<div data-in-rows role="list">${list}</div>`:'<p class="subj-in-foot">Nothing is kept for this story yet.</p>'}<div class="subj-in-more">${link(deps.magazine(),'Open the Magazine',SEC,' data-subj-handoff="addMaterial"')}<span>Material for this story is added there</span></div>`;
+  }
+  const keptLine=()=>{const m=deps.standing()?.facts?.material;return [[m?.recordings,'recording'],[m?.notes,'written source'],[m?.links,'link'],[m?.photos,'photograph']].filter(x=>x[0]).map(([c,one])=>plural(c,one)).join(', ');};
   function paint(){
    const s=deps.standing();if(!s||signal.aborted)return;
    const items=deps.items(),jobs=deps.jobs();
    if(items){const here=new Set(items.map(x=>x.id)),gone=store.uploads.filter(u=>u.sourceId&&here.has(u.sourceId));
     // A photograph that has arrived stays counted until the last of its group is here, so the count goes up and never back.
     if(gone.length&&!store.uploads.some(u=>u.type==='photo'&&['waiting','sending'].includes(u.state)))store.uploads=store.uploads.filter(u=>!gone.includes(u));}
-   rows=rowsOf({items:items||[],jobs,uploads:store.uploads,keys:store.keys});
+   const magazine=deps.magazine(),known=!!items&&!!jobs;
+   rows=magazine?[]:rowsOf({items:items||[],jobs,uploads:store.uploads,keys:store.keys});
+   lead=magazine||known?next():null;{const {form,steps,o}=deps.steps();weights=S.weigh(steps,form,{...o,held:lead?.kind!=='step'});}
    put($('[data-in-title]'),esc(s.title));
-   put($('[data-in-sub]'),esc(rows.length?contents(rows):items?'Nothing added yet.':'Reading'));
-   const want=rows.length?'rows':items?'empty':'wait';
-   if(mode!==want){mode=want;last.delete($('[data-in-body]'));put($('[data-in-body]'),want==='rows'?filled():want==='empty'?empty():'');}
+   put($('[data-in-sub]'),esc(magazine?keptLine()||'Nothing added yet.':rows.length?contents(rows):items?'Nothing added yet.':'Reading'));
+   $('[data-in-card]').toggleAttribute('data-lead',!!items&&!rows.length&&!magazine&&firstIn());
+   const want=magazine?'kept':rows.length?'rows':items?(firstIn()?'empty first':'empty'):'wait';
+   if(mode!==want){mode=want;last.delete($('[data-in-body]'));put($('[data-in-body]'),want==='kept'?kept():want==='rows'?filled():want!=='wait'?empty():'');}
    const t=tally(rows);put($('[data-in-tally]'),esc(t.say));$('[data-in-tally]').classList.toggle('you',t.you);
    put($('[data-in-said]'),esc(store.said));
-   paintRows();const n=items&&jobs?next():null;paintDone();paintNow(n);paintThen(n);drag();watch();
+   if(magazine){put($('[data-in-body]'),kept());}else paintRows();
+   paintDone();paintNow(lead);if(magazine||known)paintThen(lead);drag();watch();
   }
   // ---------- keeping up: while something is being written out, ask how far it is ----------
   function watch(){
@@ -325,7 +363,7 @@
 
   // ---------- dropping, anywhere on the page ----------
   let count=0,away=null;
-  const carries=e=>[...e.dataTransfer?.types||[]].some(t=>t==='Files'||t==='text/uri-list')&&!el.hidden&&!document.querySelector('dialog[open]');
+  const carries=e=>[...e.dataTransfer?.types||[]].some(t=>t==='Files'||t==='text/uri-list')&&!el.hidden&&!el.inert&&!deps.magazine()&&!document.querySelector('dialog[open]');
   function drag(){
    const on=over>0;$('[data-in-card]').classList.toggle('over',on);
    const what=count?plural(count,'file'):'them',a=$('[data-in-dropt]'),d=$('[data-in-dropd]'),h=$('[data-in-hint]');
@@ -402,7 +440,12 @@
    catch(error){s.body.innerHTML=`<p role="alert">${esc(error?.message||'This could not be read.')}</p>${file}`;}
   }
   function sheet(name,body){const s=v2.ui.sheet({title:name,body});s.el.classList.add('subj-in-sheet');signal.addEventListener('abort',()=>s.close(),{once:true});return s;}
-  return {paint,show(on){if(el.hidden===!on)return;el.hidden=!on;page.toggleAttribute('data-intake',on);},focus:()=>$('[data-in-title]').focus({preventScroll:true}),
+  return {paint,show(on){if(el.hidden===!on)return;el.hidden=!on;page.toggleAttribute('data-intake',on);},
+   /** A step is open over the page: what is under it is out of reach, and out of sight. */
+   cover(on){el.inert=on;el.style.visibility=on?'hidden':'';},
+   /** Back from a step: to what he pressed, or to the name of the subject. */
+   back:step=>([...el.querySelectorAll('[data-step]')].find(x=>x.dataset.step===step)||$('[data-in-title]')).focus({preventScroll:true}),
+   focus:()=>$('[data-in-title]').focus({preventScroll:true}),
    /** Back from a transcript: to its own button, wherever its card is now, or to the name of the subject. */
    backTo:job=>([...el.querySelectorAll('[data-in][data-job]')].find(x=>x.dataset.job===job)||$('[data-in-title]')).focus({preventScroll:true})};
  }
