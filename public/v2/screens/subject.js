@@ -490,7 +490,7 @@
   const id=ctx.params.id,page=el.querySelector('.subj');
   // rec[k]: undefined = not asked yet (the tool says Reading); null = nothing to read; {__error} = could not be read.
   let back={};try{back=JSON.parse(root.sessionStorage.getItem('ar-v2-subject:'+id)||'{}')||{};}catch{}
-  const st={standing:null,form:ctx.query?.form||back.form||null,open:ctx.query?.step||back.step||null,rec:{},pend:{},drafts:{},sayLine:'',busy:false,frames:new Map(),last:{},look:new Map(),looks:[],zoom:null,zoomY:0,hold:0,placed:false,came:!!(ctx.query?.step||back.step),backY:Number.isFinite(back.y)?back.y:null,reader:null};
+  const st={standing:null,form:ctx.query?.form||back.form||null,open:ctx.query?.step||back.step||null,rec:{},pend:{},drafts:{},sayLine:'',busy:false,frames:new Map(),last:{},look:new Map(),looks:[],zoom:null,zoomY:0,hold:0,placed:false,came:!!(ctx.query?.step||back.step),backY:Number.isFinite(back.y)?back.y:null,reader:null,toRead:ctx.query?.read==='transcript'};
   const phone=root.matchMedia?root.matchMedia('(max-width:850px)'):{matches:false};
   let timer=null,paintTimer=null;
   const $=sel=>page.querySelector(sel);
@@ -557,7 +557,15 @@
    if(st.open)need(st.open);
    if(gathering()){
     for(const k of STEP_READS.have)ask(k);if(steps.some(x=>x.id==='transcript'&&x.state==='flag'))ask('wordChecks');
-    if(!st.placed){st.placed=true;if(st.came&&st.open!=='have'){setZoom(st.open);return;}st.open='have';}
+    if(!st.placed){
+     // A step with a page of its own takes this address's place, so Back does not return here only to leave again.
+     const asked=st.came&&steps.find(x=>x.id===st.open),plans=form?.kind==='instagram'&&rec('planRecords')===undefined;
+     if(asked&&plans){ask('planRecords');return;}
+     st.placed=true;const to=asked?stepHref(asked,form):'';if(to){root.location.replace(to);return;}
+     if(st.came&&st.open!=='have'){setZoom(st.open);return;}st.open='have';
+    }
+    // "Open the transcript" from another page (?read=transcript): the one still to be put to use, else the first.
+    if(st.toRead&&ok(rec('recordings'))&&material()){const job=jobsHere()[0];if(job||!material().items?.some(x=>x.kind==='recordings'))st.toRead=false;if(job&&reader){intake.paint();reader.open(job);}}
     if(st.zoom&&!steps.some(x=>x.id===st.zoom)){st.zoom=null;document.documentElement.style.overflow='';}
     intake.cover(!!st.zoom);intake.paint();paintPanels(steps.filter(x=>x.id===st.zoom),form);if(st.zoom)for(const e of embeds.values())e.instance?.update?.();return;
    }
@@ -1378,7 +1386,10 @@
    sheet.body.addEventListener('click',async e=>{const b=e.target.closest('[data-subj-make]');if(!b||b.disabled)return;b.disabled=true;
     try{
      if(b.dataset.subjMake==='article'&&!(st.standing.facts?.words?.paragraphs>0)){sheet.close();v2.go('write/:id',{id},{start:'article'});return;}// no words yet: Write starts it
-     const key=await make(b.dataset.subjMake);sheet.close();
+     const key=await make(b.dataset.subjMake);
+     if(key.none){sheet.body.innerHTML=`<p data-subj-nokept>No line is kept yet. A Carousel is made from the lines you keep as you read a transcript: press Keep beside a line.</p><div class="subj-actions"><button type="button" class="${CP} subj-btn pri" data-subj-toread>Open the transcript</button></div>`;
+      const to=sheet.body.querySelector('[data-subj-toread]');to.addEventListener('click',()=>{sheet.close();reader.open(key.none);});to.focus();return;}
+     sheet.close();if(key.go){v2.go('carousel/:id',{id:key.go});return;}
      // Say "added" only when the command, asked again, shows it. A refusal threw above and says its own words.
      let shown=false;
      for(let i=0;i<3&&!shown;i++){if(i)await new Promise(r=>setTimeout(r,500));await refresh();shown=!!st.standing?.forms?.some(f=>f.key===key);}
@@ -1393,6 +1404,13 @@
     const [tree,brief,plans]=await Promise.all(['tree','brief','planRecords'].map(k=>ask(k,true)));
     const items=materialFrom({tree,brief,planRecords:Array.isArray(plans)?plans:[]},f.projectId).items;
     const material=carouselMaterial(items);
+    // Version three arranges the lines he kept. With a recording and no kept line it says what comes first; with only notes an
+    // assistant still proposes the stories, as before.
+    if(gathering()){
+     const talks=jobsHere(),kept=talks.length?(await v2.call('subject-lines',{parentStudyId:id})).lines:[];
+     if(talks.length&&!kept.length)return {none:talks[0]};
+     if(kept.length){const made=await v2.call('instagram.from-kept',{subject:id,title:st.standing.title,material});return {go:made.id};}
+    }
     if(!material.transcripts.length)throw new v2.Error('Keep a transcript or add a note first.');
     const plan=await v2.call('instagram.plan.post',{subject:id,title:st.standing.title,material});return 'ig:'+plan.id;
    }
@@ -1403,6 +1421,11 @@
   }
 
   // ---------- version three's one column: what its steps are told from ----------
+  /** This subject's recordings that have a transcript, in order; the first still to be put to use comes first. */
+  function jobsHere(){
+   const jobs=(material()?.items||[]).filter(x=>x.kind==='recordings').map(x=>x.transcriptState?.jobId||x.recordingId).filter(j=>j&&stageOf(j).state!=='unknown');
+   return [...jobs].sort((a,b)=>(stageOf(a).state==='done')-(stageOf(b).state==='done'));
+  }
   /** Words to hear again that have a page of their own, for this subject's recordings. null until that is read. */
   function hears(){
    const w=rec('wordChecks'),m=material();if(w===undefined||!m)return null;
@@ -1411,6 +1434,9 @@
   }
   /** The address of a step that has a screen of its own; '' for one that opens over the page. */
   function stepHref(s,form){
+   // Version three's own Carousel page: slides already laid out, or a Carousel with nothing in it yet, which his kept lines fill.
+   const p=gathering()&&form?.kind==='instagram'?planOf(form):null,bare=p&&!p.stories?.length&&!Object.keys(p.layouts||{}).length;
+   if(p&&(p.layouts?.carousel?.frames?.length?['story','slides','posttext'].includes(s.id):bare&&s.id==='story'&&jobsHere().length))return v2.href('carousel/:id',{id:form.id});
    if(form?.kind==='article'&&s.id==='words')return v2.href('write/:id',{id},{piece:pieceFor(form)});
    if(form?.kind==='article'&&s.id==='check')return v2.href('check/:id',{id},{piece:pieceFor(form)});
    if(form?.kind==='instagram'&&s.id==='posttext'&&laidOut(form))return v2.href('slides/:id',{id:form.id});
@@ -1442,14 +1468,17 @@
   }
   const putToUse=async job=>{try{await root.ArSubjectTranscript.use({v2,job,attach:keepWithSubject,scope:()=>{const b=st.standing?.facts?.bindingId;return b?{bindingId:b,parentStudyId:id}:null;}});}finally{await afterTranscript(job);}};
   const useTranscript=job=>putToUse(job).catch(error=>v2.ui.say(error?.message||'That could not be done. Nothing was changed.',{tone:'bad'}));
-  const reader=root.ArSubjectTranscript&&root.ArSubjectIntake?root.ArSubjectTranscript.create({v2,page,signal:ctx.signal,subject:()=>st.standing?.title||'the subject',job:jobNow,title:job=>material()?.items.find(x=>x.id===jobNow(job)?.sourceId)?.title||jobNow(job)?.story||'',
-   stage:stageOf,use:putToUse,changed:()=>{},closed:job=>{void afterTranscript(job).then(()=>{if(gathering()&&!st.zoom&&!ctx.signal.aborted&&!reader.job&&(document.activeElement===document.body||!document.activeElement))intake.backTo(job);});if(gathering()&&!st.zoom)intake.backTo(job);else focusSoon(`[data-cs="open"][data-job="${cssq(job)}"],[data-cs-confirmed]`);}}):null;
+  const recordingName=job=>material()?.items.find(x=>x.id===jobNow(job)?.sourceId)?.title||jobNow(job)?.story||'';
+  const keptLines=root.ArSubjectKept&&root.ArSubjectIntake?root.ArSubjectKept.create({v2,page,signal:ctx.signal,id,subject:()=>st.standing?.title||'the subject',title:recordingName,changed:()=>{reader?.repaint();intake?.paint();},closed:()=>intake?.backToKept()}):null;
+  const reader=root.ArSubjectTranscript&&root.ArSubjectIntake?root.ArSubjectTranscript.create({v2,page,signal:ctx.signal,kept:keptLines,subject:()=>st.standing?.title||'the subject',job:jobNow,title:recordingName,
+   stage:stageOf,use:putToUse,changed:()=>{},closed:job=>{void keptLines?.load();void afterTranscript(job).then(()=>{if(gathering()&&!st.zoom&&!ctx.signal.aborted&&!reader.job&&(document.activeElement===document.body||!document.activeElement))intake.backTo(job);});if(gathering()&&!st.zoom)intake.backTo(job);else focusSoon(`[data-cs="open"][data-job="${cssq(job)}"],[data-cs-confirmed]`);}}):null;
   const intake=root.ArSubjectIntake&&root.ArSubjectSteps&&typeof v2.upload==='function'?root.ArSubjectIntake.create({v2,page,signal:ctx.signal,id,standing:()=>st.standing,items:()=>material()?.items||null,jobs:()=>ok(rec('recordings'))?rec('recordings'):null,
    stage:stageOf,look:job=>cf.looks.get(job)||null,again:keys=>Promise.all(keys.map(k=>ask(k,true))),refresh,
-   openStep:sid=>setZoom(sid),readTranscript:job=>reader.open(job),useTranscript,addForm,
+   openStep:sid=>setZoom(sid),readTranscript:job=>reader.open(job),useTranscript,addForm,kept:keptLines,
    steps:columnSteps,href:s=>stepHref(s,current().form),magazine:()=>mag()?handoffRaw('material',null):null,
    settled:()=>rec('board')!==undefined&&rec('direction')!==undefined&&(hears()!==null||!columnSteps().steps.some(x=>x.id==='transcript'&&x.state==='flag'))}):null;
   intake?.show(true);
+  if(keptLines){void keptLines.load();ctx.on({kinds:['subject-lines*']},()=>{void keptLines.load();});}
   // First paint comes from the one command; the look's name and his direction sentence follow, each from one read.
   call('looks',{}).then(r=>{if(!ok(r)||ctx.signal.aborted)return;st.looks=r.looks||[];st.look=new Map(st.looks.map(l=>[l.id,l.name]));paintNow();});
   ask('direction');ask('board');

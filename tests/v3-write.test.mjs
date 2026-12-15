@@ -25,7 +25,7 @@ async function page({hash='',answers={},search=''}={}){
  const w=dom.window,calls=[];windows.push(w);
  w.EventSource=class{addEventListener(){}close(){}};
  w.CSS={escape:v=>String(v).replace(/["\\]/g,'\\$&')};
- const commands=[['needs-you','GET','/api/needs-you',true],['subject-places','GET','/api/subject-places',true],['study-draft.catalog','GET','/api/study-draft/catalog',true],['look','GET','/api/look',true],
+ const commands=[['needs-you','GET','/api/needs-you',true],['subject-places','GET','/api/subject-places',true],['study-draft.catalog','GET','/api/study-draft/catalog',true],['look','GET','/api/look',true],['subject-lines','GET','/api/subject-lines',true],
   ['subject.standing','GET','/api/subject/standing',true],['study.outputs','GET','/api/study/outputs',true],['study-draft.read','GET','/api/study-draft/read',true],['study-draft.save','POST','/api/study-draft/save',false],
   ['study-ai.requests','GET','/api/study-ai/requests',true],['study-ai.review','GET','/api/study-ai/review',true],['study-ai.read','GET','/api/study-ai/read',true],['study-ai.accept','POST','/api/study-ai/accept',false],['study-ai.reject','POST','/api/study-ai/reject',false],['study-ai.finish','POST','/api/study-ai/finish',false],['study-draft.undo','POST','/api/study-draft/undo',false],['study-draft.set-aside','POST','/api/study-draft/set-aside',false],['study-draft.set-aside.list','GET','/api/study-draft/set-aside/list',true],['presence.post','POST','/api/presence',false]]
   .map(([name,method,route,readOnly])=>({name,method,route,readOnly,schema:{},actors:['any']}));
@@ -43,9 +43,9 @@ const row=(id,words,extra={})=>({id,words,blockKind:'paragraph',safe:true,blockH
 test('the screen is registered at write/:id, in version three\'s index.html as its own files, and the README names the route',()=>{
  const html=read('public/v3/index.html');
  const scripts=[...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map(m=>m[1]),styles=[...html.matchAll(/<link rel="stylesheet" href="([^"]+)">/g)].map(m=>m[1]);
- assert.deepEqual(scripts.filter(s=>/write/.test(s)),['screens/write-page.js','screens/write-margin.js','screens/write-versions.js','screens/write.js'],'its own four files, in this order, and never version two\'s');
+ assert.deepEqual(scripts.filter(s=>/write/.test(s)),['screens/write-page.js','screens/write-margin.js','screens/write-words.js','screens/write-versions.js','screens/write.js'],'its own five files, in this order, and never version two\'s');
  assert.deepEqual(styles.filter(s=>/write/.test(s)),['screens/write.css']);
- for(const f of ['write.js','write-page.js','write-margin.js','write-versions.js','write.css'])assert.ok(fs.existsSync(path.join(v3dir,'screens',f)),f);
+ for(const f of ['write.js','write-page.js','write-margin.js','write-words.js','write-versions.js','write.css'])assert.ok(fs.existsSync(path.join(v3dir,'screens',f)),f);
  assert.match(read('public/v3/README.md'),/`write\/:id`/);
  assert.match(read('public/v2/README.md'),/`write\/:id`/,'version two still names it');
 });
@@ -104,7 +104,7 @@ const draft=(words,hash='h1')=>({binding:{id:'b1',parentStudyId:'s1'},projection
 
 test('Write opens the real draft of the piece, with the forms of the subject as tabs and Advanced beside it',async()=>{
  const answers={'/api/subject/standing':standing,'/api/study/outputs':{outputBindings:[{outputId:'o1',wordOwner:{kind:'native',bindingId:'b1'}}]},'/api/study-draft/read':draft(['First <b>words</b>.','Second words.']),
-  '/api/study-ai/requests':{items:[]},'/api/study-ai/read':{sourceCatalog:[{id:'author-page:b1',title:'Your page'},{id:'n1',title:'My <i>notes</i>',kind:'note'}]}};
+  '/api/study-ai/requests':{items:[]},'/api/subject-lines':{revision:0,lines:[]},'/api/study-ai/read':{sourceCatalog:[{id:'author-page:b1',title:'Your page'},{id:'n1',title:'My <i>notes</i>',kind:'note'}]}};
  const {w,doc,calls}=await page({hash:'#/write/s1?piece=o1',answers});await settle(150);
  assert.equal(w.v2.route().id,'write');
  doc.querySelector('.wr-bar [data-wr="src"]').click();await settle(100);
@@ -115,11 +115,18 @@ test('Write opens the real draft of the piece, with the forms of the subject as 
  assert.match(doc.querySelector('.wr-tabs').innerHTML,/#\/subject\/s1\?form=ig%3Ap1/,'a Carousel opens on the subject, where its own steps are');
  const advanced=doc.querySelector('[data-v2-advanced]').getAttribute('href');
  assert.match(advanced,/\/document-study\/index\.html\?/);assert.match(advanced,/subject=s1/);assert.match(advanced,/piece=o1/);assert.match(advanced,/section=write/);
- assert.match(doc.querySelector('[data-wr-advanced]').getAttribute('href'),/section=write/);
  assert.match(doc.querySelector('.wr-seg').innerHTML,/href="#\/read\/s1\?piece=o1"/,'Read is a screen of its own now');assert.match(doc.querySelector('.wr-seg').innerHTML,/href="#\/check\/s1\?piece=o1"/);
  assert.equal(doc.querySelector('.wr-seg [aria-current]').textContent,'Write');
  assert.match(doc.querySelector('[data-wr-src]').textContent,/My <i>notes<\/i>/);assert.doesNotMatch(doc.querySelector('[data-wr-src]').innerHTML,/<i>notes/);
- assert.ok(doc.querySelectorAll('[data-v2-notbuilt]').length>=2,'the player, the transcript and the list still to write say they are not built yet');
+ assert.equal(doc.querySelectorAll('[data-v2-notbuilt]').length,0,'no "Not built yet" box on Write: the sources column lists his sources and the page ends with his words');
+ assert.equal(doc.querySelector('.wr-play,.wr-todo'),null);
+ assert.deepEqual([...doc.querySelector('[data-wr-src]').children].map(e=>e.className),['wr-src-h',''],'the column is a heading and, with no recording, one part');assert.equal(doc.querySelectorAll('[data-wr-src] .wr-src-l').length,1,'a plain list of his material');
+ assert.equal(doc.querySelector('[data-wr-src] .wr-src-h h2').textContent,'Sources');assert.equal(doc.querySelector('[data-wr-src] .wr-src-h span').textContent,'1','the count, and nothing after it');
+ assert.deepEqual([...doc.querySelectorAll('.wr-bar .wr-tools button')].map(b=>[b.dataset.wr,b.querySelector('span').textContent]),[['undo','Undo'],['versions','Versions'],['src','Sources'],['focus','Focus']],'the tools carry their names');
+ const toolCss=read('public/v3/screens/write.css').replace(/\/\*[\s\S]*?\*\//g,'');
+ assert.doesNotMatch(toolCss.slice(0,toolCss.indexOf('@media (max-width:1200px)')),/\.wr-tools span\{display:none\}/,'the names are drawn at 1280 and wider: they go only under 1200');
+ assert.match(toolCss,/\.wr \.wr-back\{[^}]*flex:none/,'the way back never gives way to a long status: only the status shortens');
+ assert.match(toolCss,/@layer ar-master\{\s*\.wr \.wr-bar button\[hidden\]\{display:none!important\}\s*\.wr \.wr-bar button\.wr-leave\{display:none!important\}/,'Try again, Put back and Leave focus are not drawn until they are needed (said in the master layer, which outranks the rest)');
  assert.ok(!doc.querySelector('[data-wr-src] button[aria-label*="peak"],[data-wr] [class*="mic"]'),'no speech button');
  assert.ok(calls.every(c=>!/speech|dictat/i.test(c.path)));
 });
@@ -914,7 +921,10 @@ test('Write, Read and Check in version three share one bar: one band, one piece 
   const {doc}=await page({hash:`#/${mode}/s1?piece=o1`,answers});await settle(250);
   assert.equal(doc.querySelectorAll('.wr-bar').length,1,mode+': one piece bar');
   assert.equal(doc.querySelectorAll('.v3-band').length,1,mode+': one band');assert.equal(doc.querySelector('.v2-top'),null,mode+': no version two top bar');
-  assert.equal(doc.querySelector('.wr-bar .wr-back span').textContent,'Back to Invented piece',mode+': the way back says Back and names the subject on every tab');
+  const back=doc.querySelector('.wr-bar .wr-back');
+  assert.equal(back.querySelector('span').textContent,'Invented piece',mode+': the way back is the arrow and the subject\'s name on every tab');
+  assert.equal(back.getAttribute('aria-label'),'Back to Invented piece');assert.equal(back.getAttribute('title'),'Back to Invented piece');assert.equal(back.getAttribute('href'),'#/subject/s1');
+  assert.ok(back.querySelector('svg'),'the arrow');
   assert.equal(doc.querySelector('.wr-bar .wr-seg [aria-current]').textContent.toLowerCase(),mode);
   assert.deepEqual([...doc.querySelectorAll('.wr-bar .wr-seg>*')].map(e=>e.textContent),['Write','Read','Check']);
   assert.equal(doc.querySelectorAll('.wr-bar .wr-tabs a[aria-current]').length,1,mode+': the piece tab');

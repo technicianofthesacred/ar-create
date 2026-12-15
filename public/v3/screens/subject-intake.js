@@ -201,7 +201,7 @@
  const sign=type=>`<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">${PATHS[type]||PATHS.other}</svg>`;
  const THUMBS=6;
  /** deps: v2, page, signal, id, standing(), items() (null until read), jobs(), stage(job) (where a transcript stands: read,
-     use, done or unknown), look(job), again(keys), refresh(), openStep(id), readTranscript(job), useTranscript(job), addForm(); and for its steps:
+     use, done or unknown), look(job), again(keys), refresh(), openStep(id), readTranscript(job), useTranscript(job), addForm(), kept (the lines he keeps, subject-kept.js); and for its steps:
      steps() {form, steps, forms, apart, o: what subject-steps.js asks for}, href(step) (a step with a screen of its own),
      settled() (the records the steps are told from have been read), magazine() (where a story's own place is, or null). */
  function create(deps){
@@ -213,6 +213,7 @@
     <div data-in-body></div>
     <form class="subj-in-word" data-in-form hidden><label for="subj-in-text">Paste a link, or write a note</label><textarea id="subj-in-text" rows="3" data-in-text></textarea><div class="subj-in-acts"><button type="submit" class="${PRI}">Add</button><button type="button" class="${QUIET}" data-in="unword">Cancel</button></div></form>
     <p class="subj-in-said" role="status" data-in-said></p></section>
+   <section class="subj-in-card done" data-in-kept hidden aria-label="Kept lines"></section>
    <section class="subj-in-card done" data-in-done hidden aria-label="Done"></section>
    <section class="subj-in-card now" data-in-now hidden aria-labelledby="subj-in-next"></section>
    <div class="subj-in-then" data-in-then></div>
@@ -298,6 +299,10 @@
    const html=heard+done.filter(s=>early.includes(s.id)).map(step).join('')+pieces;
    box.hidden=!html;put(box,html);
   }
+  /** The lines he kept as he read: how many, and the first in its own words. */
+  function paintKept(){
+   const box=$('[data-in-kept]'),c=deps.kept?.card();box.hidden=!c;put(box,c?did(c.title,c.say,c.bad?'':b('kept','Open',QUIET,' aria-label="Open the kept lines"'),c.words):'');
+  }
   function paintNow(n){
    const box=$('[data-in-now]');if(n?.kind==='row')n=null;box.hidden=!n;if(!n){put(box,'');return;}
    if(n.kind==='step'){
@@ -350,7 +355,7 @@
    const t=tally(rows);put($('[data-in-tally]'),esc(t.say));$('[data-in-tally]').classList.toggle('you',t.you);
    put($('[data-in-said]'),esc(store.said));
    if(magazine){put($('[data-in-body]'),kept());}else paintRows();
-   paintDone();paintNow(lead);if(magazine||known)paintThen(lead);drag();watch();
+   paintKept();paintDone();paintNow(lead);if(magazine||known)paintThen(lead);drag();watch();
   }
   // ---------- keeping up: while something is being written out, ask how far it is ----------
   function watch(){
@@ -417,6 +422,7 @@
     case 'step':deps.openStep(t.dataset.step);return;
     case 'form':deps.addForm();return;
     case 'read':deps.readTranscript(t.dataset.job);return;
+    case 'kept':deps.kept.open();return;
     case 'use':if(!t.disabled){t.disabled=true;deps.useTranscript(t.dataset.job).finally(()=>{t.disabled=false;});}return;
     case 'drop':store.uploads=store.uploads.filter(u=>u.id!==r?.upload);paint();return;
     case 'open':if(r)open(r);return;
@@ -461,6 +467,8 @@
    tab:key=>([...el.querySelectorAll('[data-subj-form]')].find(x=>x.dataset.subjForm===key)||$('[data-in-title]')).focus({preventScroll:true}),
    /** Photographs added from a step go to the subject itself, as a drop on the page does. */
    addFiles:files=>add(v2,subject(),files),
+   /** Back from the kept lines: to the button that opened them, or to the name of the subject when none is left. */
+   backToKept:()=>($('[data-in="kept"]')||$('[data-in-title]')).focus({preventScroll:true}),
    /** Back from a transcript: to its own button, wherever its card is now, or to the name of the subject. */
    backTo:job=>([...el.querySelectorAll('[data-in][data-job]')].find(x=>x.dataset.job===job)||$('[data-in-title]')).focus({preventScroll:true})};
  }

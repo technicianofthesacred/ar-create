@@ -10,6 +10,8 @@ import {ACCOUNTS_COMMANDS, ACCOUNTS_BODY} from './commands/accounts.mjs';
 import {TEMPLATES_COMMANDS, TEMPLATES_HUMAN_ONLY, TEMPLATES_BODY} from './commands/templates.mjs';
 import {TRANSCRIPT_CHECK_COMMANDS, TRANSCRIPT_CHECK_HUMAN_ONLY, TRANSCRIPT_CHECK_BODY} from './commands/transcript-check.mjs';
 import {PHONE_PICKUP_COMMANDS, PHONE_PICKUP_HUMAN_ONLY, PHONE_PICKUP_BODY} from './commands/phone-pickup.mjs';
+import {SUBJECT_LINES_COMMANDS, SUBJECT_LINES_HUMAN_ONLY, SUBJECT_LINES_BODY} from './commands/subject-lines.mjs';
+import {INSTAGRAM_KEPT_COMMANDS, INSTAGRAM_KEPT_HUMAN_ONLY, INSTAGRAM_KEPT_BODY} from './commands/instagram-kept.mjs';
 import {SUBJECT_PLACES_COMMANDS, SUBJECT_PLACES_HUMAN_ONLY, SUBJECT_PLACES_UNDO, SUBJECT_PLACES_BODY} from './commands/subject-places.mjs';
 import {STANDING_COMMANDS} from './commands/standing.mjs';
 import {RESEARCH_TOPICS_COMMANDS, RESEARCH_TOPICS_HUMAN_ONLY, RESEARCH_TOPICS_READ_ONLY, RESEARCH_TOPICS_UNDO, RESEARCH_TOPICS_BODY} from './commands/research-topics.mjs';
@@ -155,7 +157,7 @@ const BODY = {
 function section(route) {
   const r = route.replace(/^\/api\//, '');
   if (/^(words|phone-pickup)(\/|$)/.test(r)) return 'transcript';
-  if (/^(subject-places|subjects?\/standing)(\/|$)/.test(r)) return 'subjects';
+  if (/^(subject-places|subject-lines|subjects?\/standing)(\/|$)/.test(r)) return 'subjects';
   const rules = [[/^first-flow\/material-triage$/, 'material'], [/^(concept|study\/human-direction|study\/direction)/, 'direction'], [/^(library|sources|collections|collection-relationships|connections|icloud-albums|evidence|study-originals|study\/source-context)/, 'library'], [/^material/, 'material'],
     [/^(study-draft|study-ai)/, 'draft'], [/^(study\/(outputs|carousel-make)|carousel|article|exports|shared-articles|shared-carousels|instagram|looks?(\/|$)|accounts?(\/|$)|templates?(\/|$))/, 'outputs'], [/^study\/share/, 'share'], [/^consent/, 'consent'], [/^(study\/footage|study\/photos|study\/media-usage|media)/, 'media'],
     [/^(study\/research|study-research|research-material|research|first-flow)/, 'research'], [/^(pieces|state)/, 'piece'], [/^(source-sessions|recordings|ingestion|transcript-tools|transcription)/, 'transcript'],
@@ -199,6 +201,8 @@ export const CUSTOM_COMMANDS = [
   ...TRANSCRIPT_CHECK_COMMANDS,
   ...PHONE_PICKUP_COMMANDS,
   ...SUBJECT_PLACES_COMMANDS,
+  ...SUBJECT_LINES_COMMANDS,
+  ...INSTAGRAM_KEPT_COMMANDS,
   ...STANDING_COMMANDS,
   ...RESEARCH_TOPICS_COMMANDS,
   ['GET', '/api/simmer/board', ['subject']], ['POST', '/api/simmer/board', ['subject', 'operationId', 'expectedRevision', 'expectedHash', 'board']],
@@ -531,6 +535,7 @@ export function createRouteMap(services) {
       '/api/study/structure-tests': {GET:()=>draftCall(()=>{if(!structureTests)throw new StateError('Structure-test copies are unavailable.',503);if([...url.searchParams.keys()].join(',')!=='parentStudyId')throw new StateError('Use one exact structure-test identity.',400);return structureTests.read({parentStudyId:url.searchParams.get('parentStudyId')});}),POST:input=>draftCall(()=>{if(!structureTests)throw new StateError('Structure-test copies are unavailable.',503);if([...url.searchParams].length)throw new StateError('Use the exact structure-test copy command without a query.',400);return structureTests.create(input);})},
       '/api/study-draft/catalog': {GET:()=>draftCall(()=>{if([...url.searchParams.keys()].some(key=>url.searchParams.getAll(key).length!==1))throw new StateError('Use one catalog purpose.',400);return studyDrafts.catalog(Object.fromEntries(url.searchParams));})},
       '/api/study-draft/quote-link': {GET:()=>draftCall(()=>studyQuoteLinks.list(Object.fromEntries(url.searchParams))),POST:input=>draftCall(()=>studyQuoteLinks.create(input))},
+      '/api/study-draft/quote-link/places': {GET:()=>draftCall(()=>studyQuoteLinks.places(Object.fromEntries(url.searchParams)))},
       '/api/study-draft/quote-link/source': {GET:()=>draftCall(()=>studyQuoteLinks.source(Object.fromEntries(url.searchParams)))},
       '/api/study-draft/read': {GET:()=>draftCall(()=>studyDrafts.read({bindingId:url.searchParams.get('bindingId'),parentStudyId:url.searchParams.get('parentStudyId')}))},
       '/api/study-draft/create-collection': {POST:input=>draftCall(()=>createStudyCollection(input))},
@@ -660,6 +665,11 @@ Object.assign(BODY, PHONE_PICKUP_BODY);
 for (const key of SUBJECT_PLACES_HUMAN_ONLY) HUMAN_ONLY.add(key);
 Object.assign(UNDO, SUBJECT_PLACES_UNDO);
 Object.assign(BODY, SUBJECT_PLACES_BODY);
+// The lines he keeps as he reads (runtime/commands/subject-lines.mjs): assistants read them; keeping and letting go is his.
+for (const key of SUBJECT_LINES_HUMAN_ONLY) HUMAN_ONLY.add(key);
+Object.assign(BODY, SUBJECT_LINES_BODY);
+for (const key of INSTAGRAM_KEPT_HUMAN_ONLY) HUMAN_ONLY.add(key);
+Object.assign(BODY, INSTAGRAM_KEPT_BODY);
 // Research topics and groups (runtime/commands/research-topics.mjs): assistants read, file and propose; his line and his decisions are his.
 for (const key of RESEARCH_TOPICS_HUMAN_ONLY) HUMAN_ONLY.add(key);
 for (const key of RESEARCH_TOPICS_READ_ONLY) CUSTOM_READ_ONLY.add(key);

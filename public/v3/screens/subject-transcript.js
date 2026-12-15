@@ -1,5 +1,6 @@
 /* Reading a transcript: the conversation as it was said, one column, at full size over the subject's page. He hears any
-   line from its own place in the recording, types over a wrong word, presses a name to change it, and presses Use this
+   line from its own place in the recording, types over a wrong word, presses a name to change it, keeps a line he wants to
+   use later with one press beside it (subject-kept.js; another press lets it go, and none is ever asked for), and presses Use this
    transcript once: that names the voices he left as they were, confirms the words as his, keeps the transcript with the
    subject and lets Check read it. Two halves, as in subject-intake.js: the pure half (also run under node --test,
    tests/v3-subject-transcript.test.mjs) and the half that draws.
@@ -41,9 +42,9 @@
  const voiceless=view=>(view.segments||[]).filter(s=>s.speaker==null||!(view.speakers||[]).some(x=>x.id===s.speaker)).map(s=>s.index);
  /** The passage being said at a moment of the recording. */
  const at=(list,t)=>{let found=-1;for(let i=0;i<list.length&&list[i].start<=t+.05;i++)found=i;return found;};
- /** The line at the foot: what he has changed so far, or that it is in use. */
- function standing({edits=0,used=false,changed=false}){
-  const n=edits?(edits===1?'1 correction kept.':edits+' corrections kept.'):'';
+ /** The line at the foot: whether it is in use, how many lines he has kept, and what he has changed. */
+ function standing({edits=0,used=false,changed=false,kept=0}){
+  const n=[kept?(kept===1?'1 line kept.':kept+' lines kept.'):'',edits?(edits===1?'1 correction saved.':edits+' corrections saved.'):''].filter(Boolean).join(' ');
   return used?'In use.'+(n?' '+n:''):changed?'Changed since you used it. Check reads the earlier words until you use it again.':n;
  }
  const pure={clock,nameOf,plain,voices,passages,wordsOf,missingNames,voiceless,at,standing};
@@ -74,14 +75,14 @@
  }
 
  const PLAY='<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path class="go" d="M5 3.2v9.6L12.6 8z"/><path class="stop" d="M4.5 3.5h2.4v9H4.5zM9.1 3.5h2.4v9H9.1z"/></svg>';
- /** deps: v2, page, signal, subject() (its name), job(id) (its record), title(id), stage(id), use(id), changed(id) (something was saved), closed(). */
+ /** deps: v2, page, signal, kept (the lines he keeps, subject-kept.js), subject() (its name), job(id) (its record), title(id), stage(id), use(id), changed(id) (something was saved), closed(). */
  function create(deps){
   const {v2,page,signal}=deps,esc=v2.ui.esc;
   const coss=o=>{try{return root.coss.button(o);}catch{return '';}},PRI=coss({variant:'default',size:'sm'}),SEC=coss({variant:'outline',size:'sm'}),QUIET=coss({variant:'ghost',size:'sm'});
   let R=null;
   const live=r=>R===r&&!signal.aborted,$=s=>R?.el.querySelector(s)||null,mine=()=>v2.isHuman();
   const say=(text,bad=false)=>{const n=$('[data-tr-say]');if(!n)return;n.textContent=text;n.classList.toggle('bad',bad);};
-  const resay=()=>{if(R&&!R.busy)say(standing({edits:(R.view.edits||[]).length,used:used(),changed:R.view.reviewStatus!=='reviewed'&&deps.stage(R.job).held}));};
+  const resay=()=>{if(R&&!R.busy)say(standing({kept:deps.kept?.count(R.job)||0,edits:(R.view.edits||[]).length,used:used(),changed:R.view.reviewStatus!=='reviewed'&&deps.stage(R.job).held}));};
   const used=()=>R.view.reviewStatus==='reviewed'&&deps.stage(R.job).state==='done';
 
   function head(){
@@ -98,11 +99,28 @@
   function row(p,i){
    const w=wordsOf(R.view,p),time=clock(p.start);p.text=w.text;
    return `<div class="subj-tr-row" data-i="${i}">${who(p)}<button type="button" class="${QUIET} subj-tr-play" data-tr="play"${R.heard?` aria-label="Play from ${time}"`:' disabled'}>${PLAY}<span>${time}</span></button>`
-    +`<div class="subj-tr-words"><p ${mine()&&w.text?`contenteditable="${R.mode}" role="textbox" aria-multiline="true" spellcheck="true" aria-label="${esc((nameOf(R.view.speakers,p.speaker)||'Someone')+', at '+time)}" `:''}data-tr-words>${esc(w.text)}</p><small data-tr-out>${esc(w.out.length?'Left out: '+w.out.join(' '):'')}</small></div></div>`;
+    +`<div class="subj-tr-words"><p ${mine()&&w.text?`contenteditable="${R.mode}" role="textbox" aria-multiline="true" spellcheck="true" aria-label="${esc((nameOf(R.view.speakers,p.speaker)||'Someone')+', at '+time)}" `:''}data-tr-words>${esc(w.text)}</p><small data-tr-out>${esc(w.out.length?'Left out: '+w.out.join(' '):'')}</small></div>${mine()?`<button type="button" class="${QUIET} subj-tr-keep" data-tr="keep" hidden></button>`:'<span class="subj-tr-keep" hidden>Kept</span>'}</div>`;
+  }
+  /** Each passage says whether he has kept it. A press shows at once; the record follows. */
+  const isKept=p=>R.want.has(p)?R.want.get(p):!!deps.kept?.of(R.job,p.indexes).length;
+  function tone(){
+   if(!R?.view)return;const ready=!!deps.kept?.ready;
+   R.list.forEach((p,i)=>{const n=$(`.subj-tr-row[data-i="${i}"]`),b=n.querySelector('.subj-tr-keep'),is=ready&&isKept(p),time=clock(p.start);n.classList.toggle('kept',is);b.hidden=!ready||!is&&(!mine()||!p.text);
+    if(mine()){const word=is?'Kept':'Keep';if(b.textContent!==word)b.textContent=word;b.setAttribute('aria-label',is?'Kept, the line at '+time+'. Press to let it go':'Keep the line at '+time);}});
+  }
+  /** One press keeps a passage, one lets it go. What he typed in it is saved first, so the words kept are the words he sees. */
+  function mark(i){
+   const r=R,p=r.list[i],want=!isKept(p),turn=Symbol(),words=$(`.subj-tr-row[data-i="${i}"] [data-tr-words]`);r.want.set(p,want);p.press=turn;tone();
+   keep(i).catch(()=>{});
+   queue(async()=>{
+    if(flat(words.textContent)!==p.text)throw new Error('Those words are not saved yet, so the line was not kept.');
+    const now=deps.kept.of(r.job,p.indexes);
+    if(want&&!now.length)await deps.kept.keep(r.job,p.indexes,p.text);else if(!want&&now.length)await deps.kept.letGo(now.map(l=>l.id));
+   }).then(()=>'',error=>error?.message||'That was not saved. Press again to try once more.').then(bad=>{if(p.press===turn)r.want.delete(p);if(!live(r)){if(bad&&!signal.aborted)v2.ui.say(bad,{tone:'bad'});return;}tone();if(bad)say(bad,true);else foot();});
   }
   function paint(){
    R.list=passages(R.view);$('[data-tr-list]').innerHTML=R.list.map(row).join('')||'<p class="subj-tr-empty">There are no words in this recording.</p>';
-   head();foot();
+   tone();head();foot();
   }
   /** After a change: the words on the page follow the record, except where he is typing. */
   function refill(){
@@ -112,7 +130,7 @@
     if(!typing&&words.textContent!==w.text)words.textContent=w.text;
     const out=n.querySelector('[data-tr-out]'),left=w.out.length?'Left out: '+w.out.join(' '):'';if(out.textContent!==left)out.textContent=left;
    });
-   head();foot();
+   tone();head();foot();
   }
   function foot(){
    const ok=mine()&&R.view.segments.length>0,go=$('[data-tr="use"]'),undo=$('[data-tr="undo"]');
@@ -208,14 +226,14 @@
    if(R)close();
    const el=document.createElement('section');el.className='subj-tr';el.setAttribute('aria-labelledby','subj-tr-title');el.tabIndex=-1;
    el.innerHTML=`<div class="subj-tr-in"><button type="button" class="${QUIET} subj-tr-back" data-tr="close">${v2.ui.icon('back')}<span>Back to ${esc(deps.subject())}</span></button>
-     <h1 id="subj-tr-title" tabindex="-1">${esc(deps.title(job)||'The transcript')}</h1><p class="subj-tr-sub"><span data-tr-facts></span>${mine()?' <span>Type over a wrong word. Press a name to change it.</span>':''}</p>
+     <h1 id="subj-tr-title" tabindex="-1">${esc(deps.title(job)||'The transcript')}</h1><p class="subj-tr-sub"><span data-tr-facts></span>${mine()?' <span>Type over a wrong word. Press a name to change it. Keep the lines you want to use.</span>':''}</p>
      <div data-tr-list><p class="subj-tr-empty" role="status">Reading the transcript.</p></div></div>
     <div class="subj-tr-foot" data-tr-foot hidden><div><p role="status" data-tr-say></p><button type="button" class="${QUIET}" data-tr="undo" hidden>Undo last</button><button type="button" class="${PRI}" data-tr="use">Use this transcript</button></div></div>`;
-   const r=R={job,el,view:null,list:[],saving:Promise.resolve(),busy:false,on:-1,y:root.scrollY||0,audio:null,mode:plaintext()};
+   const r=R={job,el,view:null,list:[],want:new Map(),saving:Promise.resolve(),busy:false,on:-1,y:root.scrollY||0,audio:null,mode:plaintext()};
    page.append(el);document.documentElement.style.overflow='hidden';el.querySelector('h1').focus({preventScroll:true});
    el.addEventListener('click',e=>{
     const b=e.target.closest('[data-tr]');if(!b||!el.contains(b))return;e.stopPropagation();const i=Number(b.closest('.subj-tr-row')?.dataset.i);
-    switch(b.dataset.tr){case 'close':close();return;case 'play':play(i);return;case 'name':rename(b);return;case 'says':says(i,b.dataset.who);return;case 'undo':undo();return;case 'use':press();}
+    switch(b.dataset.tr){case 'close':close();return;case 'play':play(i);return;case 'keep':mark(i);return;case 'name':rename(b);return;case 'says':says(i,b.dataset.who);return;case 'undo':undo();return;case 'use':press();}
    });
    el.addEventListener('focusout',e=>{if(e.target.matches?.('[data-tr-words]'))keep(Number(e.target.closest('.subj-tr-row').dataset.i)).catch(()=>{});});
    el.addEventListener('keydown',e=>{
@@ -223,9 +241,10 @@
     if(words&&e.key==='Enter'){e.preventDefault();rest(e.target);}// a passage is one run of speech: Enter keeps it
     else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();if(words){e.target.textContent=r.list[e.target.closest('.subj-tr-row').dataset.i].text;rest(e.target);}else close();}
    });
+   const kept=deps.kept&&!deps.kept.ready?deps.kept.load():null;
    try{r.view=await v2.call('transcript-check.id',{id:job});}
    catch(error){if(live(r))$('[data-tr-list]').innerHTML=`<p class="subj-tr-empty" role="alert">${esc(error?.message||'The transcript could not be read.')}</p>`;return;}
-   if(!live(r))return;paint();
+   if(!live(r))return;paint();kept?.then(()=>{if(live(r)){tone();foot();}});
    // The play buttons appear when the recording can be heard, in room that is already theirs.
    const a=r.audio=new root.Audio();a.preload='metadata';
    const can=yes=>{if(!live(r)||!!r.heard===yes)return;r.heard=yes;el.classList.toggle('heard',yes);for(const b of el.querySelectorAll('.subj-tr-play')){b.disabled=!yes;if(yes)b.setAttribute('aria-label','Play from '+clock(r.list[b.closest('.subj-tr-row').dataset.i].start));else b.removeAttribute('aria-label');}};
@@ -235,7 +254,7 @@
   }
   signal.addEventListener('abort',()=>{if(R){const r=R;keepAll().catch(()=>{});r.audio?.pause();r.el.remove();R=null;document.documentElement.style.overflow='';}});
   root.addEventListener('beforeunload',e=>{if(R?.view&&typed().length){keepAll().catch(()=>{});e.preventDefault();e.returnValue='';}},{signal});
-  return {open,close,get job(){return R?.job||null;},repaint:()=>{if(R?.view)foot();}};
+  return {open,close,get job(){return R?.job||null;},repaint:()=>{if(R?.view){tone();if(!R.want.size)resay();}}};
  }
  const plaintext=()=>{try{const d=document.createElement('div');d.contentEditable='plaintext-only';return 'plaintext-only';}catch{return 'true';}};
 
