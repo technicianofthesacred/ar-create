@@ -232,7 +232,8 @@ export function createSubjectStanding({dataDir, drafts, outputs, checks, consent
   // what is on its board. A list that could not be read makes the material not known, never "nothing".
   const flow = facts.projectId ? readJson(path.join(dataDir, 'first-flow', digest(facts.projectId), 'flow.json'), null) : null;
   const sourceIds = new Set(), setAside = new Set(Object.entries(flow?.materialDecisions || {}).filter(([, v]) => v?.decision === 'set-aside').map(([k]) => k));
-  const items = new Map(), add = (sid, s) => {if (!sid || items.has(sid) || setAside.has(sid)) return; items.set(sid, s || {});};
+  const items = new Map(), add = (sid, s) => {if (!sid || items.has(sid) || setAside.has(sid) || s?.provenance?.kind === 'document-text' && lib.byId.has(s.provenance.ofSourceId)) return; // a document and its words are one thing he added
+   items.set(sid, s || {});};
   if (lib && projectKnown) {
    for (const sid of flow?.sourceIds || []) {add(sid, lib.byId.get(sid)); sourceIds.add(sid);}
    if (facts.projectId) for (const s of lib.byFolder.get(facts.projectId) || []) {add(s.id, s); times.push(s.modified_at); sourceIds.add(s.id);}

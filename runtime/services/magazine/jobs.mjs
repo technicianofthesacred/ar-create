@@ -41,6 +41,16 @@ export function startLocalIntake(story, file, options = {}) {
   else dispatch(config, job);
   return job.id;
 }
+function begin(config, job) {
+  job.state = 'running'; job.stage = 'queued'; job.started = new Date().toISOString(); delete job.defer;
+  dispatch(config, job);
+}
+/** Start one recording that was saved and never started; anything else is left as it is. */
+export function startSaved(id) {
+  const config = readConfig(), job = readJob(config, id);
+  if (job.state !== 'saved') return false;
+  begin(config, job); return true;
+}
 export const orderConversationParts = parts => [...parts].sort((a,b) => a.file.localeCompare(b.file, 'en', {numeric:true}));
 export function startConversation(story, ids) {
   const config = readConfig();
@@ -152,8 +162,7 @@ export async function handleLocalRoute(req, res, url) {
         const input=await body(req);
         if (input.story !== undefined && (typeof input.story !== 'string' || !input.story.trim())) throw new Error('Enter a recording name.');
         if (input.story) job.story=safeStory(input.story);
-        job.state='running';job.stage='queued';job.started=new Date().toISOString();delete job.defer;
-        dispatch(config,job);send(res,202,{job:publicJob(job),url:`/transcription/${id}/view`});return true;
+        begin(config,job);send(res,202,{job:publicJob(job),url:`/transcription/${id}/view`});return true;
       }
       if (action === 'save') {
         if (job.state !== 'done' || !job.transcriptReady) throw new Error('Transcript is not ready.');

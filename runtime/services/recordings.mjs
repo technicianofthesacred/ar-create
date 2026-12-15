@@ -5,7 +5,7 @@ import {createTranscriptCorrections} from './transcript-corrections.mjs';
 import {correctionRecoveryPage} from './transcript-correction-ui.mjs';
 import {transcriptPage} from './recording-workshop.mjs';
 import {loadTranslation} from './magazine/translation.mjs';
-import { startLocalIntake, localJobs, publicJob, handleLocalRoute } from './magazine/jobs.mjs';
+import { startLocalIntake, startSaved, localJobs, publicJob, handleLocalRoute } from './magazine/jobs.mjs';
 import { withIsolatedConfig } from './magazine/isolated-config.mjs';
 import { atomicWrite, readJson, resolveInside, ensurePrivateDirectory, regular, digest } from './files.mjs';
 import { StateError } from '../store.mjs';
@@ -24,17 +24,25 @@ export function createRecordings({ dataDir, library, transcriptionRuntime = null
   if(transcriptionRuntime?.translation?.codexPath){if(typeof transcriptionRuntime.translation.codexPath!=='string'||!path.isAbsolute(transcriptionRuntime.translation.codexPath))throw new StateError('Codex translation must name an installed absolute executable.');config.translation={codexPath:transcriptionRuntime.translation.codexPath};}
   // Explicit host configuration may reuse already-installed model weights.
   // These directories are read by inference; outputs/caches stay in our storage.
-  let modelProblem = null;
-  for (const [option, names] of [['asrModelDirectory', ['config.json', 'weights.npz']], ['diarizationModelDirectory', ['sherpa-onnx-pyannote-segmentation-3-0/model.onnx', 'wespeaker_en_voxceleb_resnet34_LM.onnx']]]) {
+  const MODELS = [['asrModelDirectory', ['config.json', 'weights.npz']], ['diarizationModelDirectory', ['sherpa-onnx-pyannote-segmentation-3-0/model.onnx', 'wespeaker_en_voxceleb_resnet34_LM.onnx']]];
+  const modelProblemNow = () => {
+    let found = null;
+    for (const [option, names] of MODELS) {
+      const folder = transcriptionRuntime?.[option];
+      if (!folder) continue;
+      try {
+        if (!fs.statSync(folder).isDirectory() || names.some(name => !fs.statSync(path.join(folder, name)).isFile())) found = 'Configured transcription models are incomplete. Reconnect the local model directory before starting a recording.';
+      } catch (error) {
+        if (!['ENOENT','ENOTDIR','EACCES'].includes(error.code)) throw error;
+        found = 'Configured transcription models are unavailable. Reconnect the local model directory before starting a recording.';
+      }
+    }
+    return found;
+  };
+  for (const [option] of MODELS) {
     const folder = transcriptionRuntime?.[option];
     if (!folder) continue;
     if (typeof folder !== 'string' || !path.isAbsolute(folder)) throw new StateError('Cached transcription model directory must be an absolute path.');
-    try {
-      if (!fs.statSync(folder).isDirectory() || names.some(name => !fs.statSync(path.join(folder, name)).isFile())) modelProblem = 'Configured transcription models are incomplete. Reconnect the local model directory before starting a recording.';
-    } catch (error) {
-      if (!['ENOENT','ENOTDIR','EACCES'].includes(error.code)) throw error;
-      modelProblem = 'Configured transcription models are unavailable. Reconnect the local model directory before starting a recording.';
-    }
     config[option] = folder;
   }
   if (transcriptionRuntime?.diarizationEngine) {
@@ -50,7 +58,10 @@ export function createRecordings({ dataDir, library, transcriptionRuntime = null
   ensurePrivateDirectory(dir, '.transcription-jobs');
   atomicWrite(config.__file, JSON.stringify(config));
   const linksFile = path.join(dir, 'source-links.json'); let links = readJson(linksFile, {});
-  let ready = false, dependencies = null, problem = 'An isolated transcription interpreter is not configured.';
+  let ready, dependencies, problem;
+  /** What the runner can do right now. Asked when the app starts, and again when he asks for a transcript and it was not ready. */
+  function measure() {
+  ready = false; dependencies = null; problem = 'An isolated transcription interpreter is not configured.';
   if (python) {
     try {
       if (!path.isAbsolute(python) || !fs.statSync(python).isFile()) throw new Error('Python must name an installed interpreter.');
@@ -61,10 +72,41 @@ export function createRecordings({ dataDir, library, transcriptionRuntime = null
       ready = required.every(name=>dependencies?.[name]===true); problem = ready ? null : 'The isolated runner is missing transcription dependencies.';
     } catch (error) { problem = `The isolated runner is unavailable: ${error.message}`; }
   }
+  const modelProblem = modelProblemNow();
   if (modelProblem) { ready = false; problem = modelProblem; }
+  }
+  measure();
   const translationReady=codexTranslationAvailable(config);
   const translation={ready:translationReady,engine:'codex-chatgpt',model:TRANSLATION_MODEL,language:'en',status:translationReady?'available-on-explicit-start':'manual-only',verification:'Installed CLI only; account sign-in and permissions are checked by Codex on an explicit translation request.',problem:translationReady?null:'Codex is unavailable. Start it in the Command room or use a manual translation packet.'};
-  const capability = { ready, engine: 'Magazine local intake/jobs/workshop/outputs', status: ready ? 'available-on-explicit-start' : 'saved-only', dependencies, problem, verification: ready ? config.asrModelDirectory ? 'Local speech and speaker models are configured. Recordings run only when you choose Start.' : 'Local runtime dependencies are installed. The first recording may require model downloads.' : 'Recordings can be retained; local transcription is not ready.', models: config.asrModelDirectory ? 'Explicit preinstalled model directories are read; outputs and scratch caches remain in ar-create-owned recording storage.' : 'Model caches and any downloads use ar-create-owned recording storage.', translation };
+  const readiness = () => ({ ready, status: ready ? 'available-on-explicit-start' : 'saved-only', dependencies, problem, verification: ready ? config.asrModelDirectory ? 'Local speech and speaker models are configured. A recording added here starts its transcript by itself.' : 'Local runtime dependencies are installed. The first recording may require model downloads.' : 'Recordings can be retained; local transcription is not ready.' });
+  const capability = { engine: 'Magazine local intake/jobs/workshop/outputs', ...readiness(), models: config.asrModelDirectory ? 'Explicit preinstalled model directories are read; outputs and scratch caches remain in ar-create-owned recording storage.' : 'Model caches and any downloads use ar-create-owned recording storage.', translation };
+  let measuredAt = Date.now();
+  /** Ready now? A runner that was not ready is looked at again, at most every two seconds, so a repaired one works without a restart. */
+  function check() {
+    if (ready || Date.now() - measuredAt < 2000) return ready;
+    measure(); measuredAt = Date.now(); Object.assign(capability, readiness()); return ready;
+  }
+  /** A name no other recording holds: the machine transcript is filed under it and is never overwritten. */
+  function freeStory(wanted) {
+    const stem = wanted.trim().replace(/^\.+/, '') || 'Recording', taken = new Set(localJobs().map(job => String(job.story || '').toLowerCase()));
+    const used = name => taken.has(name.toLowerCase()) || fs.existsSync(path.join(config.magVault, 'Workflow/0-Inbox', `RAW - ${name}.md`));
+    let name = stem; for (let n = 2; used(name); n++) name = `${stem} ${n}`;
+    return name;
+  }
+  /** How far a transcript is, from the files the runner writes as it works: the length of the recording and the last finished
+      stretch of speech. A figure that is not there is left out, never guessed. */
+  function progressOf(job) {
+    if (!job || !['running', 'failed'].includes(job.state) || typeof job.output !== 'string') return null;
+    try {
+      const output = resolveInside(dir, path.relative(dir, job.output), { directory: true });
+      const quiet = name => { try { return JSON.parse(fs.readFileSync(path.join(output, name), 'utf8')); } catch { return null; } };
+      const seconds = value => typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null;
+      const said = quiet('progress.json'), durationSeconds = seconds(quiet('normalize.json')?.duration_seconds);
+      let last = null; try { last = fs.readdirSync(path.join(output, 'speech-chunks')).filter(n => /^\d+\.json$/.test(n)).sort((a, b) => parseInt(a) - parseInt(b)).at(-1) || null; } catch { /* nothing heard yet */ }
+      const doneSeconds = last ? seconds(quiet(path.join('speech-chunks', last))?.end) : null;
+      return { stage: typeof said?.stage === 'string' ? said.stage : null, durationSeconds, doneSeconds: doneSeconds !== null && durationSeconds !== null ? Math.min(doneSeconds, durationSeconds) : doneSeconds };
+    } catch { return null; }
+  }
   const corrections=createTranscriptCorrections({dir,config});
   const send=(res,status,value)=>{res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(value));};
   async function input(req){let bytes='';for await(const chunk of req){bytes+=chunk;if(Buffer.byteLength(bytes)>2*1024*1024)throw new StateError('Request exceeds 2 MB.',413);}return bytes.trim()?JSON.parse(bytes):{};}
@@ -132,11 +174,14 @@ export function createRecordings({ dataDir, library, transcriptionRuntime = null
     look:lookAt,
     async readTranscriptSource(sourceId){const {source}=await library.blob(sourceId);const managed=corrections.sourceSnapshot(source);if(!managed.managed)throw new StateError('Choose this recording’s canonical transcript.',400);const snapshot=corrections.read(managed.jobId);return {...snapshot,sourceId};},
     async proposeTranscriptSource({sourceId,expected,corrections:changes,reason}){const selected=await this.readTranscriptSource(sourceId);return {...corrections.propose(selected.jobId,{expected,corrections:changes,reason}),sourceId};},
-    async retain(source) {
+    /** Keep a recording's own job. With `start`, a recording that has just been added begins its transcript at once when the
+        runner is ready. Only a job made here is started: one that was kept before is never touched. */
+    async retain(source, { start = false } = {}) {
       if (source.kind !== 'audio' || links[source.id]) return;
       const { file } = await library.blob(source.id);
-      const id = withIsolatedConfig(config, () => startLocalIntake((source.title || source.name || 'Recording').replace(/[\/\\\r\n]/g, '-').slice(0, 120), file, { defer: true }));
+      const id = withIsolatedConfig(config, () => startLocalIntake(freeStory((source.title || source.name || 'Recording').replace(/[\/\\\r\n]/g, '-').slice(0, 112)), file, { defer: true }));
       links[source.id] = id; atomicWrite(linksFile, JSON.stringify(links));
+      if (start && check()) withIsolatedConfig(config, () => startSaved(id));
     },
     state(sourceId) {const id=links[sourceId];return id?availabilityForJob(id):null;},
     async list() {
@@ -155,7 +200,7 @@ export function createRecordings({ dataDir, library, transcriptionRuntime = null
         // Availability belongs to this exact retained job, not a newer job that
         // happens to share its original source. Keep the path boundary intact.
         const availability=availabilityForJob(job.id,privateJob);
-        return {...job,...(snapshot?.managed?{reviewStatus:snapshot.reviewStatus,transcriptNeedsInspection:!snapshot.coherent}:{}),...availability,sourceId,originalAvailable:!!sourceId&&originals.get(sourceId)===true,url:`/transcription/${job.id}/view`};
+        return {...job,...(snapshot?.managed?{reviewStatus:snapshot.reviewStatus,transcriptNeedsInspection:!snapshot.coherent}:{}),...availability,progress:progressOf(privateJob?{...privateJob,state:job.state}:null),sourceId,originalAvailable:!!sourceId&&originals.get(sourceId)===true,url:`/transcription/${job.id}/view`};
       })};
     },
     async route(req, res, url) {
@@ -207,7 +252,7 @@ export function createRecordings({ dataDir, library, transcriptionRuntime = null
       if (req.method === 'POST') {
         if (/\/export-retry$/.test(url.pathname)) throw new StateError('External export providers are not enabled in ar-create.', 503);
         if (/\/translate$/.test(url.pathname)&&!translation.ready)throw new StateError(translation.problem,503);
-        if (/\/(?:start|retry)$/.test(url.pathname) || url.pathname === '/transcription/join') { if (!capability.ready) throw new StateError(capability.problem, 503); }
+        if (/\/(?:start|retry)$/.test(url.pathname) || url.pathname === '/transcription/join') { if (!check()) throw new StateError(capability.problem, 503); }
         if (Number(req.headers['content-length']) > 2 * 1024 * 1024) throw new StateError('Request exceeds 2 MB.', 413);
       }
       const originalReader=url.pathname.match(/^\/transcription\/([a-f0-9-]{36})\/(?:translate|chatgpt-import|chatgpt\.json|translation-review|translation\.(?:md|txt|json)|bilingual\.md)$/);
