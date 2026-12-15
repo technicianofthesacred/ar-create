@@ -60,6 +60,8 @@ const BODY = {
   '/api/instagram/meaning': ['id', 'operationId', 'expectedRevision', 'expectedHash', 'storyId', 'verdict (right|not-meant)', 'words (his exact words; required for not-meant)', 'said? (an agent carrying his decision from chat: {quote, via:"chat", at})'],
   '/api/instagram/handoff': ['id', 'memoId (the phone memo the plan was made from; the Mac takes it in at its next phone check)'],
   '/api/instagram/ready': ['id', 'operationId', 'expectedRevision', 'expectedHash', 'format', 'caption?', 'said? (an agent carrying his decision from chat: {quote, via:"chat", at})'],
+  '/api/sources/upload': "the file's bytes (Content-Type: application/octet-stream), with ?name= and, for a subject, ?parentStudyId=&bindingId=&title= in the address. One file, up to 4 GB",
+  '/api/sources/read-document': ['sourceId', 'subject?:{parentStudyId,bindingId?,title?}'],
   '/api/study/material/attach':['bindingId','parentStudyId','operationId','sourceIds'],
 
   '/api/magazine/working-draft/ai/run': ['storyId','pieceId','edition','parentStudyId','expectedHash','contextHash','operationId','instruction?'],
@@ -187,7 +189,7 @@ export const CUSTOM_COMMANDS = [
   ['GET', '/api/terminal/sessions/{id}'], ['POST', '/api/terminal/sessions/{id}/input'], ['POST', '/api/terminal/sessions/{id}/resize'], ['POST', '/api/terminal/sessions/{id}/stop'],
   ['GET', '/api/carousel/exports/{id}/render/{index}', ['rootBindingId?', 'parentStudyId?', 'selectedOutputId?']], ['GET', '/api/carousel/exports/{id}/file/{name}', ['rootBindingId?', 'parentStudyId?', 'selectedOutputId?']],
   ['GET', '/api/exports/{id}/file', ['rootBindingId?', 'parentStudyId?', 'selectedOutputId?']], ['GET', '/api/ingestion/raw', ['id', 'file']], ['GET', '/api/study-originals/audio', ['id']], ['GET', '/api/sources/blob', ['id', 'original?']],
-  ['POST', '/api/media', ['image bytes (image/jpeg|png|webp)']],
+  ['POST', '/api/media', ['image bytes (image/jpeg|png|webp)']], ['POST', '/api/sources/upload'],
   ['GET', '/transcription/{id}/view'], ['GET', '/transcription/{id}/look'], ['POST', '/transcription/{id}/review'], ['POST', '/transcription/{id}/{action}'],
   ...NEEDS_YOU_COMMANDS,
   ...WORDS_COMMANDS,
@@ -270,7 +272,7 @@ export const publicEntry = ({ pattern, ...rest }) => {const schema=rest.route===
  */
 export function createRouteMap(services) {
   return function bind({ url, request, server, outputQuery, decorateOutputExports, describe }) {
-    const {captureStudySources,stopStudySources,listStudySources,nativeCarouselMake,voiceCorrections,sourceLineChecks,studyLanguage,sourceLanguage,sourceTranscript,localTranscriptCandidates,studyFootage,studyDirectionOptions,studyDirectionTarget,structureTestRecords,localAtlas,structureTests,albums,articleMake,articleVisual,carousel,carouselMake,conceptWork,connectedFolders,createStudyCollection,draftCall,execution,exports,extraction,firstFlow,guardCarouselOutput,guidance,ingestion,library,magazine,magazineRead,materialAlbums,materialFolder,originalRead,passageRevisions,recordings,requests,researchAction,researchAnswers,researchEnabled,researchInput,researchMaterial,sharedArticles,sourceSessions,stampSourceSession,store,studyAI,studyBindings,studyDerivedFindings,studyDraftChecks,studyQuoteLinks,studyDrafts,studyHumanDirection,studyMediaUsage,studyOriginals,studyOutputExports,studyOutputs,studyOwnedPhotoBindings,studyPhotos,studyResearchChoices,studyVideoBriefs,studyShare,consentDesk,terminal,transcriptTools,writingTemplates,magazineWorking,sourcedParagraphs,magazineMechanicalChecks,magazineLibraryPhotos,magazineOutputExports} = services;
+    const {captureStudySources,stopStudySources,listStudySources,nativeCarouselMake,voiceCorrections,sourceLineChecks,studyLanguage,sourceLanguage,sourceTranscript,localTranscriptCandidates,studyFootage,studyDirectionOptions,studyDirectionTarget,structureTestRecords,localAtlas,structureTests,albums,articleMake,articleVisual,carousel,carouselMake,conceptWork,connectedFolders,createStudyCollection,draftCall,execution,exports,extraction,firstFlow,guardCarouselOutput,guidance,ingestion,library,magazine,magazineRead,materialAlbums,materialFolder,originalRead,passageRevisions,recordings,subjectIntake,requests,researchAction,researchAnswers,researchEnabled,researchInput,researchMaterial,sharedArticles,sourceSessions,stampSourceSession,store,studyAI,studyBindings,studyDerivedFindings,studyDraftChecks,studyQuoteLinks,studyDrafts,studyHumanDirection,studyMediaUsage,studyOriginals,studyOutputExports,studyOutputs,studyOwnedPhotoBindings,studyPhotos,studyResearchChoices,studyVideoBriefs,studyShare,consentDesk,terminal,transcriptTools,writingTemplates,magazineWorking,sourcedParagraphs,magazineMechanicalChecks,magazineLibraryPhotos,magazineOutputExports} = services;
     // The one publish check (consent desk): refuses with the reason while anyone on the piece is unanswered.
     const holdPublish=(scopes,what)=>consentDesk.assertNotHeld(scopes,what);
     // The older single-project export routes belong to the workspace's own project.
@@ -375,11 +377,15 @@ export function createRouteMap(services) {
       '/api/sources/import': { POST: async input => {
         if (!Array.isArray(input.urls || []) || !Array.isArray(input.files || []) || (input.urls?.length || 0) + (input.files?.length || 0) > 100) throw new StateError('Import up to 100 files or URLs.');
         const albumLinks=(input.urls || []).filter(isICloudAlbum);
-        const result=await library.import({...input,urls:(input.urls || []).filter(url=>!isICloudAlbum(url))});
+        const {subject,...rest}=input,home=await subjectIntake.place(subject);
+        if(home&&(input.rootId!=='library'||input.folder))throw new StateError('Files for a subject go to its own folder. Leave the folder out.',400);
+        const result=await library.import({...rest,...(home?{folder:home.folder}:{}),urls:(input.urls || []).filter(url=>!isICloudAlbum(url))});
         for(const link of albumLinks) {try {const imported=await albums.import(link);result.receipts.push(...imported.receipts);}catch(error){result.receipts.push({ok:false,url:link,error:error.message});}}
-        for (const receipt of result.receipts) if (receipt.ok && receipt.source) { try { await recordings.retain(receipt.source); } catch (error) { receipt.recordingError = error.message; } }
+        // A recording starts its transcript and a document is read, without being asked; with a subject, the file is also one of its sources.
+        for (const receipt of result.receipts) if (receipt.ok && receipt.source) await subjectIntake.after(receipt, home);
         return result;
       } },
+      '/api/sources/read-document': { POST: input => subjectIntake.readAgain(input) },
       '/api/icloud-albums': { GET: () => albums.list() },
       '/api/sources/rename': { POST: input => library.rename(input) },
       '/api/sources/reconnect/preview': {POST:input=>library.reconnectPreview(input)},

@@ -122,14 +122,14 @@ export function spreadEdit(lines,newText){
 }
 
 /**
- * The talk as it reads: lines grouped into paragraphs where the speaker paused more than four seconds, and each line's
+ * The talk as it reads: lines grouped into paragraphs (a new one where the speaker changed, or paused more than four seconds), and each line's
  * text as shown (a line that carries on the one before loses its capital; a trailing "..." before it goes). Display only:
  * a line is stored in its own words until an edit touches it.
  */
 const KEEP_CAP=/^(I\b|I'm|I've|I'll|I'd)/;
 export function readingOf(segments){
  const paragraphs=[];let cur=[];
- segments.forEach((s,i)=>{if(cur.length&&s.start-segments[i-1].end>4){paragraphs.push(cur);cur=[];}cur.push(i);});
+ segments.forEach((s,i)=>{if(cur.length&&(s.start-segments[i-1].end>4||s.speaker!==segments[i-1].speaker)){paragraphs.push(cur);cur=[];}cur.push(i);});
  if(cur.length)paragraphs.push(cur);
  const shown=segments.map(s=>String(s.text).trim());
  for(const para of paragraphs)para.forEach((i,k)=>{
@@ -247,7 +247,8 @@ export function createTranscriptCheck({dataDir,corrections,vocabulary=async()=>'
   const reading=readingOf(snap.segments);
   return {
    schema:'ar-create.transcript-check.v1',jobId:id,expected:snap.expected,reviewStatus:snap.reviewStatus,
-   segments:snap.segments.map((s,i)=>{const words=(snap.result.segments[i]?.words||[]).filter(w=>Number.isFinite(w.start)).map(w=>[Math.round(w.start*100)/100,Math.round(w.end*100)/100]);return {index:s.index,start:s.start,end:s.end,text:s.text,shown:reading.shown[i],...(words.length?{words}:{})};}),
+   segments:snap.segments.map((s,i)=>{const words=(snap.result.segments[i]?.words||[]).filter(w=>Number.isFinite(w.start)).map(w=>[Math.round(w.start*100)/100,Math.round(w.end*100)/100]);return {index:s.index,start:s.start,end:s.end,speaker:s.speaker??null,text:s.text,shown:reading.shown[i],...(words.length?{words}:{})};}),
+   speakers:(snap.result.speakers||[]).map(s=>({id:s.id,name:typeof s.name==='string'&&s.name.trim()?s.name.trim():null})),
    paragraphs:reading.paragraphs,
    edits:edits.map(e=>({id:e.id,indexes:e.indexes,at:e.at})),
    check:record?{state:record.state,startedAt:record.startedAt,finishedAt:record.finishedAt||null,error:record.error||null,model:record.model||null,stale:record.state==='ready'&&record.basis!==snap.expected.revision&&!record.ownRevisions?.includes(snap.expected.revision)}:{state:'none'},

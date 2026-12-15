@@ -228,7 +228,7 @@ function fakeMedia({denied='',onSave}={}){
  return {Recorder,devices,made,tracks};
 }
 
-test('Speak: asks for the microphone, shows the time and Stop, then Save and Discard; Save files it, and says plainly when transcription is not set up',async()=>{
+test('Speak: asks for the microphone, shows the time and Stop, then Save and Discard; Save files it, and says plainly when nothing can write it out',async()=>{
  const media=fakeMedia();
  const p=await capPage({respond:goodSave(),media});
  await p.open({id:'p1'});await settle();p.tile('speak');
@@ -242,7 +242,7 @@ test('Speak: asks for the microphone, shows the time and Stop, then Save and Dis
  p.press('save');
  await until(()=>/Recording added to/.test(p.text()),'the done line');
  const imp=p.named('sources.import')[0].body;assert.match(imp.files[0].name,/^Microphone-\d{4}-\d\d-\d\d \d\d\.\d\d\.\d\d\.webm$/);assert.equal(typeof imp.files[0].base64,'string');assert.equal(imp.folder,'Projects/proj-1');
- assert.match(p.text(),/Transcription is not set up on this machine/);
+ assert.match(p.text(),/The part that writes out recordings is not running, so there is no transcript yet/);
  assert.equal(p.named('.transcription.id.action').length,0,'no transcript is started where none can be made');
 });
 

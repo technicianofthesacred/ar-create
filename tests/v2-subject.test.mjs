@@ -124,14 +124,14 @@ test('Carousel takes kept transcript text and notes, without submitting raw reco
  });
 });
 
-test('a recording says where it is: saved, transcript being made, ready, or not set up on this machine',()=>{
+test('a recording says where it is: saved, transcript being made, ready, or waiting for the part that writes it out',()=>{
  const job=state=>({id:'j1',sourceId:'a',state,transcriptReady:state==='done'});
  const v=(state,ready,registered)=>S.recordingView(job(state),{ready},registered);
- assert.deepEqual(v('saved',false),{say:'Saved. Transcription is not set up on this machine.',act:null});
+ assert.deepEqual(v('saved',false),{say:'Saved. The part that writes out recordings is not running.',act:'start'});
  assert.deepEqual(v('saved',true),{say:'Saved. The transcript has not been started.',act:'start'},'where transcription is ready but not started, one button starts it');
  assert.deepEqual([v('queued',true).act,v('running',true).say],[null,'Making the transcript.']);
  assert.deepEqual(v('failed',true),{say:'The transcript could not be made. The recording is kept.',act:'retry'});
- assert.equal(v('failed',false).act,null,'no retry where transcription is not set up');
+ assert.equal(v('failed',false).act,'retry','pressing again asks the machine again, so it works once that part is back');
  assert.deepEqual(v('done',true,false),{say:'Transcript ready.',act:'use'});
  assert.deepEqual(v('done',true,true),{say:'Transcript ready, and kept as a source.',act:null});
  assert.equal(S.recordingView({id:'j',state:'done',transcriptReady:false},{ready:true}).act,null);
@@ -391,12 +391,12 @@ test('the subject shows where a recording is, from the real recordings; its ways
  assert.equal((await post('/api/study/material/attach',{bindingId:facts.bindingId,parentStudyId:id,sourceIds:[sourceId],operationId:'11111111-1111-4111-8111-111111111111'})).status,200);
  const rows=doc=>[...doc.querySelectorAll('.subj-have li')].map(l=>[l.querySelector('b').textContent,l.querySelector('small').textContent,l.querySelector('[data-subj-where]')?.textContent||'',l.querySelector('[data-subj-rec]')?.textContent||'']);
 
- // 1. The real demo server: transcription is not set up here, so the recording says it is saved only.
+ // 1. The real demo server: the part that writes out recordings is not running here, so the recording says so and can be tried again.
  {
   // The shell now has a Capture sheet of its own; this part takes it out to see the page without one.
   const {w,doc,calls}=await page(base,'#/subject/'+id+'?step=have',{patch:(text,src)=>/shell\/shell\.js$/.test(src)?text.replace('capture:options=>openCapture(options),',''):text});
   await until(()=>doc.querySelector('.subj-have [data-subj-where]'));
-  assert.deepEqual(rows(doc).filter(r=>r[1]==='Recording'),[['Microphone-2026-11-11 09.30','Recording','Saved. Transcription is not set up on this machine.','']]);
+  assert.deepEqual(rows(doc).filter(r=>r[1]==='Recording'),[['Microphone-2026-11-11 09.30','Recording','Saved. The part that writes out recordings is not running.','Make the transcript']]);
   assert.ok(calls.includes('/api/recordings'));
   // With no Capture sheet the ways in keep today's behaviour: they open Material in Advanced.
   const ways=[...doc.querySelectorAll('[data-subj-capture]')];assert.ok(ways.length>=1);
@@ -463,7 +463,7 @@ test('the subject shows where a recording is, from the real recordings; its ways
   assert.match(doc.querySelector('.subj-have').textContent,/kept as a source/,'the recording says it is kept');
   assert.equal([...doc.querySelectorAll('[data-subj-sec="have"] .subj-have li')].filter(l=>/Transcript of the shade talk/.test(l.textContent)).length,1,'one source, not two');
   delete w.stub['/api/study/material/attach'];delete w.stub['/api/study/research/brief'];
-  assert.deepEqual((await show('saved',false)).slice(2),['Saved. Transcription is not set up on this machine.','']);
+  assert.deepEqual((await show('saved',false)).slice(2),['Saved. The part that writes out recordings is not running.','Make the transcript']);
   // A refusal reaches him in plain words and nothing is lost.
   await show('saved',true);
   await until(()=>doc.querySelector('[data-subj-rec="start"]'));

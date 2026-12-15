@@ -68,7 +68,8 @@ after(async()=>{if(world)await world.close();});
 
 // Screens version three has built are its own files (screens/<name>.js); every other screen is version two's file as it is.
 const OWN={home:['screens/home.js'],write:['screens/write-page.js','screens/write-margin.js','screens/write-versions.js','screens/write.js']};
-const scriptOf=s=>OWN[s]||[`/v2/screens/${s}.js`],styleOf=s=>OWN[s]?[`screens/${s}.css`]:[`/v2/screens/${s}.css`];
+// The subject is version two's page with two parts of version three's own: the card it opens on before it has a form, and the page a transcript is read on.
+const scriptOf=s=>s==='subject'?['screens/subject-transcript.js','screens/subject-intake.js','/v2/screens/subject.js']:OWN[s]||[`/v2/screens/${s}.js`],styleOf=s=>s==='subject'?['/v2/screens/subject.css','screens/subject-intake.css','screens/subject-transcript.css']:OWN[s]?[`screens/${s}.css`]:[`/v2/screens/${s}.css`];
 test('index.html loads one shell only, version two\'s client, parts, Capture and every screen file it has not built as they are, its own screens, and its own frame',()=>{
  const html=read('public/v3/index.html'),scripts=scriptsOf(html),styles=stylesOf(html);
  assert.deepEqual(scripts,['/document-study/recovery-storage.js','/document-study/readable-markdown.js','/ui/kit/coss-classes.js','/v2/shell/client.js','/v2/shell/parts.js','/v2/shell/capture.js','shell/frame.js',...SCREENS.flatMap(scriptOf)]);
@@ -81,7 +82,8 @@ test('index.html loads one shell only, version two\'s client, parts, Capture and
 
 test('the frame keeps version two\'s screen contract name for name, and every version two screen registers its route in it',async()=>{
  const three=await page(),two=await page({front:'v2'});
- assert.deepEqual(keysOf(three.w.v2),keysOf(two.w.v2),'the same names as version two\'s shell');
+ const threeKeys=keysOf(three.w.v2);assert.ok(threeKeys.top.includes('upload'),'and one of its own: sending a file whole');
+ assert.deepEqual({...threeKeys,top:threeKeys.top.filter(k=>k!=='upload')},keysOf(two.w.v2),'the same names as version two\'s shell');
  assert.equal(three.w.v2.version,1);
  assert.deepEqual(plain(Object.fromEntries(three.w.v2.screens().map(s=>[s.id,s.route]))),ROUTES);
  assert.equal(three.w.v3Frame.front,'v3');

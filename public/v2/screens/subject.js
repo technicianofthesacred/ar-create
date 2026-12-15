@@ -210,9 +210,11 @@
  /** What a subject is made from, sorted: its Library folder, the sources its research holds, what its plans were
      made from. */
  function materialFrom(rec={},projectId=null){
-  const byId=sourcesById(rec.tree),seen=new Map();
-  const add=(sid,extra={})=>{if(!sid||seen.has(sid))return;const s=byId.get(sid)||{};
-   seen.set(sid,{id:sid,title:extra.title||s.title||s.name||'Untitled',kind:extra.kind||s.kind||'',hash:extra.hash||s.hash||'',recordingId:s.recordingId||extra.recordingId,transcriptState:s.transcriptState,transcriptProvenance:s.transcriptProvenance,rel_path:s.rel_path||'',url:s.url||''});};
+  const byId=sourcesById(rec.tree),seen=new Map(),words=new Map();
+  // The words read out of a PDF or a Word file are kept as a file beside it: the two are one thing he added.
+  for(const s of byId.values())if(s.provenance?.kind==='document-text'&&byId.has(s.provenance.ofSourceId))words.set(s.id,s);
+  const add=(sid,extra={})=>{if(words.has(sid)){sid=words.get(sid).provenance.ofSourceId;extra={};}if(!sid||seen.has(sid))return;const s=byId.get(sid)||{};
+   seen.set(sid,{id:sid,title:extra.title||s.title||s.name||'Untitled',kind:extra.kind||s.kind||'',hash:extra.hash||s.hash||'',recordingId:s.recordingId||extra.recordingId,transcriptState:s.transcriptState,transcriptProvenance:s.transcriptProvenance,rel_path:s.rel_path||'',url:s.url||'',...(s.document?{document:s.document}:{})});};
   if(ok(rec.brief)){for(const mm of rec.brief.materials||[])add(mm.sourceId,{title:mm.title,kind:mm.kind,hash:mm.hash,...(mm.kind==='transcript'&&jobOfPath(mm.path)?{recordingId:jobOfPath(mm.path)}:{})});for(const sid of rec.brief.sourceIds||[])add(sid);}
   if(projectId)for(const x of folderFiles(rec.tree,'Projects/'+projectId))add(x.id||x.sourceId,{title:x.name});
   for(const pr of rec.planRecords||[]){if(!ok(pr))continue;for(const x of pr.material?.transcripts||[])add(x.sourceId,{title:x.title,kind:'transcript',hash:x.sourceHash});for(const x of pr.material?.photos||[])add(x.sourceId,{title:x.caption,kind:'image'});}
@@ -222,8 +224,9 @@
   return out;
  }
  function carouselMaterial(items){
-  const transcripts=items.filter(x=>x.hash&&(x.kind==='notes'||x.sourceKind.toLowerCase()==='transcript'))
-   .map(x=>({sourceId:x.id,sourceHash:x.hash}));
+  // A document is used by the words read out of it; one with no words to read is not offered.
+  const transcripts=items.filter(x=>x.document?x.document.textSourceId&&x.document.textHash:x.hash&&(x.kind==='notes'||x.sourceKind.toLowerCase()==='transcript'))
+   .map(x=>x.document?{sourceId:x.document.textSourceId,sourceHash:x.document.textHash}:{sourceId:x.id,sourceHash:x.hash});
   const photos=items.filter(x=>x.kind==='photos')
    .map(x=>({sourceId:x.id,...(x.title&&x.title!=='Untitled'?{caption:x.title.slice(0,200)}:{})}));
   return {transcripts,photos};
@@ -255,9 +258,9 @@
   if(!job||typeof job!=='object')return null;
   const ready=!!capability?.ready;
   switch(job.state){
-   case 'saved':return ready?{say:'Saved. The transcript has not been started.',act:'start'}:{say:'Saved. Transcription is not set up on this machine.',act:null};
+   case 'saved':return ready?{say:'Saved. The transcript has not been started.',act:'start'}:{say:'Saved. The part that writes out recordings is not running.',act:'start'};
    case 'queued':case 'running':return {say:'Making the transcript.',act:null};
-   case 'failed':return {say:'The transcript could not be made. The recording is kept.',act:ready?'retry':null};
+   case 'failed':return {say:'The transcript could not be made. The recording is kept.',act:'retry'};
    case 'done':return job.transcriptReady?(registered?{say:'Transcript ready, and kept as a source.',act:null}:{say:'Transcript ready.',act:'use'}):{say:'The transcript is not ready.',act:null};
    case 'unavailable':return {say:'The saved recording cannot be reached.',act:null};
    default:return null;
@@ -535,6 +538,10 @@
   // With no form decided the list stops at Simmer: the rest appears when he says what it will be.
   const later=s=>!(s?.forms||[]).length;
   const current=()=>{const s=st.standing;if(!s)return {form:null,steps:[]};const form=chooseForm(s,st.form),all=stepsOfForm(s,form);return {form,steps:later(s)?all.filter(x=>['Gather','Research','Simmer'].includes(x.group)):all};};
+  /** Version three opens a subject with no form as one page of what he has (subject-intake.js). Version two does not load it. */
+  const gathering=()=>!!intake&&later(st.standing)&&!mag();
+  const material=()=>['tree','brief','planRecords'].every(k=>rec(k)!==undefined)?materialFrom({tree:rec('tree'),brief:rec('brief'),planRecords:Array.isArray(rec('planRecords'))?rec('planRecords'):[]},ids().projectId):null;
+  const keptJobs=()=>new Set(registeredJobs(rec('tree'),rec('brief')));
   function paintNow(){
    if(ctx.signal.aborted||!st.standing)return;
    const s=st.standing,{form,steps}=current();
@@ -546,6 +553,13 @@
    if(!st.open||!steps.some(x=>x.id===st.open)){st.open=firstOpen(steps,form);}
    // Every paint makes sure the open step's reads were asked (a step kept from the address or the tab was never asked before).
    if(st.open)need(st.open);
+   if(gathering()){
+    // Nothing is decided yet: one card of what he has, and only the step he opened, at full size, over it.
+    for(const k of STEP_READS.have)ask(k);
+    if(!st.placed){st.placed=true;if(st.came&&st.open!=='have'){setZoom(st.open);return;}st.open='have';}
+    intake.show(true);intake.paint();paintPanels(steps.filter(x=>x.id===st.zoom),form);return;
+   }
+   intake?.show(false);
    swap('[data-subj-head]',head(s),'outer');
    swap('[data-subj-forms]',formRow(s,form),'outer');
    paintSteps(steps,form);
@@ -908,10 +922,10 @@
    const was=st.zoom,box=$('[data-subj-secs]');
    if(sid&&!was){st.zoomY=root.scrollY||0;const sec=secOf(sid);if(sec){const hold=document.createElement('div');hold.className='subj-hold';hold.dataset.subjHold='';hold.style.height=sec.offsetHeight+'px';sec.before(hold);}}
    st.zoom=sid||null;document.documentElement.style.overflow=st.zoom?'hidden':'';// the page behind holds still
-   if(sid){st.open=sid;remember();}
+   if(sid){st.open=sid;remember();}else if(gathering()){st.open='have';remember();}
    paintNow();
    const sec=secOf(sid||was);
-   if(!sid){box?.querySelector('[data-subj-hold]')?.remove();st.hold=Date.now()+400;root.scrollTo?.(0,st.zoomY);sec?.querySelector('h2')?.focus({preventScroll:true});return;}
+   if(!sid){box?.querySelector('[data-subj-hold]')?.remove();st.hold=Date.now()+400;root.scrollTo?.(0,st.zoomY);if(gathering())intake.focus();else sec?.querySelector('h2')?.focus({preventScroll:true});return;}
    if(sec){sec.scrollTop=0;sec.querySelector('h2')?.focus({preventScroll:true});}
   }
   /** Choose the look without leaving the page. A look is kept with a Carousel, so the choice is set on each of this subject's. */
@@ -987,7 +1001,7 @@
   /** The row's words and control for a transcript that is ready: the truth from the stamp, never from "reviewed" alone. */
   function confirmRow(job){
    const how=reviewOf(job);if(how===null)return '';
-   const L=cf.looks.get(job.id),mine=v2.isHuman(),button=`<button type="button" class="${CB} subj-btn" data-cs="open" data-job="${esc(job.id)}">Confirm this transcript</button>`;
+   const L=cf.looks.get(job.id),mine=v2.isHuman(),button=`<button type="button" class="${CB} subj-btn" data-cs="open" data-job="${esc(job.id)}">${reader?'Read the transcript':'Confirm this transcript'}</button>`;
    if(how==='human')return `<span class="subj-where" data-cs-confirmed tabindex="-1">${mine?'Confirmed by you':'Confirmed by Adrian'}</span>`;
    if(how==='other'){
     const note=mine?'Reviewed, not confirmed by you yet':String(L.reviewedBy||'').startsWith('agent:')?'Reviewed by an assistant. Not confirmed by Adrian yet.':'Reviewed, not confirmed by Adrian yet';
@@ -1003,7 +1017,8 @@
   }
   /** Close without saving; focus goes back to the control that opened it (or, when that is gone, the words that replaced it). */
   function closeConfirm(){
-   const job=cf.job;cf.job=null;cf.state='idle';paintNow();
+   const job=cf.job;cf.job=null;cf.state='idle';
+   paintNow();
    if(job)focusSoon(`[data-cs="open"][data-job="${cssq(job)}"],[data-cs-confirmed],[data-cs-reviewed]`);
   }
   async function doConfirm(){
@@ -1044,10 +1059,10 @@
   // ===== confirm a transcript and use it for Check: END =====
 
   function tool(s,form,steps){
-   if(s.state==='unknown'&&s.id!=='publish')return notKnown(s,form);
+   if(s.state==='unknown'&&s.id!=='publish'&&!(s.id==='transcript'&&gathering()))return notKnown(s,form);
    switch(s.id){
     case 'have':return toolHave(s,form);
-    case 'transcript':return toolTranscript(s,form);
+    case 'transcript':return (gathering()?toolHave(s,form,true):'')+toolTranscript(s,form);
     case 'facts':return toolFacts(s,form);
     case 'dish':return toolDish(s,steps,form);
     case 'form':return waitsFor(s,steps)+`<div class="subj-actions"><button type="button" class="pri" data-subj-add>Add a form</button></div>`+links(own(s,form));
@@ -1081,11 +1096,11 @@
    const m=st.standing?.facts?.material,n=m?[m.notes&&plural(m.notes,'written source'),m.photos&&plural(m.photos,'photograph')].filter(Boolean).join(' · '):'';
    return `<p class="subj-quiet">${m?(n||'Nothing yet')+'. ':'Not known. '}This story's material is kept in the Magazine, so it is added there.</p>`+links(out('addMaterial',form),out('readSources',form));
   }
-  function toolHave(s,form){
+  /** `talksOnly`: the recordings and their transcripts alone, for the transcript step opened from the one-card page. */
+  function toolHave(s,form,talksOnly=false){
    if(mag())return toolHaveMagazine(s,form);
-   const known=['tree','brief','planRecords'].every(k=>rec(k)!==undefined);
-   const m=known?materialFrom({tree:rec('tree'),brief:rec('brief'),planRecords:Array.isArray(rec('planRecords'))?rec('planRecords'):[]},ids().projectId):null;
-   const photos=m?m.items.filter(x=>x.kind==='photos'):[],rest=m?m.items.filter(x=>x.kind!=='photos'):[];
+   const m=material(),known=!!m;
+   const photos=m&&!talksOnly?m.items.filter(x=>x.kind==='photos'):[],rest=m?m.items.filter(x=>talksOnly?x.kind==='recordings':x.kind!=='photos'):[];
    const capList=st.zoom==='have'?Infinity:11,capTray=st.zoom==='have'?Infinity:12;
    const KIND={recordings:'Recording',notes:'Your note',links:'Link'},IC={recordings:'mic',notes:'note',links:'note'};
    const jobs=ok(rec('recordings'))?rec('recordings'):null,byJob=new Map((jobs?.jobs||[]).map(j=>[j.sourceId,j])),done=new Set(registeredJobs(rec('tree'),rec('brief')));
@@ -1109,6 +1124,7 @@
    };
    const list=rest.length?`<ul class="subj-have">${rest.slice(0,capList).map(x=>`<li data-subj-src="${esc(x.id)}" data-title="${esc(x.title)}" data-kind="${x.kind}" tabindex="0" role="button">${ownIcon(IC[x.kind])}<b title="${esc(x.title)}">${esc(x.title)}</b><small>${x.recordingId?'Transcript':KIND[x.kind]}</small>${where(x)}</li>`).join('')}${rest.length>capList?`<li><small>and ${rest.length-capList} more. Full size shows them all.</small></li>`:''}</ul>`:'';
    const tray=photos.length?`<div class="subj-tray">${photos.slice(0,capTray).map(x=>`<img data-subj-src="${esc(x.id)}" data-title="${esc(x.title)}" data-kind="photos" tabindex="0" role="button" src="/api/sources/blob?id=${encodeURIComponent(x.id)}" alt="${esc(x.title)}" loading="lazy">`).join('')}${photos.length>capTray?`<span>+${photos.length-capTray}</span>`:''}</div>`:'';
+   if(talksOnly)return (!known?reading():'')+(list||(known?'<p class="subj-quiet">Add a recording, and its transcript is made here.</p>':''))+csPanels()+borrowed('source','readSources readTranscript');
    const any=s.state==='done'||list||tray;
    if(!any)return (!known?reading():'')+ways()+borrowed('source','readSources readTranscript');
    return (!known?reading():'')+list+csPanels()+tray+borrowed('source','readSources readTranscript')+`<a class="subj-drop" data-subj-handoff="addMaterial" data-subj-capture href="${handoffHref('material',null)}" title="${wayTip()}">${icon('plus')}Add a recording, note, link or photographs</a>`;
@@ -1231,14 +1247,13 @@
   page.addEventListener('click',e=>{
    // The ways in open the Capture sheet for this subject when the app has one; without it they open Material in Advanced.
    const csb=e.target.closest('[data-cs]');
-   if(csb){e.preventDefault();const w=csb.dataset.cs;if(w==='open')openConfirm(csb.dataset.job);else if(w==='cancel')closeConfirm();else if(w==='confirm')doConfirm();else cs.handle(csb);return;}
+   if(csb){e.preventDefault();const w=csb.dataset.cs;if(w==='open'){if(reader)reader.open(csb.dataset.job);else openConfirm(csb.dataset.job);}else if(w==='cancel')closeConfirm();else if(w==='confirm')doConfirm();else cs.handle(csb);return;}
    const cap=e.target.closest('[data-subj-capture]');
    if(cap&&typeof v2.capture==='function'){e.preventDefault();const f=st.standing?.facts||{};v2.capture({subject:{id,name:st.standing?.title||'',title:st.standing?.title||'',bindingId:f.bindingId||null,projectId:f.projectId||null}});return;}
    const rb=e.target.closest('[data-subj-rec]');
    if(rb){e.preventDefault();if(st.busy)return;const job=rb.dataset.job,action=rb.dataset.subjRec;
     if(action==='use'){
-     // Reading the proof (transcript-check.id) holds a writer lock only for the length of that one read and leaves the transcript's mapping in place; recordings.source (Adrian only) then keeps it as a source.
-     act(['recordings','tree','brief'],async()=>{let kept;try{const check=await v2.call('transcript-check.id',{id:job});kept=await v2.call('recordings.source',{jobId:job,expected:check.expected});}catch(error){throw new Error(sourceRefusal(error));}await keepWithSubject(kept?.source?.id);v2.ui.say('The transcript is now one of your sources.',{tone:'good'});});return;}
+     if(reader)useTranscript(job);else keepTranscript(job);return;}
     act(['recordings','tree'],async()=>{await v2.call('.transcription.id.action',{id:job,action});v2.ui.say(action==='start'?'The transcript is being made.':'Trying the transcript again.',{tone:'good'});});return;}
    if(e.target.closest('[data-subj-look]')){e.preventDefault();chooseLook();return;}
    if(e.target.closest('[data-subj-readclose]')){e.preventDefault();const s=st.reader?.sec;st.reader=null;paintNow();secOf(s)?.querySelector('h2')?.focus({preventScroll:true});return;}
@@ -1265,8 +1280,11 @@
    if(e.target.closest('[data-subj-dishedit]')){const b=ok(rec('board'))?rec('board'):null,n=b?.forming?.named,d=rec('direction');st.editDish=(typeof n==='string'?n:n?.text)||(ok(d)?adoptedRaw(d.body):'');delete st.last['panel:dish'];paintNow();$('[data-subj-dishtext]')?.focus();}
    if(e.target.closest('[data-subj-dishcancel]')){delete st.editDish;delete st.last['panel:dish'];paintNow();}
   });
+  /** Reading the proof (transcript-check.id) holds a writer lock only for the length of that one read and leaves the transcript's mapping in place; recordings.source (Adrian only) then keeps it as a source. */
+  const keepTranscript=job=>act(['recordings','tree','brief'],async()=>{let kept;try{const check=await v2.call('transcript-check.id',{id:job});kept=await v2.call('recordings.source',{jobId:job,expected:check.expected});}catch(error){throw new Error(sourceRefusal(error));}await keepWithSubject(kept?.source?.id);v2.ui.say('The transcript is now one of your sources.',{tone:'good'});});
   function openStep(sid,from=null){
    const list=!!from?.closest?.('.subj-row');// asked now: painting replaces the row he pressed
+   if(gathering()){setZoom(sid);return;}
    if(st.zoom)setZoom(null);
    st.open=sid;need(sid);remember();paintNow();
    goTo(sid);
@@ -1343,6 +1361,31 @@
    return 'out:'+(r?.view?.output?.id||r?.receipt?.operationId);
   }
 
+  const jobNow=job=>(ok(rec('recordings'))?rec('recordings').jobs||[]:[]).find(j=>j.id===job);
+  // ---------- a transcript, read and put to use (version three's subject-transcript.js; version two does not load it) ----------
+  /** The transcript's own row in what Check can use: the one kept with this subject from this recording. */
+  const csRow=job=>{const own=new Set((ok(rec('brief'))?rec('brief').materials||[]:[]).filter(x=>x?.kind==='transcript'&&jobOfPath(x.path)===job).map(x=>x.sourceId));return (cs.state.list?.sources||[]).find(x=>own.has(x.id))||null;};
+  /** Where a transcript stands, from the records: his to read, confirmed but not in use, or done. What Check holds comes from the server's own list. */
+  function stageOf(job){
+   const j=jobNow(job),how=j?reviewOf(j):null;if(how===null)return {state:'unknown'};
+   cs.ensure();const row=csRow(job),held=!!row?.captured&&!row.stopped;
+   if(how!=='human')return {state:'read',held};
+   if(!keptJobs().has(job)||row?.eligible)return {state:'use',held};
+   return {state:'done',held,say:row?.stopped?'Kept. You stopped Check from reading it.':held?'In use.':'Kept with this subject.'};
+  }
+  /** Everything a transcript touches, read again; what was on screen stays until the new answer is in. */
+  async function afterTranscript(job){
+   const [look]=await Promise.all([lookRead(job).catch(()=>null),cs.refresh(),...['recordings','tree','brief'].filter(k=>st.rec[k]!==undefined).map(k=>ask(k,true))]);
+   if(look){cf.seen=rec('recordings');cf.looks.set(job,look);cf.fresh.add(job);}
+   await refresh();
+  }
+  const putToUse=async job=>{try{await root.ArSubjectTranscript.use({v2,job,attach:keepWithSubject,scope:()=>{const b=st.standing?.facts?.bindingId;return b?{bindingId:b,parentStudyId:id}:null;}});}finally{await afterTranscript(job);}};
+  const useTranscript=job=>putToUse(job).catch(error=>v2.ui.say(error?.message||'That could not be done. Nothing was changed.',{tone:'bad'}));
+  const reader=root.ArSubjectTranscript&&root.ArSubjectIntake?root.ArSubjectTranscript.create({v2,page,signal:ctx.signal,subject:()=>st.standing?.title||'the subject',job:jobNow,title:job=>material()?.items.find(x=>x.id===jobNow(job)?.sourceId)?.title||jobNow(job)?.story||'',
+   stage:stageOf,use:putToUse,changed:()=>{},closed:job=>{void afterTranscript(job).then(()=>{if(gathering()&&!st.zoom&&!ctx.signal.aborted&&!reader.job&&(document.activeElement===document.body||!document.activeElement))intake.backTo(job);});if(gathering()&&!st.zoom)intake.backTo(job);else focusSoon(`[data-cs="open"][data-job="${cssq(job)}"],[data-cs-confirmed]`);}}):null;
+  const intake=root.ArSubjectIntake&&typeof v2.upload==='function'?root.ArSubjectIntake.create({v2,page,signal:ctx.signal,id,standing:()=>st.standing,items:()=>material()?.items||null,jobs:()=>ok(rec('recordings'))?rec('recordings'):null,
+   stage:stageOf,look:job=>cf.looks.get(job)||null,again:keys=>Promise.all(keys.map(k=>ask(k,true))),refresh,
+   openStep:sid=>setZoom(sid),readTranscript:job=>reader.open(job),useTranscript,addForm}):null;
   // First paint comes from the one command; the look's name and his direction sentence follow, each from one read.
   call('looks',{}).then(r=>{if(!ok(r)||ctx.signal.aborted)return;st.looks=r.looks||[];st.look=new Map(st.looks.map(l=>[l.id,l.name]));paintNow();});
   ask('direction');ask('board');

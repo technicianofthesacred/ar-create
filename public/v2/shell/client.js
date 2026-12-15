@@ -135,7 +135,23 @@
     return once(command,write&&(!next.operationId||next.operationId===first.operationId)?{...next,operationId:uuid()}:next,wait);
    }
   }
-  return Object.freeze({call,commands,find,request,actor:()=>who.actor,explicit:()=>who.explicit,isHuman:()=>String(who.actor||'').startsWith('human:'),actorName});
+  /** Send one file as plain bytes, saying how much has gone. {done, stop}: done gives the app's answer, or refuses like call does. */
+  function upload(file,query={},onProgress=null){
+   const xhr=new root.XMLHttpRequest(),q=new URLSearchParams();for(const [k,v] of Object.entries(query))if(v)q.set(k,v);
+   const done=new Promise((resolve,reject)=>{
+    if(!who.actor){reject(new V2Error('This page was opened with an assistant name the app does not know. Open it again with a listed name.',{kind:'refused'}));return;}
+    xhr.open('POST',base+'/api/sources/upload?'+q);xhr.setRequestHeader('Content-Type','application/octet-stream');xhr.setRequestHeader('Accept','application/json');
+    for(const [k,v] of Object.entries(headers()))xhr.setRequestHeader(k,v);
+    if(onProgress)xhr.upload.onprogress=e=>onProgress(e.lengthComputable&&e.total?e.loaded/e.total:null);
+    xhr.upload.onload=()=>onProgress?.(1);
+    xhr.onload=()=>{let body;try{body=JSON.parse(xhr.responseText);}catch{body={};}if(xhr.status>=200&&xhr.status<300)resolve(body);else reject(explain(xhr.status,body,{name:'sources.upload',actor:who.actor}));};
+    xhr.onerror=()=>reject(new V2Error('The app could not be reached, so this was not added.',{kind:'failed'}));
+    xhr.onabort=()=>reject(new V2Error('Stopped. Nothing was added.',{kind:'stopped'}));
+    xhr.send(file);
+   });
+   return {done,stop:()=>xhr.abort()};
+  }
+  return Object.freeze({call,upload,commands,find,request,actor:()=>who.actor,explicit:()=>who.explicit,isHuman:()=>String(who.actor||'').startsWith('human:'),actorName});
  }
 
  /** The badge and Home consume the same pending asks. A change during a read queues one fresh read. */
