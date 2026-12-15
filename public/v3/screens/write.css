@@ -27,7 +27,7 @@ html:has(.v2-page.wr){--wr-band:var(--v3-band)}
 .wr .wr-tabs a:focus-visible,.wr .wr-seg>a:focus-visible{outline-offset:-2px}
 .wr .wr-sep{width:1px;height:20px;background:var(--c3-line2);flex:none}
 .wr .wr-sp{flex:1 1 0;min-width:0}
-.wr .wr-right{display:flex;align-items:center;gap:12px;min-width:0;flex:0 1 auto;white-space:nowrap}
+.wr .wr-right{display:flex;align-items:center;height:32px;gap:12px;min-width:0;flex:0 1 auto;white-space:nowrap}
 .wr .wr-right>a,.wr .wr-right>button{flex:none}
 /* the status: one fixed place; a long status is cut with an ellipsis (its full text is its title), never wrapped */
 .wr .wr-status{display:inline-flex;align-items:center;gap:6px;min-width:0;flex:0 1 auto;color:var(--fg-muted)}
