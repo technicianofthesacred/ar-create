@@ -11,11 +11,12 @@ import {createServer} from '../runtime/server.mjs';
 import {syntheticHome} from '../scripts/demo.mjs';
 import {documentKind, paragraphs, readDocument} from '../runtime/services/document-text.mjs';
 import {smallPdf as pdf} from './helpers/small-pdf.mjs';
+import {withToolFolders} from '../runtime/tool-path.mjs';
 import {fakeTranscriber} from './helpers/fake-transcriber.mjs';
 
 const repo = path.resolve(import.meta.dirname, '..');
 const tmp = t => {const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ar-intake-'))); t.after(() => fs.rmSync(dir, {recursive: true, force: true})); return dir;};
-const has = program => {try {execFileSync('/usr/bin/which', [program], {env: {...process.env, PATH: process.env.PATH + ':/opt/homebrew/bin:/usr/local/bin'}}); return true;} catch {return false;}};
+const has = program => {try {execFileSync('/usr/bin/which', [program], {env: {...process.env, PATH: withToolFolders(process.env.PATH)}}); return true;} catch {return false;}};
 
 async function app(t, transcriber = null) {
   const fixture = syntheticHome(), config = JSON.parse(fs.readFileSync(fixture.config, 'utf8'));
