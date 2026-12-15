@@ -783,7 +783,7 @@ export function createLibrary({ dataDir, connections = [], legacyState = () => (
         textSource = savedFile(of.rootId, path.posix.dirname(of.rel_path) === '.' ? '' : path.posix.dirname(of.rel_path), name, `---\ntitle: ${JSON.stringify(input.title || of.title || of.name || 'Document')}\ndocument_id: ${JSON.stringify(of.id)}\n---\n\n${text}\n`, { kind: 'document-text', ofSourceId: of.id, ofHash: of.hash || of.provenance?.originalHash || null });
       }
       const kept = index.sources.find(s => s.id === of.id);
-      kept.document = { state, reason, message, pages, words, textSourceId: textSource?.id || null, at: now() };
+      kept.document = { state, reason, message, pages, words, textSourceId: textSource?.id || null, textHash: textSource?.hash || null, at: now() };
       persist(); refresh();
       return { source: publicSource(kept), text: textSource ? publicSource(textSource) : null };
     }),

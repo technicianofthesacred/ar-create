@@ -39,6 +39,7 @@ const failed = (reason, message, again, extra = {}) => ({state: again ? 'failed'
     when trying again can help, `kept` when the file is simply one without words the app can read. */
 export async function readDocument(file, name = file, {programs = {}, env = process.env} = {}) {
   const kind = documentKind(name);
+  if (!kind && /\.(heic|heif)$/i.test(name)) return failed('unreadable-kind', 'This photograph is in a format the app cannot show yet (HEIC). It is kept as it is. Added again as a JPEG, it will show.', false);
   if (!kind) return failed('unreadable-kind', 'This kind of file has no words the app can read. It is kept as it is.', false);
   const pdf = kind === 'pdf';
   const {error, stdout, stderr} = pdf ? await run(programs.pdftotext || 'pdftotext', ['-enc', 'UTF-8', '-q', file, '-'], {env}) : await run(programs.textutil || '/usr/bin/textutil', ['-convert', 'txt', '-encoding', 'UTF-8', '-stdout', file], {env});
