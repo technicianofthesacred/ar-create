@@ -25,8 +25,8 @@ may never claim one route or one id: the frame refuses the second. Routes are ha
 answers that route here, inside this frame.
 
 **Screens version three has built.** Write (`write/:id`, `#/write/<subject>?piece=<output id>`) is version three's own:
-`screens/write.js`, `write-page.js`, `write-margin.js`, `write-versions.js` and `write.css`, listed in `index.html` in
-place of version two's `write.js` and `write.css`. It is a copy of version two's Write with the approved look (one
+`screens/write.js`, `write-page.js`, `write-margin.js`, `write-words.js`, `write-versions.js` and `write.css`, listed in
+`index.html` in place of version two's `write.js` and `write.css`. It is a copy of version two's Write with the approved look (one
 `plaintext-only` element per paragraph, the page as a sheet in Lora, the hairline under kept phrases, Focus, the
 failed-save panel, the phone bar); the saving machinery is copied on purpose (plan, "Shared or copied"). It keeps the
 shared name `v2.shared.write` that Read and Check, still version two's files, use for their piece bar and for finding
@@ -59,6 +59,14 @@ subject's card (how many, and the first one in its own words) and the full list,
 typed in a passage is saved before it is kept. The app's command `subject-lines` gives each line as its transcript reads now: a
 corrected line says so and shows what it said before, and one whose transcript can no longer be followed keeps his words and says
 why. A line let go in the list stays in its place until he leaves, so it can be kept again. An assistant reads, and has no press.
+
+**His own words beside the page.** Write's Sources column (`screens/write-words.js`) holds the lines he kept, then each transcript,
+then the rest of the material. It starts closed, remembers on a wide screen whether he left it open (`ar-v3-write-sources`), hides
+in Focus, and on a phone is a sheet. Any line is heard from its moment. Place sets it in as a quote where his cursor is: his unsaved
+words are saved first, then the quote in a save of its own, so one Undo takes back only the quote. Each transcript line in it is
+then tied with `study-draft.quote-link.post`, whose record keeps the moment. A tie counts while its exact words stand in the page, so a press plays them;
+words that were changed or taken back are only words. There is no Place on a line whose transcript is not in use, or was corrected since: the line says
+which, and links to the subject. An assistant has no Place.
 
 **Undo and Put back in Write.** The bar's Undo takes back only the latest saved change, and only when the app says it can be
 undone. It never saves first and never reaches past that change: with unsaved words, a save running, or the app not

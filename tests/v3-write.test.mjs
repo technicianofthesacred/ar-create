@@ -43,9 +43,9 @@ const row=(id,words,extra={})=>({id,words,blockKind:'paragraph',safe:true,blockH
 test('the screen is registered at write/:id, in version three\'s index.html as its own files, and the README names the route',()=>{
  const html=read('public/v3/index.html');
  const scripts=[...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map(m=>m[1]),styles=[...html.matchAll(/<link rel="stylesheet" href="([^"]+)">/g)].map(m=>m[1]);
- assert.deepEqual(scripts.filter(s=>/write/.test(s)),['screens/write-page.js','screens/write-margin.js','screens/write-versions.js','screens/write.js'],'its own four files, in this order, and never version two\'s');
+ assert.deepEqual(scripts.filter(s=>/write/.test(s)),['screens/write-page.js','screens/write-margin.js','screens/write-words.js','screens/write-versions.js','screens/write.js'],'its own five files, in this order, and never version two\'s');
  assert.deepEqual(styles.filter(s=>/write/.test(s)),['screens/write.css']);
- for(const f of ['write.js','write-page.js','write-margin.js','write-versions.js','write.css'])assert.ok(fs.existsSync(path.join(v3dir,'screens',f)),f);
+ for(const f of ['write.js','write-page.js','write-margin.js','write-words.js','write-versions.js','write.css'])assert.ok(fs.existsSync(path.join(v3dir,'screens',f)),f);
  assert.match(read('public/v3/README.md'),/`write\/:id`/);
  assert.match(read('public/v2/README.md'),/`write\/:id`/,'version two still names it');
 });
@@ -119,7 +119,7 @@ test('Write opens the real draft of the piece, with the forms of the subject as 
  assert.match(doc.querySelector('.wr-seg').innerHTML,/href="#\/read\/s1\?piece=o1"/,'Read is a screen of its own now');assert.match(doc.querySelector('.wr-seg').innerHTML,/href="#\/check\/s1\?piece=o1"/);
  assert.equal(doc.querySelector('.wr-seg [aria-current]').textContent,'Write');
  assert.match(doc.querySelector('[data-wr-src]').textContent,/My <i>notes<\/i>/);assert.doesNotMatch(doc.querySelector('[data-wr-src]').innerHTML,/<i>notes/);
- assert.ok(doc.querySelectorAll('[data-v2-notbuilt]').length>=2,'the player, the transcript and the list still to write say they are not built yet');
+ assert.equal(doc.querySelectorAll('[data-v2-notbuilt]').length,1,'only the list still to write says it is not built yet');
  assert.ok(!doc.querySelector('[data-wr-src] button[aria-label*="peak"],[data-wr] [class*="mic"]'),'no speech button');
  assert.ok(calls.every(c=>!/speech|dictat/i.test(c.path)));
 });
