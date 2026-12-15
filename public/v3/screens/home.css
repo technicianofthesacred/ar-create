@@ -2,7 +2,7 @@
    .v3-home, so nothing here reaches another screen; every class is h3- so it cannot meet version two's Home.
    The system, in short: the interface face only; 14 (everything ordinary) and 13 (quiet details); weights 400 and 600;
    two text tones (--ink main, --dim quiet); corners 6 for controls and 8 for surfaces, only dots and the progress
-   ring are round; each desk card and each folder group is paper with a hairline, 8 apart; three kinds of button, all 32 tall (44 on a phone where version two's were): main (filled dark, one
+   ring are round; each question, each desk card and each folder group is paper with a hairline, 8 apart; the accent (--warm) is only the dot beside Needs you; three kinds of button, all 32 tall (44 on a phone where version two's were): main (filled dark, one
    per item), ordinary (quiet grey fill), quiet text (no fill); navigation is plain text with a line under the chosen one;
    nothing changes size or place on hover or focus. Colours are the app's own tokens (c3-theme.css) and the frame's (--v3-fill, --v3-fill2, --v3-edge). */
 
@@ -37,7 +37,9 @@
  .v3-home button:not(.h3-pri):focus-visible{outline:2px solid var(--edge-ink)!important;outline-offset:-2px!important}
  /* an icon button: the quiet kind with only an icon */
  .v3-home button.h3-ic:not(.coss),.v3-home .v2-move button:not(.coss){width:32px!important;padding:0!important}
- .v3-home button.h3-pin:not(.coss)[aria-pressed="true"]{color:var(--fg-main)!important;background:var(--v3-fill)!important}
+ .v3-home button.h3-pin[aria-pressed="true"]{color:var(--fg-main)!important;background:transparent!important}
+ .v3-home button.h3-pin[aria-pressed="true"]:not(:disabled):hover{background:var(--v3-fill)!important}
+ .v3-home button.h3-pin:not([aria-pressed="true"]),.v3-home button.h3-rowmenu{color:var(--fg-muted)!important}
  /* a choice that can be long wraps instead of running sideways */
  /* navigation is plain text: quiet, and main with a line under it where he is. Never a pill. */
  .v3-home button.h3-nav{position:relative!important;display:inline-flex!important;align-items:center!important;gap:6px!important;box-sizing:border-box!important;height:32px!important;min-height:32px!important;width:auto!important;min-width:0!important;padding:0 10px!important;margin:0!important;border:0!important;border-radius:0!important;background:transparent!important;color:var(--fg-muted)!important;font:600 var(--size-nav)/var(--lh-solid) var(--font-ui)!important;letter-spacing:0!important;white-space:nowrap!important;box-shadow:none!important;filter:none!important;transition:none!important;flex:none!important}
@@ -45,8 +47,8 @@
  .v3-home button.h3-nav small{font:400 var(--size-button)/var(--lh-solid) var(--font-ui);color:var(--fg-muted);font-variant-numeric:tabular-nums}
  .v3-home .h3-find input{border:0!important;background:transparent!important;box-shadow:none!important;padding:0!important;min-height:0!important;height:100%!important;font:400 var(--size-ui)/20px var(--font-ui)!important;color:var(--fg-main)!important;outline:0!important}
  .v3-home .h3-find input::placeholder{color:var(--fg-muted);opacity:1}
- /* "Show all" lines its words up with the text above it (its padding is 12) */
- .v3-home .h3-group>button.h3-more{margin-left:-12px!important}
+ /* "Show all" lines its words up with the names above it (its padding is 12, theirs start at 36) */
+ .v3-home .h3-group>button.h3-more{margin:4px 0 6px 24px!important}
  /* the sheets Home opens (New subject, New folder, Move to a folder, File in a subject) sit outside the page, in a dialog */
  .v3-home.h3-form :is(input,select){box-sizing:border-box!important;width:100%!important;min-width:0!important;height:32px!important;min-height:32px!important;padding:0 10px!important;border:1px solid var(--v3-edge)!important;border-radius:6px!important;background:var(--surface-card)!important;color:var(--fg-main)!important;box-shadow:none!important;font:400 var(--size-ui)/var(--lh-snug) var(--font-ui)!important}
  .v3-home.h3-form button[type="submit"]{background:var(--surface-ink)!important;color:var(--fg-on-ink)!important}
@@ -83,20 +85,13 @@
 .v3-home .v2-drop{box-shadow:inset 0 2px 0 var(--ink)}
 .v3-home .h3-card.v2-drop{box-shadow:inset 3px 0 0 var(--ink)}
 
-/* ---------- Needs you: a small label above tiles that wrap when needed ---------- */
-.v3-home .h3-needs-slot{max-inline-size:720px}
-.v3-home .h3-needs-shelf{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 8px}
-.v3-home .h3-needs-title{margin:0;font:400 var(--size-detail)/var(--lh-snug) var(--font-ui);letter-spacing:0;color:var(--fg-muted);white-space:nowrap}
-.v3-home .h3-needs-preview{grid-row:2;grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;max-inline-size:636px;margin:0;padding:0;list-style:none;min-width:0}
-.v3-home .h3-needs-preview li{flex:1 1 104px;min-width:0;max-inline-size:208px}
-.v3-home .h3-needs-link{display:flex;align-items:center;gap:8px;min-height:44px;padding:4px 8px;box-sizing:border-box;border-radius:6px;background:var(--v3-fill);color:var(--fg-main);font:400 var(--size-detail)/var(--lh-tight) var(--font-ui)}
-.v3-home .h3-needs-link:hover{background:var(--v3-fill2)}
-.v3-home .h3-needs-link .v2-ic{color:var(--fg-muted)}
-.v3-home .h3-needs-copy{min-width:0}
-.v3-home .h3-needs-copy>*{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.v3-home .h3-needs-copy small{color:var(--fg-muted);font:400 var(--size-detail)/var(--lh-tight) var(--font-ui)}
-.v3-home .h3-needs-all{display:inline-flex;align-items:center;justify-content:flex-end;gap:4px;min-height:24px;color:var(--fg-muted);white-space:nowrap;font:400 var(--size-detail)/var(--lh-tight) var(--font-ui)}
-.v3-home .h3-needs-all:hover{color:var(--fg-main);text-decoration:underline}
+/* ---------- Needs you: the dot, how many wait, and the first three in full (the paper item is needs-you.css's) ---------- */
+.v3-home .h3-needs{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;min-width:0}
+.v3-home .h3-ndot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--warm);flex:none;margin-right:-2px}
+.v3-home .h3-see{display:inline-flex;align-items:center;gap:6px;min-height:var(--h-control);padding:0 10px;margin-right:-10px;border-radius:6px;font:600 var(--size-ui)/var(--lh-solid) var(--font-ui);color:var(--fg-muted);white-space:nowrap}
+.v3-home .h3-see:hover{background:var(--v3-fill);color:var(--fg-main)}
+.v3-home .h3-needs-slot>.h3-see{margin:0 0 0 -10px;justify-self:start}
+.v3-home .h3-needs-slot{display:grid;grid-template-columns:minmax(0,1fr);min-width:0}
 
 /* ---------- On your desk: each card is paper; with no cover picture it is its name, its station and its next step ---------- */
 .v3-home .h3-desk{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
@@ -105,14 +100,14 @@
 .v3-home .h3-card-open{grid-column:1/-1;display:grid;align-content:start;gap:4px;min-width:0;padding:12px;border-bottom:1px solid var(--edge)}
 .v3-home .h3-card-pic{display:block;aspect-ratio:2/1;margin:-12px -12px 8px;overflow:hidden;background:var(--v3-edge)}
 .v3-home .h3-card-pic img,.v3-home .h3-cover-pic img{display:block;width:100%;height:100%;object-fit:cover}
-.v3-home .h3-card-open b{font:600 var(--size-ui)/var(--lh-snug) var(--font-ui);color:var(--fg-main);overflow-wrap:break-word;text-wrap:balance}
-.v3-home .h3-card-next{display:flex;align-items:center;gap:6px;flex:0 1 auto;min-width:0;min-height:32px;margin:0;padding:5px 8px;border-radius:6px;font:600 var(--size-ui)/var(--lh-snug) var(--font-ui);color:var(--fg-muted)}
-.v3-home .h3-card-next span{min-width:0;overflow-wrap:break-word}
-.v3-home .h3-card-next:hover{background:var(--v3-fill);color:var(--fg-main)}
-/* The footer is one bar (the next step, then Move up and Move down pushed right). It has one line when they fit side by side
-   and two when they do not; the cards of one row share their rows, so the hairlines above the footers line up. */
-.v3-home .h3-card>.v2-move{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:0;padding:4px}
-.v3-home .h3-move-btns{display:inline-flex;margin-left:auto}
+.v3-home .h3-card-open b{font:600 var(--size-ui)/var(--lh-snug) var(--font-ui);color:var(--fg-main);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.v3-home .h3-card-next{display:flex;align-items:center;gap:6px;flex:0 1 auto;min-width:0;height:var(--h-control);margin:0;padding:0 8px;border-radius:6px;font:600 var(--size-ui)/var(--lh-snug) var(--font-ui);color:var(--fg-main)}
+.v3-home .h3-card-next span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.v3-home .h3-card-next:hover{background:var(--v3-fill)}
+/* The footer is one bar on one line (the next step as an action, cut with dots when it is long, then Move up and Move down
+   pushed right); the cards of one row share their rows, so the hairlines above the footers line up. */
+.v3-home .h3-card>.v2-move{grid-column:1/-1;display:flex;flex-wrap:nowrap;align-items:center;gap:0;min-width:0;padding:4px 4px 4px 2px}
+.v3-home .h3-move-btns{display:inline-flex;flex:none;margin-left:auto}
 /* The cards of one row share their rows (subgrid): the top hairline of every footer lines up, whatever the next step says. */
 @supports (grid-template-rows:subgrid){
  .v3-home .h3-cards{row-gap:0;margin-bottom:-8px}
@@ -129,29 +124,37 @@
 .v3-home .h3-file-acts{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;min-width:0}
 .v3-home .h3-file>.h3-more{justify-self:start}
 
-/* ---------- Everything ---------- */
+/* ---------- Everything: one quiet sentence, one control line, then each folder as paper ---------- */
 .v3-home .h3-all{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
-.v3-home .h3-find{display:flex;align-items:center;gap:8px;margin-left:auto;height:32px;padding:0 10px;border:1px solid var(--v3-edge);border-radius:6px;background:var(--surface-card);width:240px;max-width:100%;color:var(--fg-muted);font:400 var(--size-ui)/var(--lh-snug) var(--font-ui)}
+.v3-home .h3-all>.h3-sec-h{margin-bottom:-4px}
+.v3-home .h3-find{display:flex;align-items:center;gap:8px;flex:none;height:32px;padding:0 10px;border:1px solid var(--v3-edge);border-radius:6px;background:var(--surface-card);width:240px;max-width:100%;color:var(--fg-muted);font:400 var(--size-ui)/var(--lh-snug) var(--font-ui)}
 .v3-home .h3-find input{flex:1;min-width:0;width:100%}
 .v3-home .h3-find:focus-within{outline:2px solid var(--edge-ink);outline-offset:1px}
-.v3-home .h3-tools{display:flex;align-items:center;flex-wrap:wrap;gap:0 24px;min-width:0}
-.v3-home .h3-grow{flex:1 1 0}
-.v3-home .h3-seg,.v3-home .h3-chips{display:flex;flex-wrap:wrap;gap:0;min-width:0}
+/* the control line: how it is grouped on the left; Find, then Rows or Covers on the right; a clear edge under it */
+.v3-home .h3-tools{display:flex;align-items:center;flex-wrap:wrap;gap:0 8px;min-width:0;border-bottom:1px solid var(--v3-edge)}
+.v3-home .h3-grow{flex:1 1 0;min-width:0}
+.v3-home .h3-seg{display:flex;flex-wrap:nowrap;gap:0;min-width:0;min-height:var(--h-control);margin-left:-10px}
+.v3-home .h3-seg~.h3-seg{margin:0 -10px 0 0}
 .v3-home .h3-groups{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;min-width:0}
-.v3-home .h3-group{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;align-content:start;min-width:0;padding:12px;border:1px solid var(--edge);border-radius:8px;background:var(--surface-card)}
+.v3-home .h3-group{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;align-content:start;min-width:0;border:1px solid var(--edge);border-radius:8px;background:var(--surface-card)}
 .v3-home .h3-group>*{grid-column:1/-1}
-.v3-home .h3-group>header{grid-column:1;grid-row:1;display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;min-height:32px;min-width:0}
-.v3-home .h3-group>.v2-move{grid-column:2;grid-row:1;align-self:center}
-.v3-home .h3-group>header>span{font:400 var(--size-detail)/var(--lh-ui) var(--font-ui);color:var(--fg-muted)}
-.v3-home .h3-path{margin-left:auto;font:400 var(--size-detail)/var(--lh-ui) var(--font-ui);color:var(--fg-muted);overflow-wrap:anywhere;min-width:0;text-align:right}
+.v3-home .h3-group>header{grid-column:1;grid-row:1;display:flex;align-items:center;flex-wrap:nowrap;gap:8px;min-height:44px;min-width:0;padding:0 6px 0 8px;border-radius:8px}
+.v3-home .h3-group:not([data-saved])>header{padding-left:20px}
+.v3-home .h3-group>header>.h3-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;overflow-wrap:normal}
+.v3-home .h3-group>.v2-move{grid-column:2;grid-row:1;align-self:center;padding-right:6px}
+.v3-home .h3-group>header>span{font:400 var(--size-detail)/var(--lh-ui) var(--font-ui);color:var(--fg-muted);white-space:nowrap}
+.v3-home .h3-path{flex:0 1 auto;margin-left:auto;font:400 var(--size-detail)/var(--lh-ui) var(--font-ui);color:var(--fg-muted);min-width:0;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .v3-home .h3-dot{display:block;width:8px;height:8px;border-radius:50%;flex:none;background:var(--h3-dot,transparent)}
 .v3-home .h3-dot:not([style]){display:none}
 .v3-home .h3-group>header.h3-over{background:var(--v3-fill);box-shadow:inset 0 -2px 0 var(--ink)}
-.v3-home .h3-group>.h3-more{justify-self:start;margin-top:8px}
-.v3-home .h3-rows{list-style:none;margin:8px 0 0;padding:0;width:100%;min-width:0;border-top:1px solid var(--edge)}
-.v3-home .h3-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;min-width:0}
-.v3-home .h3-row+.h3-row{border-top:1px solid var(--edge)}
+.v3-home .h3-group>.h3-more{justify-self:start}
+.v3-home .h3-group .h3-grip{margin-right:0;margin-left:4px}
+.v3-home .h3-rows{list-style:none;margin:0;padding:0;width:100%;min-width:0}
+/* a row: the name, its tags, its station, its next step, when it was last worked on; then Move or archive, and the pin.
+   A cover is drawn before the name only when the subject has one (an empty first column takes no room). */
+.v3-home .h3-row{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;min-width:0;padding-right:6px;border-top:1px solid var(--edge)}
 .v3-home .h3-row:hover{background:var(--v3-fill)}
+.v3-home .h3-row:last-child{border-bottom-left-radius:8px;border-bottom-right-radius:8px}
 .v3-home .h3-row>*{grid-row:1}
 .v3-home .h3-row>.h3-row-open{grid-column:1}
 .v3-home .h3-row>.h3-rowmenu{grid-column:2}
@@ -161,20 +164,34 @@
 .v3-home .h3-row.v2-drop{box-shadow:none}
 .v3-home .h3-row.v2-drop::after{content:"";position:absolute;top:-1px;inset-inline:8px;height:1px;background:color-mix(in srgb,var(--surface-ink) 42%,var(--surface-card));z-index:31;pointer-events:none}
 .v3-home .h3-row.v2-dragging ~ .h3-row.v2-drop::after{top:auto;bottom:-1px}
-.v3-home .h3-row.h3-row-preview{position:fixed;inset:0 auto auto 0;z-index:30;pointer-events:none;background:var(--surface-card);border-radius:8px;outline:1px solid color-mix(in srgb,var(--dim) 35%,var(--edge));box-shadow:0 6px 16px rgb(0 0 0 / .22)}
-.v3-home .h3-row-open{display:grid;grid-template-columns:34px minmax(0,1.3fr) minmax(0,.7fr) 140px minmax(0,1fr) 56px;align-items:center;gap:12px;min-height:44px;padding:4px 0;min-width:0;font:400 var(--size-table)/var(--lh-ui) var(--font-ui);color:var(--fg-muted)}
-.v3-home .h3-row-pic{display:block;width:34px;height:26px;border-radius:6px;overflow:hidden;background:var(--v3-fill)}
-.v3-home .h3-row-pic.has-img{background:var(--v3-edge)}
+.v3-home .h3-row.h3-row-preview{position:fixed;inset:0 auto auto 0;z-index:30;pointer-events:none;background:var(--surface-card);border:0;border-radius:8px;outline:1px solid color-mix(in srgb,var(--dim) 35%,var(--edge));box-shadow:0 6px 16px rgb(0 0 0 / .22)}
+.v3-home .h3-row-open{display:grid;grid-template-columns:auto minmax(0,2.2fr) minmax(0,1.2fr) 130px minmax(0,1.4fr) 70px;align-items:center;gap:12px;min-height:40px;padding:0 12px 0 24px;min-width:0;font:400 var(--size-table)/var(--lh-ui) var(--font-ui);color:var(--fg-muted)}
+.v3-home .h3-row-open>.h3-row-pic{grid-column:1}
+.v3-home .h3-row-open>b{grid-column:2}
+.v3-home .h3-row-open>.h3-tags{grid-column:3}
+.v3-home .h3-row-open>.h3-st{grid-column:4}
+.v3-home .h3-row-open>.h3-next{grid-column:5}
+.v3-home .h3-row-open>small{grid-column:6}
+.v3-home .h3-row-pic{display:block;width:34px;height:26px;border-radius:6px;overflow:hidden;background:var(--v3-edge)}
 .v3-home .h3-row-pic img{display:block;width:100%;height:100%;object-fit:cover}
-.v3-home .h3-row-open b{font:400 var(--size-ui)/var(--lh-snug) var(--font-ui);color:var(--fg-main);overflow-wrap:anywhere;min-width:0}
-.v3-home .h3-row-open>small{font:400 var(--size-table)/var(--lh-ui) var(--font-ui);color:var(--fg-muted);text-align:right;white-space:nowrap}
-.v3-home .h3-next{min-width:0;color:var(--fg-muted);overflow-wrap:anywhere}
-.v3-home .h3-tags{display:flex;flex-wrap:wrap;gap:0 6px;min-width:0}
-.v3-home .h3-tags i{font:400 var(--size-detail)/var(--lh-ui) var(--font-ui);font-style:normal;color:var(--fg-muted);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.v3-home .h3-row-open b{font:400 var(--size-ui)/var(--lh-snug) var(--font-ui);color:var(--fg-main);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.v3-home .h3-row-open>small{font:400 var(--size-table)/var(--lh-ui) var(--font-ui);color:var(--fg-muted);white-space:nowrap}
+.v3-home .h3-next{min-width:0;color:var(--fg-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.v3-home .h3-tags{display:flex;flex-wrap:nowrap;gap:0 6px;min-width:0;overflow:hidden}
+.v3-home .h3-tags i{flex:0 1 auto;font:400 var(--size-detail)/var(--lh-ui) var(--font-ui);font-style:normal;color:var(--fg-muted);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .v3-home .h3-tags i:not(:last-child)::after{content:","}
+/* "Move or archive" stays out of sight until the row is pointed at or holds the keyboard (it never changes the row's
+   size or place); where there is no pointer to hover with, it is always drawn. */
+@media (hover:hover){
+ .v3-home .h3-row>.h3-rowmenu{opacity:0}
+ .v3-home .h3-row:hover>.h3-rowmenu,.v3-home .h3-row:focus-within>.h3-rowmenu{opacity:1}
+}
+/* the archived list is the same rows on one paper */
+.v3-home .h3-archived .h3-rows.h3-rows{padding:0}
+.v3-home .h3-archived .h3-row:first-child{border-top:0;border-top-left-radius:8px;border-top-right-radius:8px}
 
 /* Covers */
-.v3-home .h3-covers{list-style:none;margin:0;padding:12px 0 0;width:100%;display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px;min-width:0}
+.v3-home .h3-covers{list-style:none;margin:0;padding:0 12px 12px;width:100%;display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px;min-width:0}
 .v3-home .h3-cover{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-content:start;min-width:0;border:1px solid var(--line);border-radius:8px;overflow:hidden}
 .v3-home .h3-cover>a{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:4px;min-width:0;padding:12px}
 .v3-home .h3-cover-pic{display:block;aspect-ratio:4/3;margin:-12px -12px 8px;overflow:hidden;background:var(--v3-edge)}
@@ -193,21 +210,30 @@
 /* ---------- narrower ---------- */
 @media (max-width:1180px){
  .v3-home .h3-cards{grid-template-columns:repeat(3,minmax(0,1fr))}
- .v3-home .h3-row-open{grid-template-columns:34px minmax(0,1.3fr) minmax(0,.7fr) 112px minmax(0,1fr) 56px;gap:10px}
+ .v3-home .h3-row-open{grid-template-columns:auto minmax(0,2fr) minmax(0,1fr) 112px minmax(0,1.2fr) 64px;gap:10px;padding-left:26px}
 }
 @media (max-width:850px){
  .v3-home.v2-page{gap:24px}
- .v3-home .h3-needs-link{display:grid;grid-template-columns:auto minmax(0,1fr);align-content:center;column-gap:4px;row-gap:0;padding-inline:6px}
- .v3-home .h3-needs-copy{display:contents}
- .v3-home .h3-needs-copy small{grid-column:1/-1}
- .v3-home .h3-cards{grid-template-columns:repeat(2,minmax(0,1fr))}
- .v3-home .h3-card-next{min-height:44px;padding:5px 4px 5px 8px;gap:4px}
- .v3-home .h3-card>.v2-move{padding:0 2px 0 0}
- .v3-home .h3-find{width:100%;margin-left:0}
- .v3-home .h3-row-open{grid-template-columns:34px minmax(0,1fr);gap:0 10px;padding:6px 0}
- .v3-home .h3-row-open .h3-row-pic{grid-row:1/3}
- .v3-home .h3-row-open b{grid-column:2}
- .v3-home .h3-row-open .h3-st{grid-column:2}
+ .v3-home .h3-needs .h3-sec-h>span:not(.h3-grow),.v3-home .h3-desk .h3-sec-h>span,.v3-home .h3-all>.h3-sec-h>span,.v3-home .h3-path{display:none}
+ .v3-home .h3-see{min-height:var(--h-touch)}
+ /* each desk subject is one line: its name and station, its next step, Move up and Move down */
+ .v3-home .h3-cards{grid-template-columns:minmax(0,1fr)}
+ .v3-home .h3-card{display:flex;align-items:center}
+ .v3-home .h3-card-open{flex:1 1 0;padding:10px 12px;border-bottom:0}
+ .v3-home .h3-card-pic{display:none}
+ .v3-home .h3-card>.v2-move{flex:0 1 auto;max-width:62%;padding:0 2px 0 0}
+ .v3-home .h3-card-next{height:var(--h-touch);padding:0 4px 0 8px;gap:4px}
+ /* the control line: Find first, across; then how it is grouped; then Rows or Covers */
+ .v3-home .h3-find{order:-1;flex-basis:100%;width:100%;height:var(--h-touch);margin-bottom:4px}
+ .v3-home .h3-tools .h3-nav{padding:0 8px!important}
+ .v3-home .h3-seg{margin-left:-8px;flex-wrap:wrap;height:auto}
+ .v3-home .h3-seg~.h3-seg{margin:0 -8px 0 0}
+ /* a row is two lines: its name, then its station */
+ .v3-home .h3-row-open{grid-template-columns:auto minmax(0,1fr);gap:0 8px;padding:6px 0 6px 4px}
+ .v3-home .h3-row-open>.h3-row-pic{grid-row:1/3}
+ .v3-home .h3-row-open>b,.v3-home .h3-row-open>.h3-st{grid-column:2}
  .v3-home .h3-row-open .h3-next,.v3-home .h3-row-open .h3-tags,.v3-home .h3-row-open>small{display:none}
+ .v3-home .h3-group:not([data-saved])>header{padding-left:12px}
+ .v3-home .h3-group>button.h3-more{margin-left:0!important}
  .v3-home .h3-covers{grid-template-columns:repeat(2,minmax(0,1fr))}
 }

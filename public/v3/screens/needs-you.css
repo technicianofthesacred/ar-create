@@ -22,7 +22,7 @@
 .v3-ny.n3-page>*{min-width:0}
 .v3-ny.n3-page>[data-needs-fail],.v3-ny.n3-page>[data-needs-list],.v3-ny.n3-page>.n3-foot{justify-self:stretch}
 .v3-ny .n3-back{margin-left:-10px}
-.v3-ny .n3-head{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;min-height:32px;margin-top:8px}
+.v3-ny .n3-head{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;min-height:var(--h-control);margin-top:8px}
 .v3-ny.n3-page>[data-needs-fail],.v3-ny.n3-page>[data-needs-list]{margin-top:16px}
 .v3-ny .n3-foot{display:grid;gap:4px;margin-top:12px;padding:0 2px}
 .v3-ny .n3-foot:empty{display:none}
@@ -48,7 +48,7 @@
    Graphite's control layer sets every plain button with !important, so these are declared in version two's control layer
    (named first by shell.css), which wins over it. Hover and focus change colour and background only. */
 @layer v2-controls{
- .v3-ny :is(button,a).n3-btn:not(.coss),.v3-ny :is(button,a).n3-pri:not(.coss),.v3-ny :is(button,a).n3-ghost:not(.coss){display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:6px!important;box-sizing:border-box!important;height:32px!important;min-height:32px!important;max-height:none!important;width:auto!important;min-width:0!important;padding:0 12px!important;margin:0!important;border:0!important;border-radius:6px!important;font:600 var(--size-ui)/var(--lh-solid) var(--font-ui)!important;letter-spacing:0!important;text-transform:none!important;text-decoration:none!important;white-space:nowrap!important;box-shadow:none!important;filter:none!important;transform:none!important;transition:none!important;flex:none!important;background-clip:border-box!important;cursor:pointer!important}
+ .v3-ny :is(button,a).n3-btn:not(.coss),.v3-ny :is(button,a).n3-pri:not(.coss),.v3-ny :is(button,a).n3-ghost:not(.coss){display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:6px!important;box-sizing:border-box!important;height:var(--h-control)!important;min-height:var(--h-control)!important;max-height:none!important;width:auto!important;min-width:0!important;padding:0 12px!important;margin:0!important;border:0!important;border-radius:6px!important;font:600 var(--size-ui)/var(--lh-solid) var(--font-ui)!important;letter-spacing:0!important;text-transform:none!important;text-decoration:none!important;white-space:nowrap!important;box-shadow:none!important;filter:none!important;transform:none!important;transition:none!important;flex:none!important;background-clip:border-box!important;cursor:pointer!important}
  .v3-ny :is(button,a).n3-btn:not(.coss){background:var(--v3-fill)!important;color:var(--fg-main)!important}
  .v3-ny :is(button,a).n3-btn:not(.coss):not(:disabled):hover,.v3-ny button.n3-btn:not(.coss)[aria-pressed="true"]{background:var(--v3-fill2)!important}
  .v3-ny :is(button,a).n3-pri:not(.coss){background:var(--surface-ink)!important;color:var(--fg-on-ink)!important}
@@ -59,12 +59,12 @@
  .v3-ny :is(button,a).n3-pri:focus-visible{outline:2px solid var(--edge-ink)!important;outline-offset:2px!important}
  .v3-ny :is(button,a):not(.n3-pri):focus-visible{outline:2px solid var(--edge-ink)!important;outline-offset:-2px!important}
  /* an answer that is long wraps instead of running sideways */
- .v3-ny .n3-a :is(button,a).n3-btn,.v3-ny .n3-a a.n3-pri{height:auto!important;min-height:32px!important;padding-top:6px!important;padding-bottom:6px!important;line-height:var(--lh-snug)!important;white-space:normal!important;text-align:left!important;overflow-wrap:anywhere!important;max-width:100%!important;flex:0 1 auto!important}
+ .v3-ny .n3-a :is(button,a).n3-btn,.v3-ny .n3-a a.n3-pri{height:auto!important;min-height:var(--h-control)!important;padding-top:6px!important;padding-bottom:6px!important;line-height:var(--lh-snug)!important;white-space:normal!important;text-align:left!important;overflow-wrap:anywhere!important;max-width:100%!important;flex:0 1 auto!important}
  .v3-ny .n3-a button small{font:400 var(--size-button)/var(--lh-snug) var(--font-ui);color:var(--fg-muted)}
  .v3-ny .n3-a button.n3-ghost{flex:none!important}
  @media (max-width:850px),(pointer:coarse){
-  .v3-ny :is(button,a).n3-btn,.v3-ny :is(button,a).n3-pri,.v3-ny :is(button,a).n3-ghost{height:44px!important;min-height:44px!important}
-  .v3-ny .n3-a :is(button,a).n3-btn,.v3-ny .n3-a a.n3-pri{height:auto!important;min-height:44px!important}
+  .v3-ny :is(button,a).n3-btn,.v3-ny :is(button,a).n3-pri,.v3-ny :is(button,a).n3-ghost{height:var(--h-touch)!important;min-height:var(--h-touch)!important}
+  .v3-ny .n3-a :is(button,a).n3-btn,.v3-ny .n3-a a.n3-pri{height:auto!important;min-height:var(--h-touch)!important}
  }
 }
 

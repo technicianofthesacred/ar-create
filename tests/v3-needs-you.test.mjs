@@ -97,7 +97,7 @@ test('the style sheet keeps to the system: sizes 13 and 14, weights 400 and 600,
  assert.doesNotMatch(css,/\u2014/,'no em dash');assert.doesNotMatch(read('public/v3/screens/needs-you.js'),/\u2014/);
  assert.doesNotMatch(css,/font-style:\s*italic/);
  for(const token of css.match(/var\(--[\w-]+/g)||[]){
-  assert.ok(/^var\(--(warm|v3-fill2?|v3-edge|size-(ui|nav|detail|button|table)|lh-[a-z]+|fg-[a-z-]+|surface-[a-z-]+|edge(-[a-z]+)?|font-ui)$/.test(token),'only the app\'s tokens: '+token);
+  assert.ok(/^var\(--(warm|v3-fill2?|v3-edge|size-(ui|nav|detail|button|table)|lh-[a-z]+|fg-[a-z-]+|surface-[a-z-]+|edge(-[a-z]+)?|h-control|h-touch|font-ui)$/.test(token),'only the app\'s tokens: '+token);
  }
  // the accent is kept for what needs him: the dot, and the border of the first one waiting
  assert.deepEqual(rules.filter(r=>/var\(--warm\)/.test(r.body)).map(r=>r.selector),['.v3-ny .n3-dot','.v3-ny .n3-ask.n3-now']);
