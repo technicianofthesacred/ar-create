@@ -44,7 +44,18 @@ carried more than one paragraph is asked about first. What Undo takes back is ca
 offers Put back, which writes those exact words again through the ordinary save (a moved-on version becomes the newer-version
 choice). The words are kept on the device under `ar-v3-write-back:<draft>`. A page opened as an agent has no Undo.
 
-**Styles.** The page loads the app's tokens, version two's `shell.css`, `capture.css` and every version two screen's
+**One kind of sheet.** `shell/sheet.css` gives every sheet opened under this frame one look, with no change to the code
+that opens it: paper with a hairline edge and 8 corners, the page behind dimmed and sharp (no blur, no shadow), a 14 title
+with Close on one line, the body under one hairline, and on a phone a sheet that rises from the bottom at full width. A
+sheet is a dialog at the end of the page, after `#v3-frame`, so every rule starts with `:where(#v3-frame)~dialog.v2-sheet`;
+version two never loads the file and its sheets are unchanged. The file is loaded after version two's `shell.css` and
+`capture.css` and before every screen's styles, and its rules weigh the same as theirs, so a screen that wants a wider
+sheet says so with one plain rule (`dialog.my-sheet{width:min(520px,calc(100% - 24px))}`). Capture is version two's file
+and code; under this frame (it looks for `#v3-frame`) it draws Close beside the title, four equal rows that each say what
+happens (Speak has no filled look of its own), and where it goes as one quiet line at the foot. Version two keeps its
+tiles. Test: `tests/v3-sheet.test.mjs`.
+
+**Styles.** The page loads the app's tokens, version two's `shell.css` and `capture.css`, `shell/sheet.css`, every version two screen's
 styles (the borrowed screens need them), Graphite, then `frame.css` last. Every rule in `frame.css` starts with a
 `.v3-` class, and the band and the phone bar sit outside `#v2-app`, where version two's frame rules are scoped, so
 neither front's frame reaches the other's. The frame keeps to the approved system: the interface face only, sizes 13
