@@ -5,13 +5,13 @@ import os from 'node:os';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {install, restoreBackup, plan, inspect, committedVersions} from '../scripts/install-mag-clients.mjs';
-import {treeHashes, SCRATCH} from './helpers/magazine-fixture.mjs';
+import {treeHashes, scratchFolder} from './helpers/magazine-fixture.mjs';
 
 const sha = b => createHash('sha256').update(b).digest('hex');
 const home = os.homedir(), realSkills = path.join(home, '.claude', 'skills'), realBuilds = path.join(home, 'builds');
 // A copy of the installed originals (read-only), so the installer can be run for real on scratch folders.
 function scratchCopies(t) {
-  const dir = path.join(SCRATCH, 'install-' + process.pid + '-' + Date.now()), skills = path.join(dir, 'skills'), builds = path.join(dir, 'builds');
+  const dir = scratchFolder('install-' + process.pid + '-' + Date.now()), skills = path.join(dir, 'skills'), builds = path.join(dir, 'builds');
   t.after(() => fs.rmSync(dir, {recursive: true, force: true}));
   for (const f of plan({skillsDir: skills, buildsDir: builds})) {
     if (f.keepOriginal || f.isNew) continue;
