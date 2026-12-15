@@ -4,58 +4,72 @@ Written for Adrian. Each step has a picture of the screen as it would be ("after
 
 ## What the review found
 
-- **The new look stops at the door of the subject page.** Home and Write follow the approved system. The subject page, the story page, Read, Check, Research, Looks and Needs you are still the older look inside the new top bar. Measured on the demo: Home uses 4 text styles and one button height. The subject page uses 14 text styles (sizes 12, 13, 14, 15 and 17, weights 400, 500, 600 and 700), 5 button heights (20, 24, 28, 32, 44) and 7 corner sizes. Looks uses 14 text styles. Research has a 22 heading, 12 for most of its text, and weight 500.
-- **The subject page gives everything the same weight.** Nine step cards are all open at once, a left list repeats them, and the one thing he should do next is a 13 pixel link in the third row of the header ("Next: The transcript"). On a phone the page is more than five screens long.
-- **The app tells him what is not built.** "Not on this page yet: Open the Magazine." appears six times on one story page. Write shows two dashed "Not built yet" boxes. Research says "Answers in sentences are not built yet: they need an AI provider". Check says "Opened as Claude Design...", "Unassessed", "snapshot" and "receipt". Slides, opened without a carousel, shows only "Name the plan by its id."
-- **Read and Check do not look like the page he wrote.** Write shows his words in Lora on a sheet. Read and Check show the same words in the interface face, pushed to the left, so the piece changes character as he moves along Write, Read, Check.
+- **The subject page is rebuilt, and well.** Another team has made it one column: What you have, What it will be, the one thing that needs him, and the rest in a line. The left list, the nine open cards and "Not on this page yet" are gone. My earlier steps 1, 2 and 3 are therefore withdrawn, and three new ones take their place.
+- **What opens from the subject page is still the older look.** A step opened from it (Photographs, Name the dish, Your yes) sits bare on the desk with other wording than the page ("Upload photos", "Drop photos here", "0 selected · 0 in this piece") and says "No photos added yet" on a subject that has four. "The slides" opens a page that holds one button.
+- **Every sheet is the older look.** Capture, Add a form, a note and the photographs open in a sheet with a blurred page behind it, a shadow, round 16 corners, a 17 title, grey tiles 80 tall, and accent-coloured text ("Needs: nothing to start") on things that do not need him. The blur was removed from the system in the third pass.
+- **The slide studio is the older look, and talks about the workshop.** Green "Swipe" six times, ticks, a grey "This is a read only view..." box, "no photo matched" printed on his slide, and, opened without a Carousel, only "Name the plan by its id."
+- **Small things on the new subject page.** "The facts and publishing are done in Advanced" reads as "finished". Every row repeats "Ready" under a head that says "All 4 ready". Two forms take three rows and the words "Show" and "Its steps are shown here." On a phone the empty state says "Drop your files here".
+- **Read and Check do not look like the page he wrote.** Write shows his words in Lora on a sheet. Read and Check show the same words in the interface face, pushed to the left.
 - **The phone has real breaks.** On Home the top bar is cut off mid-word ("Version two Ac"). On Write the piece bar reads "Back to The fi... Read only Try again Put back". The Home list tabs run past the edge.
 - **Needs you is the quietest thing on Home.** The questions are grey chips that cut the question short ("May the guesthouse be n...").
-- **A note on the pictures supplied.** The files named "dark" in /tmp/shots are light. Dark does work in the app. I took my own dark pictures (/tmp/shots/fable/home-dark.png, subject-dark.png) and every mock supports dark.
+- **Measured before, still true outside the subject page:** Looks uses 14 text styles; Research has a 22 heading, 12 for most of its text, and weight 500. Home uses 4.
+- **A note on the pictures.** The supplied subject pictures in /tmp/shots2 (03 to 07 and 15) were taken as an assistant, and an assistant is not shown the "Needs you" card. The pictures named `now-01-...` show the page as Adrian sees it.
 
-Build order runs from the screen he is on most to the ones he visits least. Each step ships alone.
+Build order runs from the screen he is on most to the ones he visits least. Each step ships alone. Steps 1 to 3 add to the other team's page and change none of its structure.
 
 ---
 
-## 1. The subject page: a clear top and one next step
+## 1. The subject page: last touches, and a step opened from it
 
-- **Now:** `03-subject-gather-1280-light.png`. The header is four thin rows: name, a look chip, a folder path, counts, a clipped direction with "Change", "2 of 8 steps done", a tiny accent link "Next: The transcript", and form chips with numbers and "2/9".
-- **After:** `after-01.html`. The subject's name becomes the page's one title. Under it sits one quiet line of facts (folder, what he has, word count, the look as a link) and his direction in full, in Lora. Article and Carousel are plain-text tabs on a line, like Write, Read, Check. Directly under is one piece of paper with the accent border: "Next", what to do in a full sentence ("Confirm 2 words in the transcript"), why, and one main button that says its result ("Read the transcript"). The steps below are unchanged in this step, only brought to the shared type and buttons.
-- **Why:** he should know within a second where he is and what the app is waiting for. The accent is reserved for what needs him, so the next step earns it and nothing else on the page does.
-- **Stretches the system:** the subject name is set in Lora at 22, the same as the title on the Write page, because it is his title. If he prefers, it can be 14 and 600 like "Home".
-- **Screens:** every subject page and Magazine story page, all widths, both themes.
-- **Files:** new `public/v3/screens/subject-head.js` and `subject-head.css` loaded around version two's subject screen (the way `subject-intake.js` already is), `public/v3/index.html`, a small hook in `public/v2/screens/subject.js` to hide its own header when version three's is present, new `tests/v3-subject-head.test.mjs`.
-- **Size:** one to two days. **Risk:** low. The next step is already computed (`STATE_SAY`, the `next` state in `subject.js`); this only redraws it.
+- **Now:** `/tmp/shots2/now-01-subject-1280-light.png` (also `-1280-dark`, `-390-light`), the empty subject `now-01-subject-empty-...`, and a step opened, `now-01-step-photographs-...`.
+- **After:** `after-01.html` (the page), `after-01.html#step` (a step opened), `after-01.html#empty` (nothing added yet). The structure is the other team's and stays: one column, What you have, What it will be, the one thing that needs him, the rest in a line. Six small things change.
+  1. **Rows say what they are, once.** "All 4 ready" stays at the head; a row says "Note" or "Transcript" and names its state only when it is not ready.
+  2. **Article and Carousel are plain-text tabs inside What it will be,** with the line under the one shown, as everywhere else in the app. This replaces three rows ("Two pieces.", "Its steps are shown here.", "Show") and lifts the card that needs him about 130 pixels, so it is on the first screen.
+  3. **The last two lines become two labelled lines of quiet buttons:** "Then: Name the dish, Check, Your yes" and "In Advanced: The transcript, The facts, Publishing". "Are done in Advanced" goes, because "done" reads as finished. On a phone each is 44 tall for the thumb, in place of underlined words in a sentence set at double line height.
+  4. **Nothing added yet is one line of buttons,** not a dashed box 220 tall, and on a phone it no longer says "Drop your files here".
+  5. **A step opened from the page is the same paper as the card it came from:** the way back is the subject's name with an arrow, then one piece of paper with the step's name, one sentence, its tool, and its buttons under a hairline. Photographs begins with the photographs he already has, and its buttons use the page's words ("Add photographs", "Choose from the Library", "Place them in the Article").
+  6. **A step that only links goes straight there.** "The slides" opens the slides, not a page with one button and "In Advanced: Open."
+- **Why:** the page itself is calm now, so what is left is where it still breaks its own promise: a second look when a step opens, a sentence that sounds like a finished job, and the next thing sitting just under the fold.
+- **Stretches the system:** the subject's name is drawn in Lora at 22, as his title is in Write, so the same name looks the same on both pages. If he prefers the interface face it has today, nothing else changes.
+- **Touches the other team's card:** item 2 only. If they say no, the other five stand alone.
+- **Screens:** every subject and story page and every step opened from it, all widths, both themes.
+- **Files:** `public/v3/screens/subject-intake.js` and `subject-intake.css` (rows, tabs, the two lines, the empty state, the opened step's frame), `public/v3/screens/subject-steps.js` (the names in the two lines), wording in the step tools inside `public/v2/screens/subject.js`, `tests/v3-subject-steps.test.mjs`, `tests/v3-subject-intake.test.mjs`.
+- **Size:** one to two days. **Risk:** low for 1 to 4 and 6. Item 5 is medium: the photographs tool is version two's, and it must be confirmed that it can list the subject's own photographs; if it cannot, the sentence says where they are and the look still applies.
 
-## 2. The subject page: steps as one calm list
+## 2. Capture and every sheet: one kind of sheet
 
-- **Now:** `04-subject-create-1280-light.png` (and `03-subject-gather-390-light.png` for the phone). Nine open cards, a left list that repeats them, 35 buttons in five heights, and a page twice as long as its content.
-- **After:** `after-02.html`. The left list goes. The steps become one list under the quiet station names (Gather, Research, Simmer, Create, Share). Each step is one line of paper: a mark (done, to do, or next), its name, its state in a few words, and at most two quiet actions that say what they do ("Write", "Read", "Add photographs"). Only the step in hand is open, with the accent border, a sentence, and its main button. Clicking any line opens it in place with exactly what its card holds today. A step that is waiting says what it waits for ("Waits for Check and your yes") in place of "Not known".
-- **Why:** the whole journey fits on one screen (about 1000 pixels in place of 3500), the eye lands on the open step, and the button count drops from 35 to about 9. On a phone the sideways strip of steps disappears and the list is the navigation.
-- **Screens:** subject page and story page, 1280 and 390, both themes.
-- **Files:** `public/v2/screens/subject.js` is the source to copy from; build as `public/v3/screens/subject.js` and `subject.css` taking over the route in `public/v3/index.html` (the same way Home and Write were taken over), `tests/v3-subject.test.mjs`, `public/v3/README.md`.
-- **Size:** two days. **Risk:** medium. The open step must hold today's tools unchanged (photographs, your yes, the transcript words). Keep each tool's markup and move it, do not rewrite it.
+- **Now:** `/tmp/shots2/now-02-capture-1280-light.png`, `now-02-add-a-form-...`, `now-02-note-...`, `now-02-photographs-...` (each also `-1280-dark` and `-390-light`).
+- **After:** `after-02.html` (Capture), `after-02.html#form` (Add a form), `#note` (a note opened), `#photos` (the photographs). One sheet for the whole app: paper with a hairline edge and 8 corners, the page behind dimmed and sharp (no blur, no shadow), a 14 title with Close, and at most one hairline group under it. On a phone it rises from the bottom at full width.
+  - **Capture** is four rows, each an icon, a name and one quiet line that says what happens ("Speak. Say it. It is written out for you."). Where it goes is one quiet line at the foot.
+  - **Add a form** is four rows with one ordinary button each, "Add". A form he already has says "You have this". "Needs: nothing to start" in the accent colour becomes "Ready to start" in the quiet tone, because the accent is kept for what needs him.
+  - **A note** opens as his words in Lora on the sheet, with what it is ("Transcript") beside the title.
+  - **Photographs** open as a grid with their names, not one column 320 wide.
+- **Why:** Capture is on every screen and pressed many times a day, and these four sheets are the last place the blur, the shadow and the big tiles survive. One shared sheet also means any other sheet in the app takes the same look.
+- **To decide:** Speak is filled dark today. Here the four rows are equal. If he wants Speak to lead, it alone keeps the filled look.
+- **Screens:** every screen (Capture), the subject page (the other three), all widths, both themes.
+- **Files:** the sheet in `public/v2/shell/shell.css` (near line 120, `dialog.v2-sheet`) restyled for version three in `public/v3/shell/frame.css`, `public/v2/shell/capture.js` and `capture.css`, the form list and the opened note and photographs in `public/v3/screens/subject-intake.js` and `.css`, `tests/v3-shell.test.mjs`.
+- **Size:** one day. **Risk:** low. The sheet is shared, so restyle it under version three's frame only and leave version two as it is.
 
-## 3. No more notes about what is not built
+## 3. The slide studio: a Carousel in the same hand as Write
 
-- **Now:** `06-story-kiln-1280-light.png` ("Not on this page yet: Open the Magazine." six times, "This step has no tool on this page yet. It is being built here."), `08-write-1280-light.png` (two dashed "Not built yet" boxes), `11-research-1280-light.png`, `13-slides-1280-light.png` ("Name the plan by its id.").
-- **After:** `after-03.html` shows the story page (drawn on the layout of steps 1 and 2; the wording changes apply to today's cards just the same). One plain line says where this story's material lives, with one ordinary button, "Open the Magazine". A step with nothing to do here shows its state and no action. The rule everywhere: if something cannot be done on a screen, the screen either offers a real button to where it can be done, or says nothing.
-- **Wording changes:**
-  - "Not on this page yet: Open the Magazine." (six times) becomes one line at the top: "This story's material, research and direction are kept in the Magazine." with "Open the Magazine".
-  - "Not on this page yet: Look at them." becomes the button "Look at them in Research".
-  - "This step has no tool on this page yet. It is being built here." is removed; the step shows "None placed yet".
-  - "Not known" becomes what it waits for: "Waits for Check and your yes".
-  - Write's "Not built yet. Playing a recording and reading its transcript beside the page." and "Not built yet. The list of parts still to write." are removed. The sources column simply lists his sources.
-  - Research's "Answers in sentences are not built yet: they need an AI provider..." is removed. The field itself says "Find exact words in everything you have gathered".
-  - Slides without a carousel: "Name the plan by its id." becomes "Open a Carousel from its subject to see its slides." with a link to Home.
-  - Looks: the buttons "Change it by talking", "Open the folder" and "Tell it more" only answer "not built yet" when pressed. They are removed until they do something.
-- **Why:** he judges the app by eye. A note about the workshop reads as a broken promise, and a button that only apologises breaks the rule that every button says what it does.
-- **Files:** `public/v2/shell/parts.js` (the shared "Not built yet" box), `public/v2/screens/subject.js` (lines near 874 and 1084), `public/v3/screens/write.js`, `public/v2/screens/research.js`, `slides.js`, `looks.js`, and their tests where they assert the old sentences.
-- **Size:** one day. **Risk:** low. Version two shares these files, so its wording changes too; that is intended.
+- **Now:** `/tmp/shots2/now-03-slides-1280-light.png` (also `-1280-dark`, `-390-light`), and opened without a Carousel, `now-03-slides-empty-...`.
+- **After:** `after-03.html`, and `after-03.html#empty`. The bar is Write's bar: the subject's name with an arrow, Article and Carousel as tabs, "6 slides" in the status place, and one quiet button, "Change it in Advanced". The slide stands on the desk with nothing printed on it that is not his ("no photo matched" goes; the column says "No photograph on this slide"). The slides down the left keep their place; the one he is on has a plain dark outline, not the accent. The column beside the slide is four pieces of paper: this slide's words in Lora with its layout, Scroll test with its one piece of advice, This slide with its three checks as plain sentences, and Every slide as a numbered list. On a phone the slide comes first, then the row of slides, then the papers.
+- **Wording:**
+  - "Carousel · 6 slides · read only" and the grey box "This is a read only view. Changing this Carousel... Use Open in Advanced at the top; it lands on this Carousel." become the one button "Change it in Advanced".
+  - Green "Swipe" before every line and the green ticks go; the sentences stay.
+  - "Cover 3 of 3 countable checks" becomes "3 of 3 checks pass".
+  - "About this Carousel. The words are kept in this Carousel itself." is removed.
+  - Without a Carousel, "Name the plan by its id." becomes "No Carousel is open. Open a Carousel from its subject to see its slides." with "Back to Home".
+- **Why:** a Carousel is one of his two main forms, and its screen is the one place left where the piece changes character when he steps from the subject page into it. The slide's own type and colours are the content and stay; the frame around them becomes as plain as Write.
+- **Not in this step:** writing on the slides and saving pictures of them belong to the workflow plan. This step changes how the read-only studio looks and what it says.
+- **Screens:** Slides, all widths, both themes.
+- **Files:** new `public/v3/screens/slides.js` and `slides.css` (copied from `public/v2/screens/slides.js`), taking the route over in `public/v3/index.html`, the bar from `v2.shared.write` in `public/v3/screens/write.js`, `tests/v3-slides.test.mjs`, `public/v3/README.md`.
+- **Size:** two days. **Risk:** medium. The slide drawings must not change by a pixel; only the frame and the column do.
 
 ## 4. The two bars: one clean line, on the phone too
 
 - **Now:** `08-write-1280-light.png` and `08-write-390-light.png`, `01-home-390-light.png`. On a computer the piece bar says "Leave focus" and "Back to The first cup" side by side, and its tools are four unnamed icons. On a phone the top bar is cut off at the right edge, and the piece bar squeezes "Back to The fi..." against three status words.
-- **After:** `after-04.html` (look at 1280 and at 390). The way back is the subject's name with an arrow ("The first cup"), as in the approved sample. The tools carry their names: Undo, Versions, Sources, Focus. The status has one fixed place on the right. Subjects on the desk with no cover picture show their name only, no grey square. On a phone the top bar holds three things that always fit: the mark, a Find field, and the theme switch. Needs you and Capture are already in the bottom bar, so they leave the top; "Version two" and "Advanced" stay on the computer bar only. The piece bar keeps its two fixed lines: the way back with the status, then Article with Write, Read, Check.
+- **After:** `after-04.html` (look at 1280 and at 390). The way back is the subject's name with an arrow ("The first cup"), as in the approved sample. Write's two dashed "Not built yet" boxes (playing a recording beside the page, and the list of parts still to write) are removed; the sources column simply lists his sources. The tools carry their names: Undo, Versions, Sources, Focus. The status has one fixed place on the right. Subjects on the desk with no cover picture show their name only, no grey square. On a phone the top bar holds three things that always fit: the mark, a Find field, and the theme switch. Needs you and Capture are already in the bottom bar, so they leave the top; "Version two" and "Advanced" stay on the computer bar only. The piece bar keeps its two fixed lines: the way back with the status, then Article with Write, Read, Check.
 - **Why:** the bars are on every screen, so every flaw in them is seen a hundred times a day. This is rule 2 (a bar never changes its lines) finished for the phone.
 - **Screens:** every screen (top bar), Write, Read and Check (piece bar).
 - **Files:** `public/v3/shell/frame.js`, `public/v3/shell/frame.css`, the `bar()` function in `public/v3/screens/write.js`, `public/v3/screens/write.css`, `tests/v3-shell.test.mjs`, then `node scripts/review-sideways.mjs --v3`.
@@ -99,7 +113,7 @@ Build order runs from the screen he is on most to the ones he visits least. Each
 ## 9. Research: one list, one search
 
 - **Now:** `11-research-1280-light.png` and `11-research-390-light.png`. A 22 heading, a left list with cut-off names ("Made for you this ...", "Has something to ..."), a search box inside a box, a sentence about what is not built, an empty "Made for you this week" section, and eighteen rows that each say the subject's name twice ("A teapot for guests: research ... From the research for A teapot for guests").
-- **After:** `after-09.html`. A centred column like the subject page. The title and one quiet line, "New topic" as an ordinary button, one wide Find field with its main button. The three views become plain-text tabs with their counts (All topics, Made for you this week, Has something to read), and groups become headed pieces of paper, as folders are on Home. Each row says the name once, then where it comes from, then an arrow. An empty view shows one quiet sentence only when he opens it.
+- **After:** `after-09.html`. A centred column like the subject page. The title and one quiet line, "New topic" as an ordinary button, one wide Find field with its main button; the sentence "Answers in sentences are not built yet: they need an AI provider..." is removed, and the field itself says "Find exact words in everything you have gathered". The three views become plain-text tabs with their counts (All topics, Made for you this week, Has something to read), and groups become headed pieces of paper, as folders are on Home. Each row says the name once, then where it comes from, then an arrow. An empty view shows one quiet sentence only when he opens it.
 - **Why:** it reads as the same app as Home, and the list is half as noisy.
 - **Files:** new `public/v3/screens/research.js` and `research.css` (copied from `public/v2/screens/research.js`), `public/v3/index.html`, `tests/v3-research.test.mjs`.
 - **Size:** one to two days. **Risk:** low. The topic page behind each row keeps version two's look until a later step.
@@ -107,10 +121,10 @@ Build order runs from the screen he is on most to the ones he visits least. Each
 ## 10. Looks: a brand sheet in the same hand
 
 - **Now:** `12-looks-1280-light.png` and `12-looks-390-light.png`. Fourteen text styles, headings at 17 and 22, a dashed "New look" box, pills for "Used by", ticks in front of rules that begin "Don't", and three buttons that only say "not built yet".
-- **After:** `after-10.html`. Looks as plain-text tabs with their colour dot, "New look" a quiet button at the end of the line. On the left, one paper with the logo on dark and on light and the look's four files, then "Posts to". On the right each part is its own paper with a 14 title: Colour (two columns of swatches, names and codes), Type (the specimens stay in the brand's own faces, since they are the content, like slide drawings), Logo, marks and graphics, Rules Claude follows (split into "Do" and "Do not", no ticks), and Slide templates with the one button that leads on, "Open them in the slide studio". "Used by Carousel, Post, Story and Reel." becomes one quiet sentence.
+- **After:** `after-10.html`. Looks as plain-text tabs with their colour dot, "New look" a quiet button at the end of the line. On the left, one paper with the logo on dark and on light and the look's four files, then "Posts to". On the right each part is its own paper with a 14 title: Colour (two columns of swatches, names and codes), Type (the specimens stay in the brand's own faces, since they are the content, like slide drawings), Logo, marks and graphics, Rules Claude follows (split into "Do" and "Do not", no ticks), and Slide templates with the one button that leads on, "Open them in the slide studio". "Used by Carousel, Post, Story and Reel." becomes one quiet sentence. The buttons "Change it by talking", "Open the folder" and "Tell it more" only answer "not built yet" when pressed, so they are removed until they do something.
 - **Why:** the brand's own colours and type should be the only decoration on this screen; the app's frame around them should be as plain as everywhere else.
 - **Files:** new `public/v3/screens/looks.js` and `looks.css` (copied from `public/v2/screens/looks.js`, 303 lines), `public/v3/index.html`, `tests/v3-looks.test.mjs`.
-- **Size:** one day. **Risk:** low. The slide studio itself (Slides) is a larger piece and is left for after these ten.
+- **Size:** one day. **Risk:** low. The slide studio it leads to is step 3.
 
 ---
 
@@ -120,4 +134,7 @@ Build order runs from the screen he is on most to the ones he visits least. Each
 - The mock tokens are the approved sample's (`design/2026-11-write/app.css`): band, desk, paper, well, ink, dim, accent, line, edge. In the app use the roles in `public/ui/tokens.css`.
 - A version three screen takes its address over by replacing version two's two files in `public/v3/index.html`. Two files may never claim one route.
 - After each step: `npm run test:changed`, then `node scripts/review-sideways.mjs --v3`, then before and after pictures of the demo at 1280 and 390, light and dark, for Adrian.
-- Left for later, on purpose: the slide studio, the Capture panel, the Library, and the topic page inside Research.
+- Mocks 1 to 3 hold more than one state, chosen by the address: `after-01.html#step`, `#empty`; `after-02.html#form`, `#note`, `#photos`; `after-03.html#empty`.
+- To see the subject page as Adrian does while keeping your own name on every request, the pictures were taken with the page's "is this a person" answer forced to yes in the browser only. Opened plainly as an assistant, the "Needs you" card is not drawn.
+- The rule behind every wording change: if something cannot be done on a screen, the screen offers a real button to where it can be done, or says nothing.
+- Left for later, on purpose: the Library (it is still the Advanced workspace), the topic page inside Research, and the tools inside the other opened steps (Name the dish, Your yes) beyond their frame.
