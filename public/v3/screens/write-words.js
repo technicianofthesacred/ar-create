@@ -130,7 +130,7 @@
   const useFirst=`<p class="wr-dim">To place these lines, <a href="${esc(subject())}">use this transcript</a> first.</p>`;
   function paint(){
    const box=$('[data-wr-src]');if(!box||box.querySelector('[data-quote-close]'))return;
-   const head=`<div class="wr-src-h"><h2>Sources</h2><span></span><button type="button" class="${CLOSE} v2-ghost v2-icon-btn" data-wr="src" aria-label="Close sources">${v2.ui.icon('close')}</button></div>`;
+   const head=`<div class="wr-src-h"><h2>Sources</h2><span>${D?D.recordings.length+D.other.length:''}</span><button type="button" class="${CLOSE} v2-ghost v2-icon-btn wr-src-x" data-wr="src" aria-label="Close sources">${v2.ui.icon('close')}</button></div>`;
    let body='';
    if(!D)body='<p class="wr-dim" role="status">Reading the sources</p>';
    else{

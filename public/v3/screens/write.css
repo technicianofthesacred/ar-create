@@ -14,7 +14,7 @@ html:has(.v2-page.wr){--wr-band:var(--v3-band)}
 
 /* the bar: one line and a fixed height on a computer, two fixed lines on a phone, in every state */
 .wr .wr-bar{position:sticky;top:var(--v2-top);z-index:20;display:flex;align-items:center;flex-wrap:nowrap;gap:12px;height:var(--bar);padding:0 28px;background:var(--wr-band,var(--bg));border-bottom:1px solid var(--edge-strong);min-width:0;overflow:hidden}
-.wr .wr-back{display:inline-flex;align-items:center;gap:6px;height:32px;min-width:0;max-width:240px;flex:0 1 auto;padding:0 8px 0 0;font:600 var(--size-ui)/var(--lh-solid) var(--font-ui);color:var(--fg-main);white-space:nowrap}
+.wr .wr-back{display:inline-flex;align-items:center;gap:6px;height:32px;min-width:0;max-width:260px;flex:none;padding:0 8px 0 0;font:600 var(--size-ui)/var(--lh-solid) var(--font-ui);color:var(--fg-main);white-space:nowrap}
 .wr .wr-back span{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .wr .wr-back .v2-ic{width:16px;height:16px}
 .wr .wr-tabs,.wr .wr-seg{display:flex;flex-wrap:nowrap;align-self:stretch;align-items:stretch;flex:none;min-width:0}
@@ -56,6 +56,17 @@ html:has(.v2-page.wr){--wr-band:var(--v3-band)}
  .wr .wr-bar button.wr-leave{display:none!important;color:var(--fg-main)!important;padding:0 8px 0 0!important}
  .wr-w.wr-focus .wr-bar button.wr-leave{display:inline-flex!important}
  .wr .wr-bar>button[data-wr="src"][aria-pressed="false"]{background:transparent!important}
+}
+/* The master button style (public/ui/tokens.css, the layer ar-master) draws every quiet button and every piece tab at
+   its own size and outranks every other sheet, so what the bar must keep is said in that same layer: a hidden button
+   (Try again, Put back) is not there, Leave focus is there only in Focus, and a piece tab is as tall as the bar with the
+   same line under it as Write, Read and Check. */
+@layer ar-master{
+ .wr .wr-bar button[hidden]{display:none!important}
+ .wr .wr-bar button.wr-leave{display:none!important}
+ .wr-w.wr-focus .wr-bar button.wr-leave{display:inline-flex!important}
+ .wr .wr-bar nav.wr-tabs>a{height:auto!important;min-height:0!important}
+ .wr .wr-bar nav.wr-tabs>a[aria-current]{box-shadow:none!important}
 }
 .wr .wr-focusbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 24px;font-size:var(--size-detail);color:var(--fg-muted)}
 
@@ -144,6 +155,11 @@ html:has(.v2-page.wr){--wr-band:var(--v3-band)}
 @media (max-width:1280px){
  .wr .wr-work{grid-template-columns:320px minmax(0,1fr)}
  .wr .wr-bar{padding:0 20px;gap:10px}
+}
+/* The tools carry their names (Undo, Versions, Sources, Focus) while the line has room for them beside a long status;
+   under 1200 each is its icon, with its name as its label and title. The way back and the tabs never give way: only
+   the status shortens, so nothing else on the line moves when it changes. */
+@media (max-width:1200px){
  .wr .wr-tools span{display:none}
  @layer v2-controls{.wr .wr-tools button.v2-ghost{width:32px!important;padding:0!important}}
 }
@@ -162,12 +178,14 @@ html:has(.v2-page.wr){--wr-band:var(--v3-band)}
 }
 @media (max-width:850px){
  /* two fixed lines: the way back and the status, then the pieces and Write | Read | Check */
- .wr .wr-bar{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:44px 41px;height:86px;gap:0 8px;padding:0 12px;background:linear-gradient(var(--line),var(--line)) 0 44px/100% 1px no-repeat,var(--wr-band,var(--bg))}
- .wr .wr-back{grid-row:1;grid-column:1;max-width:none}
+ .wr .wr-bar{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:43px 42px;height:86px;gap:0 8px;padding:0 12px}
+ .wr .wr-back{grid-row:1;grid-column:1;max-width:none;justify-self:start}
  .wr .wr-right{grid-row:1;grid-column:2;max-width:58vw;justify-self:end}
  .wr .wr-sep,.wr .wr-sp,.wr .wr-tools{display:none}
  .wr .wr-tabs{grid-row:2;grid-column:1;justify-self:start;margin-left:-8px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
  .wr .wr-tabs::-webkit-scrollbar{display:none}
+ /* the hairline between the pieces and Write, Read, Check stands after the last piece, on the second line */
+ .wr .wr-tabs::after{content:"";flex:none;align-self:center;width:1px;height:20px;margin-left:6px;background:var(--c3-line2)}
  .wr .wr-seg{grid-row:2;grid-column:2;justify-self:end;margin-right:-8px}
  .wr .wr-tabs a,.wr .wr-seg>*{padding:0 8px;flex:none}
  .wr .wr-tabs a{max-width:132px}
@@ -209,6 +227,8 @@ html:has(.v2-page.wr){--wr-band:var(--v3-band)}
 .wr-w .wr-src-h{display:flex;align-items:center;gap:8px;min-height:32px;padding:0 0 0 12px}
 .wr-w .wr-src-h h2{font:600 var(--size-ui)/var(--lh-snug) var(--font-ui)}
 .wr-w .wr-src-h span{font:400 var(--size-detail)/var(--lh-snug) var(--font-ui);color:var(--fg-muted);flex:1}
+/* On a computer the column is closed with the Sources tool in the bar; its own close button is for the phone's panel. */
+@layer ar-master{@media (min-width:851px){.wr-w .wr-src-h button.wr-src-x{display:none!important}}}
 .wr-w .wr-src-l{gap:8px}
 .wr-w .wr-src-l li{gap:10px;padding:12px 11px;background:var(--surface-card);border:1px solid var(--edge);border-radius:8px;align-items:flex-start}
 .wr-w .wr-src-l li>.v2-ic{display:none}
@@ -242,7 +262,6 @@ html:has(.v2-page.wr){--wr-band:var(--v3-band)}
 .wr-w .wr-note{gap:10px;padding:12px 11px;background:var(--surface-panel);border:1px solid var(--edge);border-radius:8px;justify-items:stretch}
 .wr-w .wr-note-h{font:600 var(--size-ui)/var(--lh-snug) var(--font-ui)}
 .wr-w .wr-note .wr-dim{font-size:var(--size-detail);line-height:var(--lh-ui)}
-.wr-w .wr-todo{margin-top:44px;padding-top:22px;border-top:1px solid var(--edge)}
 .wr-w .wr-label{font:400 var(--size-detail)/var(--lh-ui) var(--font-ui);color:var(--fg-muted)}
 /* an item: a save that did not reach the app */
 .wr-w .wr-fail{margin:0 0 28px}

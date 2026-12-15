@@ -110,6 +110,13 @@ await check('the old address of the slides leads here, and Back does not come ro
   const {p, ctx} = await page('/'); await p.goto(`${base}/v3/index.html#/subject/${sub}`); await p.waitForSelector('[data-in-title]'); await p.evaluate(h => {location.hash = h;}, `#/subject/${sub}?form=ig:${car}&step=slides`); await settled(p);
   await p.goBack(); await p.waitForSelector('[data-in-title]'); await p.waitForTimeout(800); assert.match(p.url(), new RegExp('#/subject/' + sub)); await ctx.close();
 });
+await check('Layouts and look opens the studio on these slides, with no arrow buttons and nothing that does not work, and Version two opens them there', async () => {
+  for (const width of [1280, 390]) {
+    const {p, ctx} = await page('/carousel/' + car, {width}); await settled(p); const two = p.getByRole('link', {name: 'Version two'}); if (width > 500) assert.ok((await two.getAttribute('href')).endsWith('#/slides/' + car));
+    await p.getByRole('link', {name: 'Layouts and look'}).click(); await p.waitForSelector('.sl-thumb'); assert.match(p.url(), new RegExp('#/slides/' + car));
+    assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll('.sl-mv,.v2-move,[data-sl=speak],[data-sl=fav],[data-sl=addslide],[data-sl=make]')].filter(x => x.getClientRects().length).map(x => x.dataset.sl || x.className.split(' ').pop())), []); await ctx.close();
+  }
+});
 await check('a full slide fits: every layout the arrangement uses, in every look, with nothing cut off', async () => {
   const looks = sharedLooks({dataDir: config.dataDir}), ids = (await looks.list()).looks.map(l => l.id), {p, ctx} = await page('/'), bad = [], blank = 'data:image/png;base64,' + inventedPhoto(1, 100, 125).toString('base64'); let html = '';
   await p.route('**/fit.html*', r => r.fulfill({contentType: 'text/html', body: html})); await p.setViewportSize({width: 1080, height: 1350});

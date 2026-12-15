@@ -62,7 +62,7 @@
 /* The slide studio keeps its own page for layouts and looks. Here it shows only what works, and a slide is moved by dragging
    it or with Alt and an arrow key, so its small arrow and Move controls are not drawn. */
 @layer ar-master{
- :is(.sl-mv,.sl-strip .v2-move,[data-sl="speak"],[data-sl="fav"],[data-sl="addslide"],[data-sl="make"]){display:none!important}
+ .v3-slides.sl :is(.sl-mv,.sl-strip .v2-move,[data-sl="speak"],[data-sl="fav"],[data-sl="addslide"],[data-sl="make"]){display:none!important}
 }
 
 @media (max-width:850px){

@@ -95,14 +95,14 @@ test('the style sheet keeps to the system: sizes 13 and 14, weights 400 and 600,
  assert.doesNotMatch(css,/\u2014/,'no em dash');assert.doesNotMatch(read('public/v3/screens/home.js'),/\u2014/);
  assert.doesNotMatch(css,/font-style:\s*italic/);
  for(const token of css.match(/var\(--[\w-]+/g)||[]){
-  assert.ok(/^var\(--(ink|dim|warm|paper|bg|line|ar-ui|p|h3-dot|v3-fill2?|v3-edge|size-(ui|nav|detail|button|table)|lh-[a-z]+|fg-[a-z-]+|surface-[a-z-]+|edge(-[a-z]+)?|font-ui|dur(-fast)?)$/.test(token),'only the app\'s tokens: '+token);
+  assert.ok(/^var\(--(ink|dim|warm|paper|bg|line|ar-ui|p|h3-dot|v3-fill2?|v3-edge|size-(ui|nav|detail|button|table)|lh-[a-z]+|fg-[a-z-]+|surface-[a-z-]+|edge(-[a-z]+)?|h-control|h-touch|font-ui|dur(-fast)?)$/.test(token),'only the app\'s tokens: '+token);
  }
 });
 
 test('every class the script draws is h3- (or the shared v2- parts it reuses), so nothing meets version two\'s Home styles',()=>{
  const js=read('public/v3/screens/home.js');
  const classes=new Set();for(const m of js.matchAll(/class="([^"$]*)/g))for(const c of m[1].split(/\s+/).filter(Boolean))classes.add(c);
- for(const c of classes)assert.match(c,/^(h3-|v3-home$|v2-page$|v2-ic$|has-img$|ok$)/,c);
+ for(const c of classes)assert.match(c,/^(h3-|v3-home$|v3-ny$|v2-page$|v2-ic$|has-img$)/,c);
  assert.ok(!/\bhome-[a-z]/.test(js.replace(/data-home-[a-z]+/g,'').replace(/ar-create-v2-home|ar-v3-home-covers/g,'')),'no version two class names left');
 });
 
@@ -115,12 +115,20 @@ test('Home runs in version three\'s frame against the real server: the same sect
  assert.equal(home.querySelector('[data-home-needs]').hidden,true,'an empty queue takes no space');
  assert.ok(home.querySelector('header [data-home-new]'),'New subject');
  assert.equal(home.querySelector('header [data-home-new]').textContent.trim(),'New subject');
- const sections=[...home.children].map(e=>e.tagName+':'+(e.getAttribute('data-home-needs')!==null?'needs':e.getAttribute('data-home-desk')!==null?'desk':e.getAttribute('data-home-file')!==null?'file':e.getAttribute('data-home-all')!==null?'all':'header'));
- assert.deepEqual(sections,['HEADER:header','DIV:needs','SECTION:desk','SECTION:file','SECTION:all']);
+ const sections=[...home.children].map(e=>e.tagName+':'+(e.getAttribute('data-home-needs')!==null?'needs':e.getAttribute('data-home-desk')!==null?'desk':e.getAttribute('data-home-file')!==null?'file':e.getAttribute('data-home-all')!==null?'all':e.classList.contains('h3-adv')?'advanced':'header'));
+ assert.deepEqual(sections,['HEADER:header','DIV:needs','SECTION:desk','SECTION:file','SECTION:all','P:advanced']);
+ // On a phone the top bar has no room for "Advanced", so Home carries it as one quiet link at its foot (drawn only there).
+ const adv=home.querySelector('.h3-adv a[data-home-advanced]');
+ assert.equal(adv.textContent,'Advanced');assert.match(adv.getAttribute('href'),/^\/document-study\/index\.html\?section=home/);
+ const homeCss=read('public/v3/screens/home.css');
+ assert.match(homeCss,/\.v3-home \.h3-adv\{display:none\}/,'not on a computer, where the top bar has it');
+ assert.match(homeCss.slice(homeCss.lastIndexOf('@media (max-width:850px){')),/\.v3-home \.h3-adv\{display:flex/,'on a phone, at the foot');
  assert.deepEqual([...home.querySelectorAll('.h3-sec-h h2')].map(h=>h.textContent),['On your desk','Everything']);
  assert.deepEqual([...home.querySelectorAll('[data-group-by]')].map(b=>b.textContent),['By folder','By tag','By station','Recent']);
  assert.deepEqual([...home.querySelectorAll('[data-view]')].map(b=>b.textContent),['Rows','Covers']);
- assert.ok(home.querySelectorAll('[data-station]').length>=6,'the station filters');
+ assert.equal(home.querySelectorAll('[data-station]').length,0,'the six station filters are gone: By station shows the same');
+ assert.deepEqual([...home.querySelector('.h3-tools').children].map(e=>e.className.split(' ')[0]),['h3-seg','h3-grow','h3-find','h3-seg'],'one control line: grouping, then Find and the view');
+ assert.match(home.querySelector('.h3-all>.h3-sec-h>span').textContent,/^\d+ subjects?(: \d+ in (Gather|Research|Create|Share|Published|Resting)(, \d+ in (Gather|Research|Create|Share|Published|Resting))*)?$/,'one quiet sentence');
  // a desk card with no cover picture has no cover block
  const cards=[...home.querySelectorAll('.h3-card')];
  for(const c of cards){assert.ok(c.querySelector('img')||!c.querySelector('.h3-card-pic'),'a card without a cover draws no cover block');assert.ok(c.querySelector('b'));assert.ok(c.querySelector('.h3-card-next'));}
@@ -176,6 +184,7 @@ const rowsOf=(doc,key)=>[...doc.querySelectorAll(`.h3-group[data-key="${key}"] .
 const click=(w,el)=>el.dispatchEvent(new w.MouseEvent('click',{bubbles:true,cancelable:true}));
 
 const logged=(url,log)=>{const inner=pageFetch(url);return async(u,o)=>{log.push(new URL(String(u),url).pathname);return inner(u,o);};};
+const actionText=s=>{const t=nextText(s),n=s.next;if(!t)return '';if(n.step==='check'&&n.state==='wait'&&n.note)return n.note;if(n.step==='transcript'){const m=/^(\d+) words? to confirm$/.exec(n.note||'');return m?'Confirm '+m[1]+(m[1]==='1'?' word':' words'):'Read the transcript';}return {check:'Check it',words:'Write the words',facts:'Look at the facts'}[n.step]||n.name;};
 const nextText=s=>!s.known||!s.next||['published','resting'].includes(s.station)?'':s.next.formName&&s.forms.length>1?s.next.name+' · '+s.next.formName:s.next.name;
 
 
@@ -198,7 +207,7 @@ test('a subject opens while five-second Needs you and assistant activity reads a
  await until(()=>doc.querySelector('.subj-in:not([hidden]) [data-in-title]')?.textContent==='Invented river','the open subject',2000);
  assert.deepEqual([...pending].sort(),[...slow].sort(),'both reads are still pending when the subject opens');
  w.v2.go('');
- await until(()=>doc.querySelector('.h3-needs-preview [data-needs-open]')&&doc.querySelector('.h3-row[data-id="inv-river"] .h3-held'),'the question and assistant activity');
+ await until(()=>doc.querySelector('.h3-needs .n3-ask')&&doc.querySelector('.h3-row[data-id="inv-river"] .h3-held'),'the question and assistant activity');
  assert.equal(doc.querySelector('[data-v2-needs-count]').textContent,'1');
  assert.equal(calls.filter(route=>route==='/api/needs-you').length,1,'the badge and Home share the same read');
 });
@@ -215,25 +224,29 @@ test('Home on real records: every row is true against subjects.standing, in a ha
   assert.equal(r.querySelector('.h3-st').textContent.trim(),s.stationName,'its station');
   assert.equal(r.querySelector('.h3-next').textContent.trim(),nextText(s),'its next step, or nothing: '+s.title);
  }
- for(const c of doc.querySelectorAll('.h3-card')){const s=by.get(c.dataset.id);assert.equal(c.querySelector('.h3-card-next span').textContent,nextText(s)||'Open');}
- // Station counts are the read's counts for subjects not archived, and do not change after first paint.
- const live=standing.filter(s=>!s.archived),count=id=>String(live.filter(s=>s.station===id).length);
- const chip=id=>doc.querySelector(`[data-station="${id}"] small`).textContent;
- const before=['gather','research','create','share','published','resting'].map(chip);
- assert.deepEqual(before,['gather','research','create','share','published','resting'].map(count));
+ for(const c of doc.querySelectorAll('.h3-card')){const s=by.get(c.dataset.id);assert.equal(c.querySelector('.h3-card-next span').textContent,actionText(s)||'Open');}
+ // The quiet sentence carries the read's counts for subjects not archived (only the stations that hold any), and does not change after first paint.
+ const live=standing.filter(s=>!s.archived);
+ const sentence=live.length+' subject'+(live.length===1?'':'s')+': '+['Gather','Research','Create','Share','Published','Resting'].map(n=>[live.filter(s=>s.stationName===n).length,n]).filter(([n])=>n).map(([n,name])=>n+' in '+name).join(', ');
+ const said=()=>doc.querySelector('.h3-all>.h3-sec-h>span').textContent;
+ assert.equal(said(),sentence);
  await new Promise(r=>setTimeout(r,1200));
- assert.deepEqual(['gather','research','create','share','published','resting'].map(chip),before,'no count moves by itself');
+ assert.equal(said(),sentence,'no count moves by itself');
  // A handful of calls: one standing read, no per-subject reads, no list of projects.
  const mine=calls.filter(p=>!/capabilities|events/.test(p));
  assert.equal(mine.filter(p=>p==='/api/subjects/standing').length,1);
  assert.equal(mine.filter(p=>/human-direction|inquiries|first-flow|study-ai/.test(p)).length,0,'nothing is read subject by subject: '+mine.join(' '));
  assert.ok(mine.length<=24,'a handful of calls, not hundreds: '+mine.length);
- // Home shows a compact tile that opens the corresponding question.
- const askLink=await until(()=>doc.querySelector('.h3-needs-preview [data-needs-open]'),'the question tile');
- assert.match(askLink.getAttribute('aria-label'),/Is the invented garden named in the piece\?/);
- assert.ok(askLink.querySelector('svg'));
- assert.equal(new URL(askLink.href).hash,'#/needs-you?ask='+askLink.dataset.needsOpen);
- assert.equal(doc.querySelector('[data-ask-choice]'),null);
+ // Needs you leads Home: the question in full on its own paper, its subject as a link, its answers as buttons.
+ const ask=await until(()=>doc.querySelector('.h3-needs .n3-ask'),'the question');
+ assert.equal(ask.querySelector('.n3-title').textContent,'Is the invented garden named in the piece?');
+ assert.equal(ask.querySelector('a.n3-link').getAttribute('href'),'#/subject/inv-garden');
+ assert.deepEqual([...ask.querySelectorAll('[data-ask-choice]')].map(b=>b.textContent),['Name it','Leave it out']);
+ assert.equal(ask.querySelector('[data-ask-later]'),null,'"Answer later" belongs to the Needs you page');
+ assert.equal(doc.querySelector('[data-needs-head] h2').textContent,'Needs you');
+ assert.ok(doc.querySelector('[data-needs-head] .h3-ndot'),'the accent dot');
+ assert.equal(doc.querySelector('[data-needs-head]>span').textContent,'1 question only you can answer');
+ assert.equal(doc.querySelector('[data-needs-open]'),null,'with three or fewer, everything is on Home');
  // On your desk: the two pinned subjects, opening the subject.
  const cards=[...doc.querySelectorAll('.h3-card')];
  assert.deepEqual(cards.map(c=>c.querySelector('b').textContent.slice(0,15)),['Invented garden','Invented river']);
@@ -244,11 +257,8 @@ test('Home on real records: every row is true against subjects.standing, in a ha
  assert.deepEqual(rowsOf(doc,'f:Tea'),['Invented cups','Invented river']);
  assert.match(doc.querySelector('.h3-group[data-key="f:Art"]').textContent,/Empty/,'Art holds only an archived subject');
  const total=live.length;
- assert.match(doc.querySelector('.h3-all .h3-sec-h').textContent,new RegExp(total+' subjects'));
- // One station filters; pressed again, all again.
- const some=standing.find(s=>!s.archived).station,others=live.filter(s=>s.station===some).length;
- click(w,doc.querySelector(`[data-station="${some}"]`));assert.equal(doc.querySelectorAll('.h3-row').length,others);
- click(w,doc.querySelector(`[data-station="${some}"]`));assert.equal(doc.querySelectorAll('.h3-row').length,total);
+ // A row has no empty square: a cover is drawn only when the subject has one.
+ assert.equal(doc.querySelectorAll('.h3-row .h3-row-pic').length,0);
  // Find filters by name as he types.
  const find=doc.querySelector('[data-home-find]');find.focus();find.value='cups';find.dispatchEvent(new w.Event('input',{bubbles:true}));
  assert.deepEqual([...doc.querySelectorAll('.h3-row b')].map(b=>b.textContent),['Invented cups']);
@@ -307,23 +317,26 @@ test('Home writes through the commands: pin, answer, move to a folder with Undo,
  const pinnedStanding=(await f.agent('/api/subjects/standing')).subjects.find(s=>s.id==='inv-cups');
  assert.ok(Object.hasOwn(pinnedStanding,'workChangedAt'));
  assert.equal(pinnedStanding.workChangedAt,originalDate,'pinning does not advance the date of work');
- // Open the queue from Home, then answer the same saved ask.
- const needsLink=await until(()=>doc.querySelector('.h3-needs-preview [data-needs-open]'),'the question tile');
- needsLink.click();
- const ask=await until(()=>doc.querySelector('.h3-needs li'),'the Needs you route to show the question');
- assert.equal(w.location.hash,'#/needs-you?ask='+needsLink.dataset.needsOpen);
- assert.equal(doc.activeElement,ask,'the row opens and focuses its question');
- assert.equal(doc.querySelector('.h3-review h1').textContent,'Needs you');
- assert.match(ask.textContent,/Is the invented garden named in the piece\?/);
- assert.match(ask.textContent,/Invented garden/);
+ // Answer from Home: the same call as the Needs you page, stamped as Adrian's from the app.
+ const ask=await until(()=>doc.querySelector('.h3-needs .n3-ask'),'the question on Home');
  click(w,ask.querySelector('[data-ask-choice="Leave it out"]'));
- await until(()=>doc.querySelector('.h3-needs li.ok'),'the answer');
- assert.equal(doc.querySelector('.h3-needs li.ok .h3-said').textContent,'Leave it out');assert.match(doc.querySelector('.h3-needs li.ok').textContent,/Answered/);
+ const done=await until(()=>doc.querySelector('.h3-needs .n3-ask.n3-done'),'the answer');
+ assert.equal(done.querySelector('.n3-said').textContent,'Leave it out');assert.match(done.textContent,/Answered/);
  const answered=(await f.agent('/api/needs-you?status=answered')).asks[0];
  assert.equal(answered.resolution.choice,'Leave it out');assert.equal(answered.resolution.by,'human:adrian');assert.equal(answered.resolution.client,'ui');
- doc.querySelector('.h3-back').click();
+ await until(()=>doc.querySelector('[data-v2-needs-count]').textContent==='0','the count to follow');
+ assert.ok(doc.querySelector('.h3-needs .n3-done [data-ask-change]'),'it keeps its place with "Change it" while he stays on Home');
+ assert.equal(doc.querySelector('[data-needs-head] .h3-ndot'),null,'nothing waits, so no dot');
+ // Change it, on Home, replaces the answer.
+ click(w,doc.querySelector('.h3-needs [data-ask-change]'));
+ click(w,doc.querySelector('.h3-needs [data-ask-choice="Name it"]'));
+ await until(async()=>(await f.agent('/api/needs-you?status=answered')).asks[0].resolution.choice==='Name it','the changed answer');
+ // Left and opened again, the answered question is gone from Home.
+ w.v2.go('needs-you');await until(()=>doc.querySelector('[data-needs-page] .n3-empty'),'the empty Needs you page');
+ doc.querySelector('.n3-empty a').click();
  await until(()=>doc.querySelector('.h3-row[data-id="inv-cups"]'),'Home to reopen');
- assert.equal(doc.querySelector('[data-needs-open]'),null,'the answered item no longer appears on Home');
+ assert.equal(doc.querySelector('.h3-needs .n3-ask'),null,'the answered item no longer appears on Home');
+ assert.equal(doc.querySelector('[data-home-needs]').hidden,true);
  // A subject dropped onto a folder moves there; Undo moves it back.
  const row=doc.querySelector('.h3-row[data-id="inv-cups"]'),head=doc.querySelector('.h3-group[data-key="f:Art"]>header');
  row.dispatchEvent(new w.Event('dragstart',{bubbles:true}));head.dispatchEvent(new w.Event('dragover',{bubbles:true,cancelable:true}));head.dispatchEvent(new w.Event('drop',{bubbles:true,cancelable:true}));
@@ -436,35 +449,6 @@ test('a desk card\'s footer is one bar: the next step, then Move up and Move dow
  assert.equal(tags.at(-1).title,'e, f');
 });
 
-test('Needs you guard: as the human the choices are enabled and there is no reason line; as an agent every choice and "Change it" is disabled, with the reason as a line',async t=>{
- const f=await server(t);await world(f);
- const human=await page({base:f.url,fetchImpl:pageFetch(f.url),hash:'#/needs-you'});
- await until(()=>human.doc.querySelector('.h3-needs [data-ask-choice]'),'the question');
- assert.ok([...human.doc.querySelectorAll('.h3-needs [data-ask-choice]')].every(b=>!b.disabled),'enabled for him');
- assert.equal(human.doc.querySelector('.h3-needs .h3-reason'),null);
- click(human.w,human.doc.querySelector('[data-ask-choice="Name it"]'));
- await until(()=>human.doc.querySelector('.h3-needs li.ok [data-ask-change]'),'the answer');
- assert.equal(human.doc.querySelector('.h3-needs li.ok [data-ask-change]').disabled,false,'Change it is his');
- for(let i=1;i<=4;i++)await f.agent('/api/needs-you/raise',{band:'only-adrian',question:`Invented question ${i}?`,choices:['One','Two'],about:'Invented cups'});
- await f.agent('/api/needs-you/raise',{band:'only-adrian',question:'Review the invented notes.',about:'Invented cups',link:{label:'Open notes',href:'/document-study/index.html?section=home'}});
- const agent=await page({base:f.url,fetchImpl:pageFetch(f.url),hash:'?reviewActor=agent:codex#/'});
- await until(()=>agent.doc.querySelectorAll('.h3-needs-preview li').length===3,'the Home tiles stay in one row');
- const tile=[...agent.doc.querySelectorAll('.h3-needs-preview a')].find(a=>a.textContent.includes('Open notes'));
- assert.equal(tile.getAttribute('href'),'/document-study/index.html?section=home');
- const all=agent.doc.querySelector('.h3-needs-all');
- assert.equal(all.textContent,'All 5');
- all.click();
- await until(()=>agent.doc.querySelectorAll('.h3-needs li').length===5,'the full list');
- assert.equal(agent.doc.querySelector('[data-v2-needs-phone]').getAttribute('aria-current'),'page');
- assert.equal(agent.doc.querySelector('[data-v2-needs]').hidden,true,'the full list has no duplicate in the top bar');
- assert.equal(new URL(agent.doc.querySelector('[data-v3-two]').href).hash,'','Version two keeps its list on Home');
- const open=[...agent.doc.querySelectorAll('.h3-needs [data-ask-choice]')];
- assert.ok(open.length&&open.every(b=>b.disabled&&/Only Adrian answers these/.test(b.title)),'every choice disabled, with the reason');
- assert.match(agent.doc.querySelector('.h3-needs .h3-reason').textContent,/Only Adrian answers these/);
- // "Change it" is drawn with the same guard: its markup is built from the same flag.
- assert.match(read('public/v3/screens/home.js'),/data-ask-change="\$\{esc\(a\.id\)\}"\$\{off\}>Change it/);
-});
-
 test('a cover read that failed is not asked again in this visit, its held block goes, and the list on the device is left as it was',async t=>{
  const f=await server(t);await world(f);
  for(const failing of ['the catalog','the photographs']){
@@ -509,4 +493,38 @@ test('a run that stops early still draws the covers already held, even when the 
  await until(()=>failed>=1,'the newer run to ask and fail');
  release();
  await until(()=>doc.querySelector('.h3-card[data-id="inv-garden"] .h3-card-pic img'),'the cover the older run read to be drawn');
+});
+
+test('Needs you on Home as an assistant: the first three in full with every answer off and the reason, "See all" for the rest; a task keeps its one main link',async t=>{
+ const f=await server(t);await world(f);
+ for(let i=1;i<=3;i++)await f.agent('/api/needs-you/raise',{band:'only-adrian',question:`Invented question ${i}?`,choices:['One','Two'],about:'Invented cups'});
+ await f.agent('/api/needs-you/raise',{band:'only-adrian',question:'Review the invented notes.',about:'Invented cups',link:{label:'Open notes',href:'/document-study/index.html?section=home'}});
+ const log=[],inner=pageFetch(f.url);
+ const {w,doc}=await page({base:f.url,fetchImpl:async(u,o={})=>{log.push((o.method||'GET')+' '+new URL(String(u),f.url).pathname);return inner(u,o);},hash:'?reviewActor=agent:codex#/'});
+ await until(()=>doc.querySelectorAll('.h3-needs .n3-ask').length===3,'three papers on Home');
+ assert.ok(doc.querySelector('.h3-needs .n3-list').classList.contains('n3-three'));
+ assert.equal(doc.querySelector('.h3-needs .n3-now'),null,'the accent border is the page\'s; on Home the dot leads');
+ assert.equal(doc.querySelector('[data-needs-head]>span').textContent,'5 questions only Adrian can answer');
+ const buttons=[...doc.querySelectorAll('.h3-needs .n3-ask button')];
+ assert.ok(buttons.length>=4&&buttons.every(b=>b.disabled&&b.title==='Only Adrian answers these.'),'every answer off, with the reason');
+ const task=[...doc.querySelectorAll('.h3-needs .n3-ask')].find(x=>x.textContent.includes('Review the invented notes'));
+ assert.equal(task.querySelector('a.n3-pri').getAttribute('href'),'/document-study/index.html?section=home');assert.equal(task.querySelector('a.n3-pri').textContent,'Open notes');
+ log.length=0;
+ for(const b of buttons){b.disabled=false;click(w,b);}// even with the guard on the button taken off by hand
+ await settle(300);
+ assert.deepEqual(log.filter(l=>l.startsWith('POST')&&l.includes('needs-you')),[],'nothing is answered');
+ assert.equal((await f.agent('/api/needs-you?status=open')).asks.length,5);
+ const all=doc.querySelector('.h3-needs [data-needs-open]');
+ assert.equal(all.textContent,'See all 5');
+ all.click();
+ await until(()=>doc.querySelectorAll('[data-needs-page] .n3-ask').length===5,'the full list');
+});
+
+test('the desk card names its next step as an action on one line, and the action wording is only what the standing supports',()=>{
+ const js=read('public/v3/screens/home.js'),css=read('public/v3/screens/home.css');
+ assert.match(js,/ACTION=Object\.freeze\(\{check:'Check it',words:'Write the words',facts:'Look at the facts'\}\)/);
+ assert.match(js,/`Confirm \$\{m\[1\]\} \$\{m\[1\]==='1'\?'word':'words'\}`/);
+ assert.match(css,/\.v3-home \.h3-card-next span\{[^}]*white-space:nowrap/,'the next step never wraps');
+ assert.match(css,/\.v3-home \.h3-card>\.v2-move\{[^}]*flex-wrap:nowrap/,'the footer is one line');
+ assert.doesNotMatch(js,/data-station|h3-chips/,'no station filters');
 });

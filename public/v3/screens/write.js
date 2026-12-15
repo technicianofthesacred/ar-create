@@ -149,10 +149,11 @@ const flat=text=>String(text??'').replace(/\s*[\r\n]+\s*/g,' ');
    return `<a href="${esc(href)}"${here?' aria-current="page"':''} title="${esc(names.get(f.key))}">${esc(names.get(f.key))}</a>`;
   };
   const seg=MODES.map(([m,label])=>m===at?`<span aria-current="true">${label}</span>`:`<a href="${esc(v2.href(m+'/:id',{id},{piece:piece||undefined}))}">${label}</a>`).join('');
-  // One line on a computer and two fixed lines on a phone, in every state: the way back (named after the subject), the
-  // piece tabs, the Write | Read | Check segment, then `right` (the status place and the tools), which never wraps.
+  // One line on a computer and two fixed lines on a phone, in every state: the way back (the arrow and the subject's
+  // name; "Back to" is said in its label and title), the piece tabs, the Write | Read | Check segment, then `right`
+  // (the status in its one place, then the tools by name), which never wraps.
   return `<div class="wr-bar" data-wr-bar>
-    <a class="wr-back" href="${esc(v2.href('subject/:id',{id}))}" aria-label="Back to the subject" title="${esc(name?'Back to '+name:'Back to the subject')}">${icon('back')}<span>${esc(name?'Back to '+name:'Back to the subject')}</span></a>
+    <a class="wr-back" href="${esc(v2.href('subject/:id',{id}))}" aria-label="${esc(name?'Back to '+name:'Back to the subject')}" title="${esc(name?'Back to '+name:'Back to the subject')}">${icon('back')}<span>${esc(name||'The subject')}</span></a>
     <nav class="wr-tabs" aria-label="Pieces of this subject">${forms.map(formTab).join('')}<a href="${esc(v2.href('subject/:id',{id}))}" aria-label="Add a piece on the subject page" title="Add a form on the subject page">${icon('plus')}</a></nav>
     <span class="wr-sep" aria-hidden="true"></span>
     <div class="wr-seg" role="group" aria-label="Write, Read or Check">${seg}</div>
@@ -284,13 +285,11 @@ const flat=text=>String(text??'').replace(/\s*[\r\n]+\s*/g,' ');
      ${st.starting&&!st.human?'<p class="wr-dim" role="status">No Article has been started for this subject. Adrian starts it by writing the first words.</p>':''}
      <div class="wr-text" data-wr-text></div>
      <div class="wr-loose" data-wr-loose></div>
-     <section class="wr-todo" aria-label="Still to write"><p class="wr-label">Still to write</p>${v2.ui.notBuilt('The list of parts still to write.',{advanced:{subject:id,piece:st.piece||undefined,section:'write'}})}</section>
     </div></article>
    </div>
    <nav class="wr-pphone" aria-label="Writing">${tool('undo','undo','Undo')}${tool('versions','history','Versions',' aria-pressed="false"')}${tool('src','book','Sources',` aria-pressed="${st.src}"`)}</nav>`;
    // Focus keeps the bar with only the way out, the status and nothing else.
    $('.wr-bar')?.insertAdjacentHTML('afterbegin',`<button type="button" class="${CQ} v2-ghost wr-leave" data-wr="unfocus">${icon('back')}<span>Leave focus</span></button>`);
-   const out=$('.wr-todo .v2-out');if(out)out.setAttribute('data-wr-advanced','');
    paintSources();paintText();paintSaved();
   }
 
@@ -412,7 +411,7 @@ const flat=text=>String(text??'').replace(/\s*[\r\n]+\s*/g,' ');
     void W.offerNext();for(const ms of [3000,12000])clk['offer'+ms]=setTimeout(()=>void W.offerNext(),ms);
    }catch(error){if(ctx.signal.aborted)return;plain(error.message||'This piece could not be opened.');}
   }
-  function shell0(text){shell();$('[data-wr-text]').innerHTML=`<p class="wr-dim" role="status">${esc(text)}</p>`;$('.wr-todo')?.remove();}
+  function shell0(text){shell();$('[data-wr-text]').innerHTML=`<p class="wr-dim" role="status">${esc(text)}</p>`;}
   function leave(){
    clk.gone=true;st.placing=false;W.leaveWords();clearTimeout(clk.timer);clearTimeout(clk.startTimer);clearTimeout(clk.propTimer);clearInterval(clk.presenceTimer);clearTimeout(clk.offer3000);clearTimeout(clk.offer12000);
    doc.removeEventListener('visibilitychange',onHide);root.removeEventListener('pagehide',onUnload);root.removeEventListener('resize',onResize);

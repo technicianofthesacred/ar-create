@@ -53,6 +53,10 @@
    let destPromise=null,nextView=null;
    const call=(name,input,o)=>deps.call(name,input,o);
    const human=()=>!!deps.isHuman();
+   // Under version three's frame the sheet takes the shared sheet look (public/v3/shell/sheet.css): Close beside the
+   // title, four equal rows that each say what happens, and where it goes as one quiet line at the foot. Version two
+   // keeps its tiles and its line at the top, exactly as before.
+   const three=!!doc.getElementById?.('v3-frame');
 
    // ---------- where it goes ----------
    function destination(){
@@ -68,7 +72,7 @@
     })();
     return destPromise;
    }
-   const toLine=()=>S.subject&&!S.fellBack
+   const toLine=()=>three?`What you capture goes to ${S.subject&&!S.fellBack?esc(S.subject.name||'this subject'):'the Library, to file later'}.`:S.subject&&!S.fellBack
     ?`Goes to <b>${esc(S.subject.name||'this subject')}</b>. A question goes to Research.`
     :'Goes to <b>the Library, to file later</b>. A question goes to Research.';
 
@@ -162,8 +166,8 @@
    const notSaved=(thing,error,still)=>error?.lost?`${thing} may already be saved. ${error.message} ${still}`:`${thing} was not saved. ${error?.message||'The app did not answer.'} ${still}`;
 
    // ---------- the sheet ----------
-   const d=doc.createElement('dialog');d.className='v2-sheet v2-capture';d.setAttribute('aria-label','Capture');
-   d.innerHTML=`<div class="v2-sheet-in"><header><h2 tabindex="-1">Capture</h2></header><div class="v2-sheet-body"><p class="v2-cap-to" data-cap-to></p><div class="v2-cap-view" data-cap-view></div><p class="v2-cap-msg" role="status" aria-live="polite" data-cap-msg></p></div></div>`;
+   const d=doc.createElement('dialog');d.className='v2-sheet v2-capture'+(three?' v3-capture':'');d.setAttribute('aria-label','Capture');
+   d.innerHTML=three?`<div class="v2-sheet-in"><header><h2 tabindex="-1">Capture</h2><button type="button" class="ar-icon v3-cap-close" data-cap="close" aria-label="Close" title="Close">${icon('close')}</button></header><div class="v2-sheet-body"><div class="v2-cap-view" data-cap-view></div><p class="v2-cap-msg" role="status" aria-live="polite" data-cap-msg></p><p class="v2-cap-to" data-cap-to></p></div></div>`:`<div class="v2-sheet-in"><header><h2 tabindex="-1">Capture</h2></header><div class="v2-sheet-body"><p class="v2-cap-to" data-cap-to></p><div class="v2-cap-view" data-cap-view></div><p class="v2-cap-msg" role="status" aria-live="polite" data-cap-msg></p></div></div>`;
    const $=sel=>d.querySelector(sel),viewEl=$('[data-cap-view]'),msgEl=$('[data-cap-msg]'),toEl=$('[data-cap-to]');
    function paintTo(){toEl.innerHTML=toLine();}
    function say(text,tone=''){S.msg=text||'';S.tone=tone;msgEl.textContent=S.msg;if(tone)msgEl.dataset.tone=tone;else delete msgEl.dataset.tone;}
@@ -211,6 +215,9 @@
    function tilesView(){
     const kept={speak:S.draft||S.rec.state==='recording'?'Not saved yet':'',photo:S.photos.some(p=>p.state!=='saved')?'Not saved yet':'',thought:S.thought.trim()?'Not saved yet':'',question:S.question.trim()?'Not saved yet':''};
     const tile=(id,cls,ic,label)=>`<button type="button" class="v2-tile${cls?' '+cls:''}" data-cap="tile" data-view="${id}">${icon(ic)}${label}${kept[id]?`<small>${kept[id]}</small>`:''}</button>`;
+    // Version three: four equal rows. A way in with something unsaved says so in the accent, in place of its quiet line.
+    const row=(id,ic,label,says)=>`<button type="button" class="v3-cap-row" data-cap="tile" data-view="${id}"><span class="v3-cap-sq" aria-hidden="true">${icon(ic)}</span><span class="v3-cap-txt"><b>${label}</b>${kept[id]?`<small>${kept[id]}</small>`:`<span>${says}</span>`}</span><span class="v3-cap-go" aria-hidden="true">${icon('chev')}</span></button>`;
+    if(three)return `<div class="v2-cap4 v3-cap-rows">${row('speak','mic','Speak','Say it. It is written out for you.')}${row('photo','photo','Photograph','Take one, or choose from this device.')}${row('thought','pen','Write a thought','A line or a page.')}${row('question','ask','Ask a question','It goes to Research.')}</div>`;
     return `<div class="v2-cap4">${tile('speak','rec','mic','Speak')}${tile('photo','','photo','Photograph')}${tile('thought','','pen','Write a thought')}${tile('question','','ask','Ask a question')}</div>`;
    }
    function audioPicker(label='Add an audio file'){return `<button type="button" data-cap="audio-pick">${esc(label)}</button><input class="v2-cap-file" type="file" accept="audio/*" data-cap-input="audio" tabindex="-1" aria-hidden="true">`;}
@@ -257,7 +264,7 @@
    }
    const VIEWS={tiles:tilesView,speak:speakView,photo:photoView,thought:thoughtView,question:questionView,done:doneView};
    function paint(focus){
-    viewEl.innerHTML=(VIEWS[S.view]||tilesView)();
+    viewEl.innerHTML=(VIEWS[S.view]||tilesView)();if(three)viewEl.dataset.capView=VIEWS[S.view]?S.view:'tiles';
     const ta=viewEl.querySelector('[data-cap-text]');if(ta)ta.value=S.view==='thought'?S.thought:S.question;
     paintTo();
     if(focus==='title')viewEl.querySelector('[data-cap-title]')?.focus({preventScroll:true});
@@ -438,7 +445,7 @@
      show('tiles','tile');
     }
     else if(act==='undo')void runUndo();
-    else if(act==='done')tryClose();
+    else if(act==='done'||act==='close')tryClose();
    });
    const closeAfter=()=>setTimeout(close,0);
    d.addEventListener('input',e=>{
