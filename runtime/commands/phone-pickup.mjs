@@ -3,6 +3,7 @@
 export const PHONE_PICKUP_COMMANDS = Object.freeze([
   ['GET', '/api/phone-pickup'],
   ['GET', '/api/phone-pickup/setup'],
+  ['GET', '/api/phone-pickup/recordings'],
   ['POST', '/api/phone-pickup/check'],
 ]);
 /** Nothing here is Adrian's alone: the transcript that comes back waits for his say on the phone site if he edited it. */

@@ -15,7 +15,9 @@
 //
 // facts = {
 //   id, title, bindingId?, projectId?, magazine? ({storyId, pieceId}: the words are a Magazine story's own), archived?, folder?, look?, changedAt? (ISO), asks? (open questions),
-//   published? (true|false; left out when no record says, and then no step claims either),
+//   published? (true|false; a Magazine story's own record; left out when no record says, and then no step claims either),
+//   out?        [{form (a piece's key), kind, where, url, on (YYYY-MM-DD)}]: what he says is out, for every other subject;
+//               left out (or null) when that was not read,
 //   material:   {total, recordings, notes, links, photos}
 //   transcript: {open (words to confirm), checked (a word check or a plan exists)}
 //   research:   {step: attach|review|research|running|directions|picked|filed|needs-attention|null, unreviewed, topics}
@@ -91,6 +93,14 @@ export function formsOf(facts = {}) {
  }
  for (const f of out) f.alike = out.filter(x => x.name === f.name).length > 1;
  return out;
+}
+
+/** What he says about this form being out: {where, url, on}, or null. An Article first said from its writing place stays
+    out when the same writing becomes a saved piece. */
+export function outOf(form, facts = {}) {
+ if (facts.magazine || !form) return null;
+ const list = facts.out || [], articles = (facts.pieces || []).filter(p => p.kind === 'article');
+ return list.find(o => o.form === form.key) || form.kind === 'article' && articles.length === 1 && list.find(o => o.kind === 'article' && o.form.startsWith('draft:')) || null;
 }
 
 /** The steps for one form (or for the subject alone, form null), each {id, group, name, state, note, section,
@@ -193,10 +203,11 @@ export function stepsFor(form, facts = {}) {
   const before = kind === 'instagram' ? ['transcript', 'slides', 'posttext', 'yes'] : ['words', 'check', 'yes'];
   const waits = before.filter(x => find(x) && find(x).state !== 'done');
   const said = x => x === 'check' ? 'the check' : x === 'slides' ? 'the slides' : x === 'transcript' ? 'the words to confirm' : x === 'words' ? 'the words' : x === 'posttext' ? 'the post text' : find(x).name === 'Your yes' ? 'your yes' : find(x).name;
-  if (facts.published === true) add('publish', 'Share', outName, 'done', 'Published');
-  else if (kind === 'instagram' && p.plan?.ready) add('publish', 'Share', outName, 'done', 'Ready to post');
+  const gone = outOf(form, facts), published = facts.magazine || !known(facts.out) ? facts.published : !!gone;
+  if (published === true) add('publish', 'Share', outName, 'done', 'Published', gone ? {out: {where: gone.where, url: gone.url || null, on: gone.on}} : {});
+  else if (kind === 'instagram' && p.plan?.ready && published !== false) add('publish', 'Share', outName, 'done', 'Ready to post');
   // Whether a piece is out is known only from a record that says so. Without one, the step claims neither.
-  else if (facts.published !== false) add('publish', 'Share', outName, 'unknown', 'Not known whether it is out', {unknownWhy: 'published'});
+  else if (published !== false) add('publish', 'Share', outName, 'unknown', 'Not known whether it is out', {unknownWhy: 'published'});
   else if (waits.length) add('publish', 'Share', outName, 'wait', 'Waits for ' + join(waits.map(said)), {waits, waitsFor: join(waits.map(said)).replace(/^./, c => c.toUpperCase())});
   else add('publish', 'Share', outName, 'todo', 'Not yet');
  }
@@ -218,7 +229,7 @@ export function ringOf(steps) {const done = steps.filter(s => s.state === 'done'
     block: nothing comes after it. */
 export function leadOf(steps) {
  const lead = steps.find(s => s.state === 'flag' || s.stuck) || steps.find(s => s.state === 'next') || steps.find(s => s.state === 'wait') || null;
- const firstUnknown = steps.findIndex(s => s.state === 'unknown' && s.unknownWhy !== 'published');
+ const firstUnknown = steps.findIndex(s => s.state === 'unknown' && s.id !== 'publish');
  if (firstUnknown < 0) return lead;
  const flag = steps.find(s => s.state === 'flag' || s.stuck);
  return flag && steps.indexOf(flag) < firstUnknown ? flag : null;
@@ -234,7 +245,8 @@ function leadFor(steps, facts = {}) {
 }
 
 const nextOf = (step, form) => step ? {form: form?.key || null, formName: form ? form.name : null, step: step.id, name: step.name, group: step.group, state: step.state, note: step.state === 'unknown' ? 'Not known, open it to see' : step.note, section: step.section, ...(step.waitsFor ? {waitsFor: step.waitsFor} : {})} : null;
-const formView = (form, steps, facts) => {const r = ringOf(steps), lead = leadFor(steps, facts); return {key: form.key, kind: form.kind, name: form.name, to: form.to, title: form.title, alike: form.alike, id: form.piece?.id || null, slides: form.piece?.slides ?? null, words: form.piece?.words ?? null, createdAt: form.piece?.createdAt || null, updatedAt: form.piece?.updatedAt || null, ...r, finished: r.done === r.total, next: nextOf(lead, form), steps};};
+// A form he says is out is finished: nothing about it leads any more, whatever was left undone on the way.
+const formView = (form, steps, facts) => {const r = ringOf(steps), lead = leadFor(steps, facts), gone = outOf(form, facts); return {key: form.key, kind: form.kind, name: form.name, to: form.to, title: form.title, alike: form.alike, id: form.piece?.id || null, slides: form.piece?.slides ?? null, words: form.piece?.words ?? null, createdAt: form.piece?.createdAt || null, updatedAt: form.piece?.updatedAt || null, ...r, ...(gone ? {ring: 1, out: {where: gone.where, url: gone.url || null, on: gone.on}} : {}), finished: !!gone || r.done === r.total, next: gone ? null : nextOf(lead, form), steps};};
 
 /** Where one subject stands, from its facts: {id, title, station, stationName, ring, next, forms, steps, reached, ...}.
     `steps` are the subject's own steps when it has no form yet (each form's steps begin with the subject's own). */
@@ -252,7 +264,9 @@ export function standingOf(facts = {}, {now = Date.now()} = {}) {
  const paused = (facts.pieces || []).some(p => p.status === 'paused') && !(facts.pieces || []).some(p => p.status && p.status !== 'paused');
  let station;
  const resting = facts.archived ? 'archived' : paused ? 'paused' : idle >= RESTING_DAYS ? 'untouched' : null;
- if (facts.published === true) station = 'published';
+ const out = !facts.magazine && known(facts.out), published = out ? forms.length > 0 && forms.every(f => f.out) : facts.published;
+ const days = forms.map(f => f.out?.on).filter(Boolean).sort();
+ if (published === true) station = 'published';
  else if (resting) station = 'resting';
  else if (!leadSteps.length || leadSteps.every(s => s.state === 'done')) station = 'share';
  // A Magazine story with no step that may lead (one not known comes first) stands where its last step done is, never at the
@@ -261,7 +275,7 @@ export function standingOf(facts = {}, {now = Date.now()} = {}) {
  const all = [...(own || []), ...forms.flatMap(f => f.steps)];
  return {schema: 'ar-create.subject-standing.v1', rule: VERSION, id: facts.id, title: facts.title || facts.id, station, stationName: STATION_NAME[station],
   ring: Math.round(ring * 1000) / 1000, next, known: !!next, resting: station === 'resting' ? resting : null,
-  published: typeof facts.published === 'boolean' ? facts.published : null, forms, steps: own,
+  published: typeof published === 'boolean' ? published : null, ...(published === true && days.length ? {publishedOn: days.at(-1)} : {}), forms, steps: own,
   reached: TWELVE.filter(s => all.some(x => x.sections.includes(s))),
   asks: facts.asks || 0, look: facts.look || null, changedAt: facts.changedAt || null, archived: !!facts.archived, folder: facts.folder || []};
 }
@@ -278,4 +292,4 @@ export function say(next) {
  return next.state === 'next' ? next.name : next.name + ': ' + (next.state === 'wait' && next.waitsFor ? 'waits for ' + next.waitsFor.replace(/^./, c => c.toLowerCase()) : next.note);
 }
 
-globalThis.v2Standing = Object.freeze({VERSION, TWELVE, SECTION_LABEL, GROUPS, STATES, STATE_NAME, STATIONS, RESTING_DAYS, SECTIONS, KINDS, NEEDS, unknownOf, formsOf, stepsFor, ringOf, leadOf, standingOf, summaryOf, say});
+globalThis.v2Standing = Object.freeze({VERSION, TWELVE, SECTION_LABEL, GROUPS, STATES, STATE_NAME, STATIONS, RESTING_DAYS, SECTIONS, KINDS, NEEDS, unknownOf, formsOf, outOf, stepsFor, ringOf, leadOf, standingOf, summaryOf, say});

@@ -52,7 +52,7 @@ export const standingTiming = () => Object.fromEntries([...TIMING].map(([k, v]) 
 const UUID = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const newest = times => {let best = null, t = -Infinity; for (const x of times) {const v = Date.parse(x || ''); if (Number.isFinite(v) && v > t) {t = v; best = new Date(v).toISOString();}} return best;};
 /** Changes that never alter where a subject stands. */
-const IGNORE = [/^presence/, /^leases?\./, /^handoff$/, /^needs-decision$/, /^journal\./, /^looks?\b/, /^accounts?\b/, /^templates?\b/, /^template\./, /^instagram\.template/, /^subject-places\.folders/, /^terminal/, /^study-draft\.open$/, /^standing\./];
+const IGNORE = [/^presence/, /^leases?\./, /^handoff$/, /^needs-decision$/, /^journal\./, /^looks?\b/, /^accounts?\b/, /^templates?\b/, /^template\./, /^instagram\.template/, /^subject-places\.folders/, /^subject-lines\b/, /^subject-facts\b/, /^terminal/, /^study-draft\.open$/, /^standing\./];
 /** Shared lists, and the change kinds that touch them. A matching change marks the list and every subject. */
 const SHARED = {
  catalog: [/^study-draft\.create-collection/, /^study\.outputs\./, /^study\.carousel-make/, /^study-draft\.(?!save|undo|history|check)/],
@@ -66,7 +66,7 @@ const SHARED = {
  proposals: [/^magazine\./],
 };
 
-export function createSubjectStanding({dataDir, drafts, outputs, checks, consentDesk, library, firstFlow, simmer, instagram, suggestions, needsYou, places, wordChecks, topics, magazine = null, working = null, magazineFiles = null, originalsRoot = null, events, settle = async () => {}, suggestionWaitMs = 5000, maxAgeMs = 5 * 60_000, now = () => Date.now()} = {}) {
+export function createSubjectStanding({dataDir, drafts, outputs, checks, consentDesk, library, firstFlow, simmer, instagram, suggestions, needsYou, places, wordChecks, topics, magazine = null, working = null, magazineFiles = null, originalsRoot = null, out = null, events, settle = async () => {}, suggestionWaitMs = 5000, maxAgeMs = 5 * 60_000, now = () => Date.now()} = {}) {
  if (!dataDir || !drafts) throw new TypeError('Subject standing needs the data folder and the study drafts.');
  const shared = new Map();  // name -> {value, at, dirty, pending}
  const subjects = new Map(); // id -> {facts, at, gen, dirty}
@@ -108,7 +108,7 @@ export function createSubjectStanding({dataDir, drafts, outputs, checks, consent
   for (const n of names) {
    const r = readJson(path.join(root, n, 'request.json'), null); const b = r?.binding?.bindingId; if (!b) continue;
    const pending = fs.existsSync(path.join(root, n, 'proposal.json')) && !fs.existsSync(path.join(root, n, 'decision.json'));
-   const row = byBinding.get(b) || {pending: [], at: null}; if (pending) row.pending.push({id: n, expected: r.expected}); row.at = newest([row.at, r.createdAt]); byBinding.set(b, row);
+   const row = byBinding.get(b) || {pending: [], at: null}; if (pending) row.pending.push({id: n, expected: r.expected, ...(r.purpose === 'scoped-revision' && Array.isArray(r.intent?.targets) ? {targets: r.intent.targets} : {})}); row.at = newest([row.at, r.createdAt]); byBinding.set(b, row);
   }
   return byBinding;
  }
@@ -232,7 +232,8 @@ export function createSubjectStanding({dataDir, drafts, outputs, checks, consent
   // what is on its board. A list that could not be read makes the material not known, never "nothing".
   const flow = facts.projectId ? readJson(path.join(dataDir, 'first-flow', digest(facts.projectId), 'flow.json'), null) : null;
   const sourceIds = new Set(), setAside = new Set(Object.entries(flow?.materialDecisions || {}).filter(([, v]) => v?.decision === 'set-aside').map(([k]) => k));
-  const items = new Map(), add = (sid, s) => {if (!sid || items.has(sid) || setAside.has(sid)) return; items.set(sid, s || {});};
+  const items = new Map(), add = (sid, s) => {if (!sid || items.has(sid) || setAside.has(sid) || s?.provenance?.kind === 'document-text' && lib.byId.has(s.provenance.ofSourceId)) return; // a document and its words are one thing he added
+   items.set(sid, s || {});};
   if (lib && projectKnown) {
    for (const sid of flow?.sourceIds || []) {add(sid, lib.byId.get(sid)); sourceIds.add(sid);}
    if (facts.projectId) for (const s of lib.byFolder.get(facts.projectId) || []) {add(s.id, s); times.push(s.modified_at); sourceIds.add(s.id);}
@@ -294,12 +295,13 @@ export function createSubjectStanding({dataDir, drafts, outputs, checks, consent
    if (read) {const blocks = (read.projection || []).filter(x => String(x.words || '').trim()); facts.words = {paragraphs: blocks.filter(x => x.blockKind !== 'heading').length, count: blocks.reduce((n, x) => n + String(x.words).trim().split(/\s+/).length, 0)}; times.push(...(read.history || []).map(h => h.modifiedAt));}
    else facts.words = null;
    // Suggestions waiting on the words. One made before the words last changed is stale and the app no longer offers
-   // it, so it is not counted. One made against the current words may still be stale for another reason (his
+   // it, so it is not counted; one for named paragraphs stands while each of them is as it was when he asked
+   // (targetsStand in study-mcp-bridge.mjs). One that stands by that may still be stale for another reason (his
    // direction or guidance changed), which only the proposal owner can say: then it is asked, for this subject only.
    const row = reqs?.get(bindingId); times.push(row?.at);
    if (!reqs || !read) facts.suggestions = null;
    else {
-    const current = (row?.pending || []).filter(x => JSON.stringify(x.expected) === JSON.stringify(read.expected));
+    const current = (row?.pending || []).filter(x => JSON.stringify(x.expected) === JSON.stringify(read.expected) || !!x.targets?.length && x.targets.every(t => read.projection?.find(p => p.id === t.id)?.blockHash === t.seenBlockHash));
     if (!current.length) facts.suggestions = 0;
     else if (!suggestions) facts.suggestions = null;
     else {
@@ -329,13 +331,15 @@ export function createSubjectStanding({dataDir, drafts, outputs, checks, consent
    // A receipt that reads stale while the draft read is present, its added record is whole and it has no source at all (for
    // instance after Adrian stopped the last one) is held for want of a source. A damaged record keeps "Check again": the reason is the damage.
    const noneLeft = !!read && !read.addedSources?.error && !sourceNow && c?.value?.status === 'stale';
-   facts.check = c ? (noneLeft ? {status: 'held', issues: 0, noSource: true} : {status: c.value?.status === 'stale' && neverCompared && sourceNow ? null : c.value?.status || null, issues: (c.value?.issues || []).length, noSource: c.value?.status === 'held' && Array.isArray(c.value?.proof?.sources) && !c.value.proof.sources.some(x => x?.role === 'source')}) : null;
+   facts.check = c ? (noneLeft ? {status: 'held', issues: 0, noSource: true} : {status: c.value?.status === 'stale' && neverCompared && sourceNow ? null : c.value?.status === 'needs-review' && c.value.issues?.length && c.value.issues.every(i => i.kept) ? 'checked' : c.value?.status || null, issues: (c.value?.issues || []).filter(i => !i.kept).length, noSource: c.value?.status === 'held' && Array.isArray(c.value?.proof?.sources) && !c.value.proof.sources.some(x => x?.role === 'source')}) : null;
    times.push(c?.value?.checkedAt, c?.value?.createdAt);
   } else if (subject.draft) {facts.words = null; facts.suggestions = null; facts.check = null;}
   else {facts.words = {paragraphs: 0, count: 0}; facts.suggestions = 0; facts.check = {status: null, issues: 0};}
   // The consent desk.
   const desk = consentDesk ? await quiet(timed('desk', () => consentDesk.read({parentStudyId: id}))) : undefined;
   facts.consent = desk ? {people: (desk.people || []).map(p => ({name: p.name, state: p.consent?.state || 'not-asked', request: !!p.request})), released: !!desk.release?.released, overridden: !!desk.release?.overridden, ready: !!desk.release?.ready, held: !!desk.release?.held} : null;
+  // What he says is out (subject-out.mjs). A record that cannot be read leaves it not known.
+  if (out) facts.out = await quiet(async () => out(id)) ?? null;
   facts.workChangedAt = newest(times);
   facts.changedAt = newest([facts.workChangedAt, place?.saved ? place.updatedAt : null]);
   facts._sources = [...new Set([...items.keys(), ...sourceIds])];

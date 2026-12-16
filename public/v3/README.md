@@ -38,8 +38,8 @@ may never claim one route or one id: the frame refuses the second. Routes are ha
 answers that route here, inside this frame.
 
 **Screens version three has built.** Write (`write/:id`, `#/write/<subject>?piece=<output id>`) is version three's own:
-`screens/write.js`, `write-page.js`, `write-margin.js`, `write-versions.js` and `write.css`, listed in `index.html` in
-place of version two's `write.js` and `write.css`. It is a copy of version two's Write with the approved look (one
+`screens/write.js`, `write-page.js`, `write-margin.js`, `write-words.js`, `write-versions.js` and `write.css`, listed in
+`index.html` in place of version two's `write.js` and `write.css`. It is a copy of version two's Write with the approved look (one
 `plaintext-only` element per paragraph, the page as a sheet in Lora, the hairline under kept phrases, Focus, the
 failed-save panel, the phone bar); the saving machinery is copied on purpose (plan, "Shared or copied"). It keeps the
 shared name `v2.shared.write` that Read and Check use for their piece bar and for finding the piece: the bar is drawn by
@@ -67,7 +67,7 @@ line, and Write joins by reading the same property.
 **Check** (`check/:id`) is version three's own: `screens/check.js` and `check.css`, in place of version two's two Check
 files. It is a copy of version two's Check with the same machinery (`study-draft.check.get` and `.post`,
 `current-work.read`, `study-ai.read`, `/lib/decision-coverage.js`, `consent.desk`, the Sources list from the subject
-screen, the change stream; it saves a check and nothing else). The page is the same Lora sheet as Read. The findings
+screen, the change stream; looking saves a check and nothing else). The page is the same Lora sheet as Read. The findings
 column keeps its place beside it (352 wide; above the page on a phone) and everything in it is one piece of paper drawn
 by one function, `v2.shared.check.item({title, quiet, need, label, words, says, more, acts, now, attrs})`: a title, one
 quiet line, then his or someone's words in Lora under a quiet label, a plain sentence, and at most one row of buttons
@@ -77,6 +77,17 @@ date", "Could not check yet"); the paper with the accent edge is the one waiting
 check covers the saved words) or the finding he pressed. One quiet sentence at the foot says what Check does not judge.
 The bar keeps only the saved status; an assistant's "Opened as ..." note is the status's title and is not shown on the
 page.
+
+**His sentence beside what was said.** When a quote is not found word for word, `screens/check-words.js` looks for the
+nearest words one voice says in the recordings he put in use (`study-draft.quote-link.places`) and the finding opens with
+both: "What you wrote" and "What was said", only the differing words marked. "Use the recording's words" puts exactly the
+words he was shown in place of his (`study-draft.save`, with Undo), ties them to their moment as a line placed in Write
+is, and checks again. "Keep mine" remembers the quote as he wrote it (`study-draft.check.keep`, his alone): it is folded
+away as kept, here and on the subject, until he changes it or presses "Look at it again". "Hear it" plays the moment.
+One finding is open at a time. Only words inside quote marks are compared, capitals and punctuation are not differences,
+and with less than half the words in common nothing is shown beside his: no likeness is guessed. The check copy of a
+transcript leaves out the app's own line markers, so a quote of two lines said in a row is found. Tests:
+`tests/v3-check-words.test.mjs` and `tests/v3-check-both.browser.mjs`.
 
 Check's plain titles never claim more than the app knows. Pressing "Check it now" compares quoted words with the sources
 kept for the piece, letter for letter, and looks for a quote split in two; the paper says exactly that. The decisions in
@@ -90,6 +101,22 @@ the source beside a finding, decisions for a Magazine story, an empty list of cl
 rule starts with `.ck3`; the `data-ck-` attributes are version two's. Test: `tests/v3-check.test.mjs`.
 
 **Home** (route ``, the app's own address) is version three's own too: `screens/home.js` and `home.css`, listed in `index.html` in place of version two's two Home files. It is a copy of version two's Home (the same commands through `v2.call`, the same sections, controls and wording, and the same `v2.shared.home`) in the approved look: every class is `h3-`, every rule in `home.css` starts with `.v3-home`, each desk card and each folder group are paper, navigation is plain text with a line under the chosen one, Move up and Move down are always drawn, and a desk card with no cover picture has no cover block. Home answers three things in order. Needs you leads, with the accent dot and how many wait: the first three questions in full, each on the Needs you page's own paper item (`v2.shared.needs`), so he can answer from Home with the same call and an assistant sees the same buttons off; one answered there keeps its place with "Change it" until he leaves; "See all N" opens the page when there are more than three. On your desk keeps its five cards; each card's next step names the action on one line that never wraps ("Check it", "Write the words", "Look at the facts", "Confirm 2 words" when the transcript has words to confirm; any other step keeps its own name, and the full text is the link's title). Everything has one quiet sentence ("29 subjects: 6 in Gather, 13 in Research, 10 in Create", only the stations that hold any) in place of the six station filters, and one control line: By folder, By tag, By station, Recent on the left; Find, then Rows or Covers on the right. A row shows a cover only when its subject has one, and its "Move or archive" button is out of sight until the row is pointed at or holds the keyboard (always drawn where there is no pointer to hover with). On a phone each desk subject is one line and each row is two. Home keeps one key of its own on the device, `ar-v3-home-covers`: a JSON list of the ids of the desk subjects that had a cover picture last time (ids only, every read and write in try/catch), so a desk card keeps its cover block from first paint and the page does not jump when the covers arrive; when the covers have been read the list is updated to match. It never reads or writes version two's keys (the grouping and view choice, `ar-create-v2-home`, is shared on purpose). Test: `tests/v3-home.test.mjs`.
+
+**Starting a subject from Home.** `screens/home-start.js` and `home-start.css`, mounted by `home.js` under the page's
+header, for Adrian only. Files dropped anywhere on Home, or chosen, open one line with a name filled in from the folder,
+the recording or the first file; "Start the subject" makes it (`study-draft.create-collection`) and the subject page's
+own upload (`ArSubjectIntake.add`) sends the files while he is on that page. A subject's name cannot be changed later, so
+it is never made before he has seen the name. A second press after a failure keeps the same identity, so there is never a
+second subject. A card or picture of Home's own being dragged is not taken for a file.
+
+Recordings the phone pickup brought in wait below it with their first words, date, length and "Make a subject"
+(`study.material.attach`). The list is `GET /api/phone-pickup/recordings`: only what is already on this Mac, with no key
+read and nothing asked of the phone. Home shows those that are written out, in no subject and from the last thirty days;
+only "Check the phone" asks the phone. Pickup never waits without an end: the key program is given fifteen seconds and then
+stopped for good (`key-slow`, which is not "no key"), the state answers within four, and a transcription that a restart
+interrupted goes on from its saved stages instead of being given up. Tests: `tests/phone-pickup-mac.test.mjs` (this Mac's
+real half with an invented phone site), `tests/v3-home-start.test.mjs`, and in a real browser
+`tests/v3-home-start.browser.mjs`.
 
 **Needs you** (route `needs-you`) is version three's own: `screens/needs-you.js` and `needs-you.css`, listed in `index.html` before Home's files (it was drawn by Home's file until then). Every class is `n3-` and every rule in `needs-you.css` starts with `.v3-ny`. The page is one centred column; each question is a piece of paper: the question as the title, one quiet line (its subject as a link when the app says that subject exists, then who asked and when), then its answers as ordinary buttons under a hairline, with "Answer later" as the quiet one. The first one waiting has the accent border. A task that is not a yes or no (a link, with nothing to choose but "Done") shows its first sentence as the title, the rest as a plain line, and one main button that takes him there. Answering is `needs-you.answer`, as before; an answered question keeps its place with "Change it". "Answer later" sends nothing and answers nothing: it closes the question on this page until the page is opened again, and a quiet line offers it back ("Show it"). For an assistant every answer, "Change it" and "Answer later" is off with the reason. When nothing waits the page says "Nothing needs you." and offers "Back to Home". The file gives `v2.shared.needs` (the paper item and its answering, `askList`), which Home uses for the same item. Test: `tests/v3-needs-you.test.mjs`.
 
@@ -111,6 +138,85 @@ Room is kept for what comes next: `[data-s3-tools]` in the bar (saving pictures 
 `[data-s3="words"]` (writing on the slide). An Instagram plan (`#/slides/<plan id>`) still opens the studio as version
 two draws it (classes `sl-`), its styles copied into `slides.css` with every rule under `.v3-slides`. Version two's files
 are not changed. Test: `tests/v3-slides.test.mjs`.
+
+**A subject is one column.** The subject page is version two's file, with version three's own page in front of it:
+`screens/subject-intake.js` and `subject-intake.css`, loaded before and after version two's, for every subject. It shows What
+you have, what is done (each with its result), the one thing that needs him (the only filled button and the only warm edge),
+and the rest in a line. `screens/subject-steps.js` decides which step is which, from the states `subject.standing` gives: a
+step whose work is done in Advanced or the Magazine is never the one, and is named in one quiet line. A step opens over the
+page with version two's own tool for it; version two's rail, header and second column are not shown.
+Files dropped anywhere on the page go whole through `v2.upload` (the frame's one name version two lacks), attach to the
+subject, and are written out or read without another press; each row says where its file is, from the app's own records. A
+Magazine story keeps its material in the Magazine, so its card counts what is there and links to it.
+
+**Reading a transcript.** `screens/subject-transcript.js` and `subject-transcript.css` draw it over the subject's page, with or
+without a form. He hears a passage, types over a wrong word, names a voice in place, and presses Use this transcript once. That
+press writes the names he left (Speaker 1, Speaker 2), confirms, keeps it as a source, attaches it, and gives Check that one
+transcript; pressed again after a failure, it does only what is left. Every step is his alone on the server as well. A change made
+later asks for the press again, and Check keeps the earlier words until then. Version two keeps its own Confirm panel.
+
+**Keeping lines.** Beside each passage of that page is one quiet press, Keep; pressed again it lets the line go. It is never asked
+for, and Use this transcript does not wait for it. `screens/subject-kept.js` and `subject-kept.css` hold what is kept, the
+subject's card (how many, and the first one in its own words) and the full list, where each line plays from its moment. What he
+typed in a passage is saved before it is kept. The app's command `subject-lines` gives each line as its transcript reads now: a
+corrected line says so and shows what it said before, and one whose transcript can no longer be followed keeps his words and says
+why. A line let go in the list stays in its place until he leaves, so it can be kept again. An assistant reads, and has no press.
+
+**What he changed.** `screens/subject-lessons.js` and `subject-lessons.css`, part of the subject page. Once the article is
+checked, or is said to be out, a card counts the paragraphs that came from a suggestion and stand in his words now. "See
+them" lists each with the machine's words struck through beside his own, "Keep as a lesson" and "Leave", each with Undo
+while the list is open. Looking queues nothing. Keeping puts the pair with his approved voice lessons on this Mac
+(`voice-corrections.rewrites`, his alone; the words come from the app's own record, never from the screen). His voice files
+are not opened and nothing is sent: an approved lesson is handed on as before, through `voice-corrections.export`. The last
+suggestion for a paragraph counts, and one he put back as it was is not a rewrite. Tests: `tests/voice-rewrites.test.mjs`,
+`tests/v3-subject-lessons.test.mjs`, and in a real browser `tests/v3-subject-lessons.browser.mjs`.
+
+**A second opinion on a passage.** `screens/write-ask.js`, part of Write. With his cursor in a paragraph, "Ask" opens a small
+panel beside it: "Tighter", "A stronger opening", or his own sentence. One press sends that one paragraph (with the page it is in,
+to read) to his own Codex through `study-ai.prepare` and `study-ai.run`, and he goes on writing. The answer stands beside his words,
+new words marked in it and what it leaves out marked in his paragraph, painted over them (the browser's Highlight API), never put in
+them. Nothing changes until "Use this"; one Undo takes it back; "Leave it" leaves all as it was; "Change it first" makes the words
+his before they go in. A request for named paragraphs stands while he edits elsewhere, and is set aside if he changes that
+paragraph (`targetsStand` in `runtime/services/study-mcp-bridge.mjs`). An assistant has no Ask. Tests never start Codex:
+`tests/v3-write-ask.test.mjs`, `tests/v3-write-ask.browser.mjs` and `tests/native-editorial-intents.test.mjs`.
+
+**Finished means out.** `screens/subject-out.js` and `subject-out.css` hold the page where he says a piece is out, and the settled
+card that ends the subject's page: "Published 15 December" and where it went. The app posts and publishes nothing; "It is out" keeps
+a record he can take back (`runtime/services/subject-out.mjs`, `data/subject-out`). There is one record of "published": a Magazine
+story's own draft says it for a story, and is refused here; this record says it for everything else. `runtime/standing-rule.mjs` reads
+both: a piece he says is out is finished, whatever was left undone, and a subject is Published when every one of its pieces is. Home
+then lists it there with the day. Only he can say it; an assistant reads. Tests: `tests/subject-out.test.mjs`,
+`tests/v3-subject-out.test.mjs`, `tests/standing-rule.test.mjs` and `tests/v3-subject-out.browser.mjs`.
+
+**The facts, waiting for him.** `screens/subject-facts.js` and `subject-facts.css` hold the subject's card and the page it opens.
+Nothing is looked up by itself: "Look up the facts" starts one run for each transcript in use, through the app's own Codex runner
+and his sign-in (`runtime/services/subject-facts.mjs`, records under `data/subject-facts`). The press says what it will read, the
+record says when it ran and what it read, and the same words are never looked into twice against the same sources. A run is given
+the transcript, the subject's documents and notes and passages of the Tea Atlas, when that is connected; it has no web. Each
+finding comes with the exact words of its source, and the app finds those words in what it sent before it shows the sentence; one
+it cannot find is counted and not shown. He presses Keep or Leave out, and can take either back; the kept ones stand in Write's
+Sources column. "Ask about this" answers one question the same way. If Codex is not on this Mac, or not signed in, the card says
+so. An assistant reads, and has no press. Tests never start Codex: `tests/subject-facts.test.mjs`, `tests/v3-subject-facts.test.mjs`
+and `tests/v3-subject-facts.browser.mjs` use a stand-in.
+
+**His own words beside the page.** Write's Sources column (`screens/write-words.js`) holds the lines he kept, then each transcript,
+then the rest of the material. It starts closed, remembers on a wide screen whether he left it open (`ar-v3-write-sources`), hides
+in Focus, and on a phone is a sheet. Any line is heard from its moment. Place sets it in as a quote where his cursor is: his unsaved
+words are saved first, then the quote in a save of its own, so one Undo takes back only the quote. Each transcript line in it is
+then tied with `study-draft.quote-link.post`, whose record keeps the moment. A tie counts while its exact words stand in the page, so a press plays them;
+words that were changed or taken back are only words. There is no Place on a line whose transcript is not in use, or was corrected since: the line says
+which, and links to the subject. An assistant has no Place.
+
+**A Carousel from the lines he kept.** `screens/carousel.js` and `carousel.css` are the page `carousel/:id` (`#/carousel/<plan>`).
+Choosing Carousel on a subject calls `instagram.from-kept`, which arranges the kept lines word for word, with each photograph used
+once, and leaves the caption empty (`docs/contracts/instagram-kept.md`). With a recording and no kept line it says so and opens the
+transcript. On the page a slide is dragged to its place and a photograph onto its slide, with the mouse or a held finger; from the
+keys, Enter picks up a photograph and puts it on a slide, and Alt with an arrow key moves a slide. There are no arrow buttons. Each
+change is saved as it is made, and Undo takes back the latest. Nothing on the page writes on a slide. A kept line with no slide
+stands beside them with Add; one that cannot be used says why. Save the pictures writes numbered pictures through the app's own
+picture maker, and the page shows the folder and opens it. Nothing is posted. "Layouts and look" opens the slide studio (`slides/:id`)
+on the same plan; its controls that do nothing yet, and its arrow buttons, are not drawn. "Version two" opens those slides in version two. `subject/:id?read=transcript`
+opens the transcript that is still to be put to use, or the first.
 
 **Undo and Put back in Write.** The bar's Undo takes back only the latest saved change, and only when the app says it can be
 undone. It never saves first and never reaches past that change: with unsaved words, a save running, or the app not
@@ -151,4 +257,4 @@ not keep goes to `study-draft.set-aside` (or `ar-v3-write-aside:<binding>` when 
 only look (they never write a key): their line "You have unsaved words in Write on this device" looks at version two's
 key and at every version three slot of the same piece.
 
-Tests: `tests/v3-shell.test.mjs`, `tests/v3-home.test.mjs`, `tests/v3-needs-you.test.mjs`, `tests/v3-research.test.mjs`, `tests/v3-looks.test.mjs`, `tests/v3-write.test.mjs`, `tests/v3-write-start.test.mjs`, `tests/v3-read.test.mjs`, `tests/v3-check.test.mjs`, and in a real browser `tests/v3-write-editing.browser.mjs`. Nothing scrolls sideways: `node scripts/review-sideways.mjs --v3` (or `--only=v3`).
+Tests: `tests/v3-shell.test.mjs`, `tests/v3-home.test.mjs`, `tests/v3-needs-you.test.mjs`, `tests/v3-research.test.mjs`, `tests/v3-looks.test.mjs`, `tests/v3-write.test.mjs`, `tests/v3-write-start.test.mjs`, `tests/v3-read.test.mjs`, `tests/v3-check.test.mjs`, `tests/v3-slides.test.mjs`, `tests/v3-carousel.test.mjs`, and in a real browser `tests/v3-carousel.browser.mjs`, `tests/v3-write-words.browser.mjs`, `tests/v3-write-editing.browser.mjs`. Nothing scrolls sideways: `node scripts/review-sideways.mjs --v3` (or `--only=v3`).

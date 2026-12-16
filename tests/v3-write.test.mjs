@@ -25,7 +25,7 @@ async function page({hash='',answers={},search=''}={}){
  const w=dom.window,calls=[];windows.push(w);
  w.EventSource=class{addEventListener(){}close(){}};
  w.CSS={escape:v=>String(v).replace(/["\\]/g,'\\$&')};
- const commands=[['needs-you','GET','/api/needs-you',true],['subject-places','GET','/api/subject-places',true],['study-draft.catalog','GET','/api/study-draft/catalog',true],['look','GET','/api/look',true],
+ const commands=[['needs-you','GET','/api/needs-you',true],['subject-places','GET','/api/subject-places',true],['study-draft.catalog','GET','/api/study-draft/catalog',true],['look','GET','/api/look',true],['subject-lines','GET','/api/subject-lines',true],
   ['subject.standing','GET','/api/subject/standing',true],['study.outputs','GET','/api/study/outputs',true],['study-draft.read','GET','/api/study-draft/read',true],['study-draft.save','POST','/api/study-draft/save',false],
   ['study-ai.requests','GET','/api/study-ai/requests',true],['study-ai.review','GET','/api/study-ai/review',true],['study-ai.read','GET','/api/study-ai/read',true],['study-ai.accept','POST','/api/study-ai/accept',false],['study-ai.reject','POST','/api/study-ai/reject',false],['study-ai.finish','POST','/api/study-ai/finish',false],['study-draft.undo','POST','/api/study-draft/undo',false],['study-draft.set-aside','POST','/api/study-draft/set-aside',false],['study-draft.set-aside.list','GET','/api/study-draft/set-aside/list',true],['presence.post','POST','/api/presence',false]]
   .map(([name,method,route,readOnly])=>({name,method,route,readOnly,schema:{},actors:['any']}));
@@ -43,9 +43,9 @@ const row=(id,words,extra={})=>({id,words,blockKind:'paragraph',safe:true,blockH
 test('the screen is registered at write/:id, in version three\'s index.html as its own files, and the README names the route',()=>{
  const html=read('public/v3/index.html');
  const scripts=[...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map(m=>m[1]),styles=[...html.matchAll(/<link rel="stylesheet" href="([^"]+)">/g)].map(m=>m[1]);
- assert.deepEqual(scripts.filter(s=>/write/.test(s)),['screens/write-page.js','screens/write-margin.js','screens/write-versions.js','screens/write.js'],'its own four files, in this order, and never version two\'s');
+ assert.deepEqual(scripts.filter(s=>/write/.test(s)),['screens/write-page.js','screens/write-margin.js','screens/write-words.js','screens/write-ask.js','screens/write-versions.js','screens/write.js'],'its own six files, in this order, and never version two\'s');
  assert.deepEqual(styles.filter(s=>/write/.test(s)),['screens/write.css']);
- for(const f of ['write.js','write-page.js','write-margin.js','write-versions.js','write.css'])assert.ok(fs.existsSync(path.join(v3dir,'screens',f)),f);
+ for(const f of ['write.js','write-page.js','write-margin.js','write-words.js','write-ask.js','write-versions.js','write.css'])assert.ok(fs.existsSync(path.join(v3dir,'screens',f)),f);
  assert.match(read('public/v3/README.md'),/`write\/:id`/);
  assert.match(read('public/v2/README.md'),/`write\/:id`/,'version two still names it');
 });
@@ -104,7 +104,7 @@ const draft=(words,hash='h1')=>({binding:{id:'b1',parentStudyId:'s1'},projection
 
 test('Write opens the real draft of the piece, with the forms of the subject as tabs and Advanced beside it',async()=>{
  const answers={'/api/subject/standing':standing,'/api/study/outputs':{outputBindings:[{outputId:'o1',wordOwner:{kind:'native',bindingId:'b1'}}]},'/api/study-draft/read':draft(['First <b>words</b>.','Second words.']),
-  '/api/study-ai/requests':{items:[]},'/api/study-ai/read':{sourceCatalog:[{id:'author-page:b1',title:'Your page'},{id:'n1',title:'My <i>notes</i>',kind:'note'}]}};
+  '/api/study-ai/requests':{items:[]},'/api/subject-lines':{revision:0,lines:[]},'/api/study-ai/read':{sourceCatalog:[{id:'author-page:b1',title:'Your page'},{id:'n1',title:'My <i>notes</i>',kind:'note'}]}};
  const {w,doc,calls}=await page({hash:'#/write/s1?piece=o1',answers});await settle(150);
  assert.equal(w.v2.route().id,'write');
  doc.querySelector('.wr-bar [data-wr="src"]').click();await settle(100);
@@ -120,9 +120,9 @@ test('Write opens the real draft of the piece, with the forms of the subject as 
  assert.match(doc.querySelector('[data-wr-src]').textContent,/My <i>notes<\/i>/);assert.doesNotMatch(doc.querySelector('[data-wr-src]').innerHTML,/<i>notes/);
  assert.equal(doc.querySelectorAll('[data-v2-notbuilt]').length,0,'no "Not built yet" box on Write: the sources column lists his sources and the page ends with his words');
  assert.equal(doc.querySelector('.wr-play,.wr-todo'),null);
- assert.deepEqual([...doc.querySelector('[data-wr-src]').children].map(e=>e.className),['wr-src-h','wr-src-l'],'the column is a heading and one plain list');
+ assert.deepEqual([...doc.querySelector('[data-wr-src]').children].map(e=>e.className),['wr-src-h',''],'the column is a heading and, with no recording, one part');assert.equal(doc.querySelectorAll('[data-wr-src] .wr-src-l').length,1,'a plain list of his material');
  assert.equal(doc.querySelector('[data-wr-src] .wr-src-h h2').textContent,'Sources');assert.equal(doc.querySelector('[data-wr-src] .wr-src-h span').textContent,'1','the count, and nothing after it');
- assert.deepEqual([...doc.querySelectorAll('.wr-bar .wr-tools button')].map(b=>[b.dataset.wr,b.querySelector('span').textContent]),[['undo','Undo'],['versions','Versions'],['src','Sources'],['focus','Focus']],'the tools carry their names');
+ assert.deepEqual([...doc.querySelectorAll('.wr-bar .wr-tools button')].map(b=>[b.dataset.wr,b.querySelector('span').textContent]),[['ask','Ask'],['undo','Undo'],['versions','Versions'],['src','Sources'],['focus','Focus']],'the tools carry their names');
  const toolCss=read('public/v3/screens/write.css').replace(/\/\*[\s\S]*?\*\//g,'');
  assert.doesNotMatch(toolCss.slice(0,toolCss.indexOf('@media (max-width:1200px)')),/\.wr-tools span\{display:none\}/,'the names are drawn at 1280 and wider: they go only under 1200');
  assert.match(toolCss,/\.wr \.wr-back\{[^}]*flex:none/,'the way back never gives way to a long status: only the status shortens');
@@ -534,7 +534,7 @@ test('real server: a whole-draft suggestion is settled with study-ai.finish; Und
  assert.deepEqual(wordsOf(await draftOf(base,sub)),before,'nothing changed');
  const {w,doc,calls}=await livePage(base,sub);
  await until(()=>doc.querySelector('[data-act="finish"]'));
- assert.match(doc.querySelector('.wr-draft').textContent,/It began with something small/);
+ assert.match(doc.querySelector('.wr-op-w').textContent,/It began with something small/);
  doc.querySelector('[data-act="finish"]').click();
  const undo=await until(()=>doc.querySelector('#v2-messages button:not([aria-label])'));
  const finish=calls.find(c=>c.path==='/api/study-ai/finish');assert.ok(finish);

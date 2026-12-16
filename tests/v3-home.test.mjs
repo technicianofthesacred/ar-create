@@ -115,8 +115,8 @@ test('Home runs in version three\'s frame against the real server: the same sect
  assert.equal(home.querySelector('[data-home-needs]').hidden,true,'an empty queue takes no space');
  assert.ok(home.querySelector('header [data-home-new]'),'New subject');
  assert.equal(home.querySelector('header [data-home-new]').textContent.trim(),'New subject');
- const sections=[...home.children].map(e=>e.tagName+':'+(e.getAttribute('data-home-needs')!==null?'needs':e.getAttribute('data-home-desk')!==null?'desk':e.getAttribute('data-home-file')!==null?'file':e.getAttribute('data-home-all')!==null?'all':e.classList.contains('h3-adv')?'advanced':'header'));
- assert.deepEqual(sections,['HEADER:header','DIV:needs','SECTION:desk','SECTION:file','SECTION:all','P:advanced']);
+ const sections=[...home.children].map(e=>e.tagName+':'+(e.getAttribute('data-home-start')!==null?'start':e.getAttribute('data-home-needs')!==null?'needs':e.getAttribute('data-home-desk')!==null?'desk':e.getAttribute('data-home-file')!==null?'file':e.getAttribute('data-home-all')!==null?'all':e.classList.contains('h3-adv')?'advanced':'header'));
+ assert.deepEqual(sections,['HEADER:header','DIV:start','DIV:needs','SECTION:desk','SECTION:file','SECTION:all','P:advanced']);
  // On a phone the top bar has no room for "Advanced", so Home carries it as one quiet link at its foot (drawn only there).
  const adv=home.querySelector('.h3-adv a[data-home-advanced]');
  assert.equal(adv.textContent,'Advanced');assert.match(adv.getAttribute('href'),/^\/document-study\/index\.html\?section=home/);
@@ -204,7 +204,7 @@ test('a subject opens while five-second Needs you and assistant activity reads a
  }});
  const row=await until(()=>doc.querySelector('.h3-row[data-id="inv-river"] .h3-row-open'),'the subject link',2000);
  row.click();
- await until(()=>doc.querySelector('[data-subj-head] h1')?.textContent==='Invented river','the open subject',2000);
+ await until(()=>doc.querySelector('.subj-in:not([hidden]) [data-in-title]')?.textContent==='Invented river','the open subject',2000);
  assert.deepEqual([...pending].sort(),[...slow].sort(),'both reads are still pending when the subject opens');
  w.v2.go('');
  await until(()=>doc.querySelector('.h3-needs .n3-ask')&&doc.querySelector('.h3-row[data-id="inv-river"] .h3-held'),'the question and assistant activity');

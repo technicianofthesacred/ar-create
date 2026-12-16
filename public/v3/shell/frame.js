@@ -26,8 +26,9 @@
   const s=String(q);return WORKSPACE+(s?'?'+s:'');
  }
  /** The same place in version two: both fronts share the routes, so the subject, the piece and the section (write, read,
-     check, slides...) carry as they are. Version two still shows its Needs you list on Home. */
- function versionTwo(){const here=String(root.location.hash||'');return VERSION_TWO+actorQuery()+(here&&here!=='#'&&here!=='#/'&&active?.screen.route!=='needs-you'?here:'');}
+     check, slides...) carry as they are. Version two still shows its Needs you list on Home, and the slides of a Carousel
+     page (carousel/:id, which is only here) in its slide studio. */
+ function versionTwo(){const here=String(root.location.hash||'').replace(/^#\/carousel\//,'#/slides/');return VERSION_TWO+actorQuery()+(here&&here!=='#'&&here!=='#/'&&active?.screen.route!=='needs-you'?here:'');}
 
  // Every hand-off to the existing workspace names the address he is leaving, so its way back returns there (the
  // workspace reads ?v2from=; both fronts share the routes). Added as the link is followed, never to advanced(). The
@@ -321,7 +322,7 @@
   version:1,
   screen,href,go,route:()=>active?{id:active.screen.id,params:{...active.ctx.params},query:{...active.ctx.query},path:active.ctx.path}:null,
   screens:()=>screens.map(s=>({id:s.id,route:s.route})),
-  call:(name,input,options)=>client.call(name,input,options),
+  call:(name,input,options)=>client.call(name,input,options),upload:(file,query,onProgress)=>client.upload(file,query,onProgress),
   on:(filter,fn)=>live.on(filter,fn),
   expect:record=>({expectedRevision:record?.revision??0,...(typeof record?.hash==='string'?{expectedHash:record.hash}:{})}),
   actor:()=>client.actor(),isHuman:()=>client.isHuman(),actorName:C.actorName,Error:C.V2Error,

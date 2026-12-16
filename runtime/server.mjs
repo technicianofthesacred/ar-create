@@ -1,6 +1,7 @@
 import {sharedSimmerServices} from './services/simmer-board.mjs';
 import {sharedInstagramStudio} from './services/instagram-studio.mjs';
 import {sharedNeedsYou} from './services/needs-you.mjs';
+import {createSubjectOut,handleSubjectOut} from './services/subject-out.mjs';
 import {createSubjectStanding,handleStanding} from './services/subject-standing.mjs';
 import {sharedSubjectPlaces} from './services/subject-places.mjs';
 import {createConversationCapture} from './services/conversation-capture.mjs';
@@ -29,6 +30,7 @@ import {parseArticle} from './article-codec.mjs';
 import {createResearchAnswers} from './services/research-answer.mjs';
 import {createFirstFlow} from './services/first-flow.mjs';
 import {createStudyBindings} from './services/study-bindings.mjs';
+import {createSubjectIntake} from './services/subject-intake.mjs';
 import {createStudyAI} from './services/study-ai.mjs';
 import {createStudyEditorialPlanContext} from './services/study-editorial-plan-context.mjs';
 import {createStudyFirstFlowPlanContext} from './services/study-first-flow-plan-context.mjs';
@@ -253,7 +255,7 @@ export async function createServer({ dataDir = path.join(root, 'data'), i64osDir
   const researchMaterial = createResearchMaterial({dataDir,library});
   const researchInput = input => {if(input.projectId!==store.get().project.id)throw new StateError('Research belongs to another project.',409);return input;};
   const guidance = createGuidance({ dataDir, referenceDir: path.join(root, 'reference', 'guidance'), voiceSource: resolveVoiceSource({ dataDir, option: i64osDirections, home: voiceHome }) });
-  const voiceCorrections = createVoiceCorrections({ dataDir });
+  const voiceCorrections = createVoiceCorrections({ dataDir, rewritten: scope => { if (!studyAI) throw new StateError('The writing is not connected.', 503); return studyAI.call('rewritten', scope); } });
   recordings = createRecordings({ dataDir, library, transcriptionRuntime });
   const transcriptTools=createTranscriptToolConnection({dataDir,library,recordings});
   const albums = createICloudAlbums({ dataDir, library, ...(ingestionOptions?.albumFetch ? { fetcher: ingestionOptions.albumFetch } : {}) });
@@ -432,13 +434,17 @@ export async function createServer({ dataDir = path.join(root, 'data'), i64osDir
   const currentWork=conceptWork?createCurrentWork({concepts:conceptWork,direction:studyHumanDirection,...simmer,understanding:currentUnderstanding,studyAI,presence,continuity:workContinuity,captures:conversationCaptures,needs:sharedNeedsYou({dataDir,events,recordings})}):null;
   // Where a subject stands (subject.standing, subjects.standing): one gathered read per subject, cached for all and kept fresh by the change stream.
   events.subscribe(()=>{writesDone++;});
-  const subjectStanding=studyDrafts?createSubjectStanding({dataDir,drafts:studyDrafts,outputs:studyOutputs,checks:studyDraftChecks,consentDesk,suggestions:studyAI?input=>studyAI.call('list',input):null,library,firstFlow,simmer,instagram:sharedInstagramStudio({dataDir,library,consentDesk}),needsYou:sharedNeedsYou({dataDir,events,recordings}),places:sharedSubjectPlaces({dataDir}),magazine:magazineVault.configured?magazineVault:null,working:magazineVault.configured?magazineWorking:null,magazineFiles:magazineConfig.filesRoot||null,originalsRoot:studyOriginalRoots?.vaultRoot||null,wordChecks:async()=>(await import('./services/words-http.mjs')).wordsFor({dataDir,events,recordings}).shared.checks({}),topics:inquiryInterface?async()=>(await inquiryInterface.handle({method:'GET',path:'/catalog',input:{}})).body:null,events,settle:async()=>{if(announcing.size){let timer;await Promise.race([Promise.all([...announcing]),new Promise(r=>{timer=setTimeout(r,ANNOUNCE_WAIT_MS);})]);clearTimeout(timer);}const seen=writesDone;if(!writesInFlight&&seen===settledAt&&Date.now()-settledTime<5000)return;activityHealth=await activity.reconcile();if(!writesInFlight){settledAt=seen;settledTime=Date.now();}}}):null;
+  // What he says is out: the one record of it, read by the standing; a Magazine story keeps its own.
+  const subjectOut=studyDrafts?createSubjectOut({dataDir,forms:async id=>{const s=await subjectStanding.one({parentStudyId:id});return {magazine:!!s.facts?.magazine,forms:s.forms};}}):null;
+  const subjectStanding=studyDrafts?createSubjectStanding({dataDir,out:id=>subjectOut.of(id),drafts:studyDrafts,outputs:studyOutputs,checks:studyDraftChecks,consentDesk,suggestions:studyAI?input=>studyAI.call('list',input):null,library,firstFlow,simmer,instagram:sharedInstagramStudio({dataDir,library,consentDesk}),needsYou:sharedNeedsYou({dataDir,events,recordings}),places:sharedSubjectPlaces({dataDir}),magazine:magazineVault.configured?magazineVault:null,working:magazineVault.configured?magazineWorking:null,magazineFiles:magazineConfig.filesRoot||null,originalsRoot:studyOriginalRoots?.vaultRoot||null,wordChecks:async()=>(await import('./services/words-http.mjs')).wordsFor({dataDir,events,recordings}).shared.checks({}),topics:inquiryInterface?async()=>(await inquiryInterface.handle({method:'GET',path:'/catalog',input:{}})).body:null,events,settle:async()=>{if(announcing.size){let timer;await Promise.race([Promise.all([...announcing]),new Promise(r=>{timer=setTimeout(r,ANNOUNCE_WAIT_MS);})]);clearTimeout(timer);}const seen=writesDone;if(!writesInFlight&&seen===settledAt&&Date.now()-settledTime<5000)return;activityHealth=await activity.reconcile();if(!writesInFlight){settledAt=seen;settledTime=Date.now();}}}):null;
   const studyLanguage=studyOutputs&&studyDrafts?createStudyLanguageConnection({dataDir,outputs:studyOutputs,drafts:studyDrafts,share:studyShare,structureTests,execution:nativeAIExecution??execution}):null;
   const sourceLanguage=createSourceTranslationProposals({dataDir,readSelection:createSourceTranslationSelectionReader({sourceSessions,drafts:studyDrafts,validateCopyTarget:input=>structureTests?.validateTarget(input)}),validateCopyTarget:input=>structureTests?.validateTarget(input),execution:nativeAIExecution??execution});
   const localTranscriptCandidates=createLocalTranscriptCandidates({dataDir,recordings,library});
   const sourceTranscript=createSourceTranscriptProposals({library,recordings,readCandidate:input=>localTranscriptCandidates.readCandidate(input)});
   const sourceLineChecks=createSourceLineChecks({dataDir});
-  const maintainedCommandRoutes=createRouteMap({captureStudySources,stopStudySources,listStudySources,nativeCarouselMake,voiceCorrections,sourceLineChecks,studyLanguage,sourceLanguage,sourceTranscript,localTranscriptCandidates,studyFootage,studyDirectionOptions:createStudyDirectionOptions({drafts:studyDrafts,bindings:studyBindings,firstFlow}),studyDirectionTarget:createStudyDirectionTarget({drafts:studyDrafts,bindings:studyBindings,outputs:studyOutputs,structureTests}),structureTestRecords,localAtlas,structureTests,albums,articleMake,articleVisual,carousel,carouselMake,conceptWork,connectedFolders,createStudyCollection,draftCall,execution,exports,extraction,firstFlow,guardCarouselOutput,guidance,ingestion,library,magazine,magazineRead,materialAlbums,materialFolder,originalRead,passageRevisions,recordings,requests,researchAction,researchAnswers,researchEnabled,researchInput,researchMaterial,sharedArticles,sourceSessions,stampSourceSession,store,studyAI,studyBindings,studyDerivedFindings,studyDraftChecks,studyQuoteLinks,studyDrafts,studyHumanDirection,studyMediaUsage,studyOriginals,studyOutputExports,studyOutputs,studyOwnedPhotoBindings,studyPhotos,studyResearchChoices,studyVideoBriefs,studyShare,consentDesk,terminal,transcriptTools,writingTemplates,magazineWorking,sourcedParagraphs,magazineMechanicalChecks,magazineLibraryPhotos,magazineOutputExports,magazineRoutes:createMagazineRoutes(magazineVault,magazineVault.extra)});
+  // Files added to a subject: kept, made one of its sources, and worked on without being asked.
+  const subjectIntake=createSubjectIntake({dataDir,library,recordings,bindings:studyBindings,attachStudy:input=>firstFlow.study.attach(input),attachProject:input=>firstFlow.attach(input)});
+  const maintainedCommandRoutes=createRouteMap({captureStudySources,stopStudySources,listStudySources,nativeCarouselMake,voiceCorrections,sourceLineChecks,studyLanguage,sourceLanguage,sourceTranscript,localTranscriptCandidates,studyFootage,studyDirectionOptions:createStudyDirectionOptions({drafts:studyDrafts,bindings:studyBindings,firstFlow}),studyDirectionTarget:createStudyDirectionTarget({drafts:studyDrafts,bindings:studyBindings,outputs:studyOutputs,structureTests}),structureTestRecords,localAtlas,structureTests,albums,articleMake,articleVisual,carousel,carouselMake,conceptWork,connectedFolders,createStudyCollection,draftCall,execution,exports,extraction,firstFlow,guardCarouselOutput,guidance,ingestion,library,magazine,magazineRead,materialAlbums,materialFolder,originalRead,passageRevisions,recordings,subjectIntake,requests,researchAction,researchAnswers,researchEnabled,researchInput,researchMaterial,sharedArticles,sourceSessions,stampSourceSession,store,studyAI,studyBindings,studyDerivedFindings,studyDraftChecks,studyQuoteLinks,studyDrafts,studyHumanDirection,studyMediaUsage,studyOriginals,studyOutputExports,studyOutputs,studyOwnedPhotoBindings,studyPhotos,studyResearchChoices,studyVideoBriefs,studyShare,consentDesk,terminal,transcriptTools,writingTemplates,magazineWorking,sourcedParagraphs,magazineMechanicalChecks,magazineLibraryPhotos,magazineOutputExports,magazineRoutes:createMagazineRoutes(magazineVault,magazineVault.extra)});
   const commandRoutes=context=>({...maintainedCommandRoutes(context),'/api/study/outputs/copy-retained-carousel':{POST:input=>draftCall(()=>{
     if([...context.url.searchParams].length)throw new StateError('Use the exact retained copy command without a query.',400);
     if(!retainedCarouselSource||!studyOutputs)throw new StateError('Retained carousel copying is not configured for this workspace.',503);
@@ -496,12 +502,15 @@ export async function createServer({ dataDir = path.join(root, 'data'), i64osDir
       if(await (await import('./services/phone-pickup-http.mjs')).handlePhonePickup(request,response,{dataDir,events,recordings,library,origin:()=>server.listening?'http://127.0.0.1:'+server.address().port:null,checkWrite:()=>checkWrite(request,server)}))return;
       if(await handleStanding(request,response,subjectStanding))return;
       if(await (await import('./services/subject-places.mjs')).handleSubjectPlaces(request,response,{dataDir,checkWrite:()=>checkWrite(request,server)}))return;
+      if(await (await import('./services/subject-lines.mjs')).handleSubjectLines(request,response,{dataDir,recordings,events,checkWrite:()=>checkWrite(request,server)}))return;
+      if(await handleSubjectOut(request,response,{out:subjectOut,checkWrite:()=>checkWrite(request,server)}))return;
+      if(await (await import('./services/subject-facts.mjs')).handleSubjectFacts(request,response,{dataDir,quotes:studyQuoteLinks,library,atlas:localAtlas,execution:nativeAIExecution??execution,events,checkWrite:()=>checkWrite(request,server)}))return;
       if(await (await import('./services/research-topics-http.mjs')).handleResearchTopics(request,response,{dataDir,library,inquiries:inquiryInterface,drafts:studyDrafts,bindings:studyBindings,membership:projectMembership,researchAnswers,findings:studyDerivedFindings,consent:consentDesk,atlas:localAtlas,events,checkWrite:()=>checkWrite(request,server)}))return;
       if(await (await import('./services/simmer-board.mjs')).handleSimmer(request,response,{dataDir,library,concepts:conceptWork,leases}))return;
       if(await (await import('./services/looks.mjs')).handleLooks(request,response,{dataDir,checkWrite:()=>checkWrite(request,server)}))return;
       if(await (await import('./services/accounts.mjs')).handleAccounts(request,response,{dataDir,checkWrite:()=>checkWrite(request,server)}))return;
       if(await (await import('./services/templates.mjs')).handleTemplates(request,response,{dataDir,checkWrite:()=>checkWrite(request,server)}))return;
-      if(await (await import('./services/instagram-studio.mjs')).handleInstagram(request,response,{dataDir,library,consentDesk}))return;
+      if(await (await import('./services/instagram-studio.mjs')).handleInstagram(request,response,{dataDir,library,consentDesk,recordings,events,openFolder:materialHostActions?.openFolder}))return;
       if(pathname.startsWith('/api/inquiries/')){
         if(!inquiryInterface)throw new StateError('Inquiry and named Project connection is unavailable in this configuration.',503);
         if(request.headers.origin&&request.headers.origin!==new URL(request.url,'http://'+request.headers.host).origin)throw new StateError('Foreign-origin inquiry request refused.',403);
@@ -756,6 +765,18 @@ export async function createServer({ dataDir = path.join(root, 'data'), i64osDir
         if (request.method === 'HEAD' || !size) return response.end();
         const stream = createReadStream(file, { start, end }); stream.on('error', () => response.destroy()); response.on('close', () => stream.destroy()); stream.pipe(response); return;
       }
+      // One file as plain bytes, any size up to 4 GB: the subject page's files come this way.
+      if (pathname === '/api/sources/upload') {
+        if (request.method !== 'POST') { response.setHeader('Allow', 'POST'); throw new StateError('Method is not supported.', 405); }
+        checkWrite(request, server);
+        if ((request.headers['content-type'] || '').split(';')[0].trim().toLowerCase() !== 'application/octet-stream') throw new StateError('Use Content-Type: application/octet-stream.', 415);
+        const q = url.searchParams, allowed = ['name', 'parentStudyId', 'bindingId', 'title'];
+        if ([...q.keys()].some(key => !allowed.includes(key) || q.getAll(key).length !== 1)) throw new StateError('Give one name, and at most one subject.', 400);
+        const subject = q.get('parentStudyId') ? { parentStudyId: q.get('parentStudyId'), ...(q.get('bindingId') ? { bindingId: q.get('bindingId') } : {}), ...(q.get('title') ? { title: q.get('title') } : {}) } : null;
+        leases.check(scopeOf({ input: subject || {}, query: new URLSearchParams(), section: 'library' }), request.arActor);
+        request.arInput = { ...(subject ? { parentStudyId: subject.parentStudyId } : {}), name: q.get('name') };
+        return json(response, 200, await subjectIntake.receive(request, { name: q.get('name'), subject, length: request.headers['content-length'] }));
+      }
       if (pathname === '/api/media') {
         if (request.method !== 'POST') throw new StateError('Method is not supported.', 405);
         checkWrite(request, server);
@@ -852,7 +873,8 @@ export async function createServer({ dataDir = path.join(root, 'data'), i64osDir
   // Read where every subject stands once, so the first Home after a start is not the one that pays for it.
   // A home that has never listed its subjects (no subject-places folder yet) has nothing to warm, and the read would make that folder.
   server.once('listening',()=>{if(!subjectStanding||!fs.existsSync(path.join(dataDir,'subject-places')))return;const timer=setTimeout(()=>{if(server.listening)subjectStanding.all().catch(()=>{});},50);timer.unref();});
-  server.requestTimeout = 15_000;
+  // A long recording takes minutes to arrive over a slow connection. The headers still have to come at once (below).
+  server.requestTimeout = 60 * 60_000;
   server.headersTimeout = 10_000;
   return server;
   }catch(error){await store.close();throw error;}

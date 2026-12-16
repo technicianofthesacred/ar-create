@@ -24,6 +24,10 @@
 .ck3 [data-hit="true"]{background:color-mix(in srgb,var(--edge-accent) 8%,transparent);box-shadow:-10px 0 0 color-mix(in srgb,var(--edge-accent) 8%,transparent),10px 0 0 color-mix(in srgb,var(--edge-accent) 8%,transparent)}
 .ck3 .ck3-mark{background:color-mix(in srgb,var(--edge-accent) 24%,transparent);color:inherit;border-radius:2px;padding:0 1px}
 
+/* the words that differ between his sentence and the recording's, on both sides: a wash and a line, so it does not rest on
+   colour alone */
+.ck3 .ck3-diff{background:color-mix(in srgb,var(--edge-accent) 24%,transparent);color:inherit;border-radius:2px;text-decoration:underline;text-decoration-color:var(--edge-accent);text-decoration-thickness:2px;text-underline-offset:3px}
+
 /* the findings column: papers on the desk */
 .ck3 .ck3-col{position:sticky;top:calc(var(--v2-top) + var(--bar));max-height:calc(100dvh - var(--v2-top) - var(--bar));overflow:auto;padding:12px 6px 40px;display:grid;gap:8px;align-content:start;min-width:0}
 .ck3 .ck3-group{display:contents}
@@ -79,6 +83,7 @@
  .ck3 .ck3-b:disabled{opacity:.42!important;cursor:default!important}
  .ck3 .ck3-b:focus-visible{outline:2px solid var(--edge-ink)!important;outline-offset:2px!important}
  .ck3 .ck3-b .v2-ic{width:16px!important;height:16px!important;flex:none!important}
+ @media (pointer:coarse){.ck3 .ck3-b{height:var(--h-touch)!important;min-height:var(--h-touch)!important}}
 }
 
 @media (max-width:1280px){.ck3 .ck3-sheet{padding:48px 36px 120px}}

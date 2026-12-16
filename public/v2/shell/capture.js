@@ -318,7 +318,7 @@
    async function transcriptNote(sourceId){
     try{
      const rec=await call('recordings',{});
-     if(!rec?.capability?.ready)return 'The recording is saved. Transcription is not set up on this machine, so there is no transcript yet.';
+     if(!rec?.capability?.ready)return 'The recording is saved. The part that writes out recordings is not running, so there is no transcript yet.';
      const job=(rec.jobs||[]).find(j=>j.sourceId===sourceId);
      if(!job)return 'The recording is saved. Its transcript has not been started.';
      if(job.state!=='saved')return 'The recording is saved. Its transcript is already being made.';
@@ -478,6 +478,8 @@
    $('h2').focus({preventScroll:true});
    const api={el:d,close,get subject(){return S.subject;}};
    live={api,close,subject:S.subject,unsafe,focus:()=>{reopen();$('h2')?.focus({preventScroll:true});}};
+   // A screen can ask for one way in straight away: Record on a subject's page opens on the microphone.
+   if(options.view)d.querySelector(`[data-cap="tile"][data-view="${options.view}"]`)?.click();
    return api;
   }
   return Object.freeze({open,isOpen:()=>!!live});

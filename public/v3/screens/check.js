@@ -7,8 +7,10 @@
 
    It is a copy of version two's Check (public/v2/screens/check.js) with the same machinery: study-draft.read for the saved
    words, study-draft.check.get for the saved check, study-draft.check.post to run it (the revision he read goes with it),
+   check-words.js for what was said where a quote differs, which puts the recording's words in only when he presses,
+   and study-draft.check.keep when he keeps his own;
    current-work.read and study-ai.read for the decisions in the piece, compared by the app's own /lib/decision-coverage.js,
-   and consent.desk for the claims and people. Check never changes the draft: it saves a check and nothing else. A change
+   and consent.desk for the claims and people. Nothing but his press on one finding changes the draft. A change
    to the saved draft, the check or the decisions arrives from the change stream and is shown. The bar and the finding of
    the piece's words are Write's (v2.shared.write.bar and .locate). Every class is ck3- and every rule in check.css starts
    with .ck3; the data- attributes are version two's. */
@@ -195,6 +197,15 @@
   const adv=section=>v2.advanced({subject:id,piece:piece(),section});
   const writeHref=()=>v2.href('write/:id',{id},{piece:piece()});
 
+  // ---------- his sentence beside what was said (check-words.js) ----------
+  const cw=v2.shared['check-words']?.({st,esc,page,human,scope,aborted,uuid,B:'ck3-b',BP:'ck3-b ck3-pri',paintRun:()=>paintRun(),note:t=>{st.note=t;paintRun();}})||null;
+  const lookCloser=()=>{void cw?.load().then(()=>{if(aborted()||!$('[data-ck-run]'))return;pick();paintRun();paintWords();});};
+  /** The findings are met one at a time: the first quote that can be set beside the recording is open until he opens another. */
+  function pick(){
+   if(!cw||st.busy||st.hit&&currentFindings().some(f=>f.n===st.hit.n&&!f.kept))return;
+   const f=currentFindings().find(f=>!f.kept&&cw.of(f));st.hit=f?{n:f.n,id:f.native,passage:cw.of(f).quote.text}:st.hit?.finding?st.hit:null;
+  }
+
   // ---------- reading ----------
   async function loadDraft(){
    if(st.story){
@@ -265,8 +276,11 @@
    if(st.story){const n=st.mag?storyFindings().length:0;return !st.mag?{label:'Not checked yet',kind:'none'}:n?{label:'Checked: '+n+' to look at',kind:'review'}:{label:'Checked',kind:'ok'};}
    const cur=current();
    if(stoppedHeld(st.receipt,cur))return HELD_STOP;
-   return stateOf(st.receipt,cur,(st.receipt?.issues||[]).length);
+   return stateOf(settled(st.receipt),cur,left(st.receipt));
   }
+  /** What is still his to look at: a quote he kept as he wrote it is settled, and a check with nothing else left is checked. */
+  const left=c=>(c?.issues||[]).filter(i=>!i.kept).length;
+  const settled=c=>c?.status==='needs-review'&&c.issues?.length&&!left(c)?{...c,status:'checked'}:c;
   const stateLabel=()=>stateNow().label;
   function shell(){
    page.innerHTML=`${bar()}
@@ -305,19 +319,27 @@
    const cur=current();// an outdated check still lists its findings, marked as older, and points at nothing on the new words
    return (st.receipt.issues||[]).map((issue,n)=>{
     const f=finding(issue),native=issue.locator?.kind==='native-paragraph'?issue.locator.nativeId:null,onPage=cur&&!!native&&st.rows.some(r=>r.id===native);
-    return {n,f,issue,native,onPage,old:!cur};
+    return {n,f,issue,native,onPage,old:!cur,kept:issue.kept||null};
    });
   };
   /** The two lines a finished check says about the quotes, inside its paper. */
   const results=rows=>`<dl class="ck3-res">${rows.map(([name,said,small])=>`<div><dt>${esc(name)}</dt><dd>${esc(said)}${small?`<small>${esc(small)}</small>`:''}</dd></div>`).join('')}</dl>`;
   /** One finding of the check, as its own paper. The one he pressed has the accent edge. */
-  function findingItem({n,f,issue,onPage,old}){
+  function findingItem(x){
+   const {n,f,issue,onPage,old}=x,both=cw?.of(x)||null,open=st.hit?.n===n;
+   if(both&&open)return item({...cw.paper(x,both,{busy:st.settling,unsaved:deviceWords()}),now:true,attrs:`data-find="${n}" data-ck-both`});
+   const mine=human&&cw&&onPage&&!old&&String(issue?.message||'').startsWith('NOT FOUND:')&&(!both)?cw.keepButton(n,st.settling):'';
    const quiet=old?'From the check before your words changed':onPage?'':locatorNote(issue?.locator?.reason)||'The check could not point to one place on the page.';
    return item({title:f.title,quiet,label:f.words?'The quoted words':'',words:f.words||'',says:[f.action,old?'Check it again to find this on the page as it is now.':''],now:st.hit?.n===n,attrs:`data-find="${n}"${old?' data-old="true"':''}`,
-    acts:onPage?`<button type="button" class="${B}" data-ck="go" data-n="${n}" aria-pressed="${st.hit?.n===n}">Show it on the page</button>`:''});
+    acts:onPage?`<button type="button" class="${B}" data-ck="go" data-n="${n}" aria-pressed="${st.hit?.n===n}">Show it on the page</button>`+mine:''});
+  }
+  /** The quotes he kept as he wrote them, counted and folded away, each with a way to look at it again. */
+  function keptItem(list){
+   if(!list.length)return '';
+   return item({title:list.length===1?'1 quote kept as you wrote it':list.length+' quotes kept as you wrote them',attrs:'data-ck-kept',more:`<details class="ck3-proof" data-ck-kept-list${st.keptOpen?' open':''}><summary data-ck="kept">Show ${list.length===1?'it':'them'}</summary><ul class="ck3-list">${list.map(({n,f})=>`<li><p class="ck3-words">${esc(f.words||'')}</p>${human?`<button type="button" class="${BQ}" data-ck="unkeep" data-n="${n}"${st.settling?' disabled':''}>Look at it again</button>`:''}</li>`).join('')}</ul></details>`});
   }
   const deviceNote=()=>deviceWords()?'<p class="ck3-says ck3-need" data-ck-note role="status">You have unsaved words in Write on this device. A check covers the saved words only.</p>':'';
-  const runButton=(again,off)=>`<button type="button" class="${BP}" data-ck="run"${off?' disabled':''}>${st.busy?'Checking':again?'Check it again':'Check it now'}</button>`;
+  const runButton=(again,off,second)=>`<button type="button" class="${second?B:BP}" data-ck="run"${off?' disabled':''}>${st.busy?'Checking':again?'Check it again':'Check it now'}</button>`;
   function paintStoryRun(box){
    keepFocus(box,()=>{
     const m=st.mag,finds=m&&!st.busy?storyFindings():[],empty=!st.rows.some(r=>r.words.trim()),cur=current();
@@ -338,11 +360,11 @@
    const box=$('[data-ck-run]');if(!box)return;
    if(st.story)return paintStoryRun(box);
    keepFocus(box,()=>{
-    const c=st.receipt,cur=current(),held=stoppedHeld(c,cur),count=(c?.issues||[]).length,s=held?HELD_STOP:stateOf(c,cur,count),why=heldWhy(c),empty=!st.rows.some(r=>r.words.trim());
+    const c=st.receipt,cur=current(),held=stoppedHeld(c,cur),s=held?HELD_STOP:stateOf(settled(c),cur,left(c)),why=heldWhy(c),empty=!st.rows.some(r=>r.words.trim());
     // capture sources: a saved check that reads out of date needs the list, to know whether a stop took the last source
     if(cs&&c&&!cur&&!st.busy)cs.ensure();
     const mainBlock=!!cs&&!st.busy&&(noSourceHeld(c)||held);
-    const finds=c&&!st.busy?currentFindings():[];
+    const all=c&&!st.busy?currentFindings():[],finds=all.filter(x=>!x.kept),keeps=cur?all.filter(x=>x.kept):[];
     const stale=c&&!cur&&!held;
     const quotes=c?(()=>{const n=quoteCounts(c.quote),said=outcome(c.quote,'quote');return said+(n&&(c.quote?.status==='failed'||n.found)?': '+n.found+' of '+n.of+' found':'');})():'';
     const res=c&&s.kind!=='held'?results([['Quotes',quotes,reason(c.quote)],['Split quotes',outcome(c.split,'split'),reason(c.split)]]):'';
@@ -353,10 +375,10 @@
     const says=st.busy?'Checking. Your words are not changed.':empty?'Nothing is written yet. Write some words, then check them here.':s.kind==='held'&&why?why:s.line;
     box.innerHTML=item({title:'Check this piece',quiet,says,now:s.kind!=='ok'&&s.kind!=='review',attrs:`data-ck-main data-kind="${esc(st.busy?'busy':s.kind)}"`,
      more:(mainBlock?cs.block({back:v2.href('subject/:id',{id})}):'')+deviceNote()
-      +(st.error?`<p class="ck3-says ck3-need" role="alert">${esc(st.error)}</p>`:'')+(st.receiptNote?`<p class="ck3-says ck3-need" role="alert">${esc(st.receiptNote)}</p>`:'')
+      +(st.error?`<p class="ck3-says ck3-need" role="alert">${esc(st.error)}</p>`:'')+(st.receiptNote?`<p class="ck3-says ck3-need" role="alert">${esc(st.receiptNote)}</p>`:'')+(st.note?`<p class="ck3-says ck3-need" role="status">${esc(st.note)}</p>`:'')
       +res+(c&&c.error?`<p class="ck3-says ck3-need">${esc(c.error)}</p>`:'')+proof,
-     acts:runButton(!!c,st.busy||empty||!st.read)+(stale||st.error||st.receiptNote?`<button type="button" class="${BQ}" data-ck="reload">Read the saved words again</button>`:'')+(empty?`<a class="${B}" href="${esc(writeHref())}">Go to Write</a>`:'')})
-     +finds.map(findingItem).join('');
+     acts:runButton(!!c,st.busy||empty||!st.read,human&&finds.some(x=>st.hit?.n===x.n&&cw?.of(x)))+(stale||st.error||st.receiptNote?`<button type="button" class="${BQ}" data-ck="reload">Read the saved words again</button>`:'')+(empty?`<a class="${B}" href="${esc(writeHref())}">Go to Write</a>`:'')})
+     +finds.map(findingItem).join('')+keptItem(keeps);
    });
    paintBar();
   }
@@ -370,7 +392,7 @@
   }
   function paintWords(){
    const box=$('[data-ck-text]');if(!box)return;
-   const flags=new Set(currentFindings().filter(x=>x.onPage).map(x=>x.native));
+   const flags=new Set(currentFindings().filter(x=>x.onPage&&!x.kept).map(x=>x.native));
    const rows=st.rows.filter(r=>r.words.trim());
    box.innerHTML=rows.length?rows.map(r=>rowHTML(r,flags)).join(''):`<p class="ck3-quiet" role="status">There are no saved words in this piece yet. <a href="${esc(writeHref())}">Write them in Write</a>, then check them here.</p>`;
   }
@@ -378,7 +400,7 @@
   // ---------- pressing a finding: its words come into view on the page ----------
   function show(n){
    const f=currentFindings().find(x=>x.n===n);if(!f||!f.onPage)return;
-   st.hit={n,id:f.native,passage:f.issue.locator?.passage||f.f.words||''};
+   st.hit={n,id:f.native,passage:cw?.of(f)?.quote.text||f.issue.locator?.passage||f.f.words||''};cw?.stop();st.note='';
    paintWords();paintRun();
    const el=$(`[data-ck-p="${CSS.escape(f.native)}"]`);if(!el)return;
    const calm=root.matchMedia&&root.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -386,17 +408,45 @@
    try{el.focus({preventScroll:true});}catch{/* nothing to focus */}
   }
 
+  // ---------- settling a finding: his press only ----------
+  async function settle(n,work){
+   const f=currentFindings().find(x=>x.n===n);if(!f||!human||!cw||st.settling||st.busy)return;
+   st.settling=true;st.note='';cw.stop();paintRun();
+   try{await work(f);}
+   catch(error){if(aborted())return;
+    if(error.kind==='stale'){await Promise.all([loadDraft(),loadReceipt(),cw.load()]).catch(()=>{});st.note='The words changed meanwhile, so nothing was changed here. Check it again.';}
+    else st.note=error.message||'That could not be saved. Your words are as they were.';}
+   finally{st.settling=false;if(!aborted()){pick();paintRun();paintWords();}}
+  }
+  const keep=(n,yes)=>settle(n,async f=>{
+   const operationId=uuid();st.mine.add(operationId);
+   st.receipt=await v2.call('study-draft.check.keep',{...scope(),operationId,checkId:st.receipt.checkId,issueId:f.issue.id,keep:yes});st.hit=null;
+  });
+  /** The words he was shown go in, and the check runs again by itself, because it covered the words as they were. */
+  const use=n=>settle(n,async f=>{
+   const both=cw.of(f);if(!both||deviceWords())return;
+   const {operationId,saved}=await cw.use(both);if(aborted())return;
+   const can=(saved?.history||[]).some(h=>h.operationId===operationId&&h.canUndo);
+   if(can)v2.ui.undo('The recording’s words are in.',()=>takeBack(operationId));else v2.ui.say('The recording’s words are in.',{tone:'good'});
+   await loadDraft();st.settling=false;await run();
+  });
+  async function takeBack(operationId){
+   try{const fresh=await v2.call('study-draft.read',scope()),own=uuid();st.mine.add(own);await v2.call('study-draft.undo',{...scope(),operationId:own,expected:fresh.expected,undoOperationId:operationId});}
+   catch(error){if(!aborted())v2.ui.say(error.message,{tone:'bad'});return;}
+   if(aborted())return;await loadDraft();await run();
+  }
+
   // ---------- the check ----------
   async function run(){
    if(st.busy||!st.read)return;
-   st.busy=true;st.error='';st.hit=null;paintRun();paintWords();
+   st.busy=true;st.error='';st.note='';st.hit=null;cw?.stop();paintRun();paintWords();
    const operationId=uuid();st.mine.add(operationId);
    try{
     if(st.story){await loadDraft();if(aborted())return;await loadStoryCheck();}
     else{
      const receipt=await v2.call('study-draft.check.post',{...scope(),expected:st.read.expected,operationId});
      if(aborted())return;
-     st.receipt=receipt;st.receiptNote='';
+     st.receipt=receipt;st.receiptNote='';await cw?.load();if(aborted())return;
     }
    }catch(error){
     if(aborted())return;
@@ -407,7 +457,7 @@
     }else st.error=error.message||'This check could not finish. Your words remain unchanged.';
    }finally{
     st.busy=false;
-    if(!aborted()){paintRun();paintWords();if(wanted)soon();}
+    if(!aborted()){pick();paintRun();paintWords();if(wanted)soon();}
    }
   }
   async function reload(){
@@ -420,7 +470,7 @@
   /** The saved words and what a check says of them: a story's from the Magazine, any other piece's from its saved receipt. */
   async function loadAll(){
    if(st.story){if(await loadDraft())await loadStoryCheck();return;}
-   await Promise.all([loadDraft(),loadReceipt()]);
+   await Promise.all([loadDraft(),loadReceipt(),cw?.load()]);if(!aborted())pick();
   }
   function soon(){
    wanted=true;clearTimeout(timer);
@@ -573,6 +623,9 @@
    if(act==='run')void run();
    else if(act==='reload')void reload();
    else if(act==='go')show(Number(b.dataset.n));
+   else if(act==='use')void use(Number(b.dataset.n));
+   else if(act==='keep'||act==='unkeep')void keep(Number(b.dataset.n),act==='keep');
+   else if(act==='hear'){const f=currentFindings().find(x=>x.n===Number(b.dataset.n)),both=f&&cw?.of(f);if(both)cw.hear(both);}
    else if(act==='decisions')void loadDecisions();
    else if(act==='truth')void loadTruth();
    else if(act==='passage')void reviewPassage(b.dataset.n);
@@ -581,7 +634,7 @@
   const onStorage=e=>{if(e?.key&&(st.story?String(e.key).startsWith(v2.shared.writeStory?.STORY_KEY(st.story)||'\0'):v2.shared.read?.draftSlot?.(e.key,st.loc?.bindingId)))paintRun();};
   root.addEventListener('storage',onStorage);
   // capture sources: the Sources list inside the details is read and drawn once they are opened
-  const onToggle=e=>{const d=e.target;if(!d?.matches?.('details[data-ck-proof]')||st.proofOpen===d.open)return;st.proofOpen=d.open;if(d.open&&cs)paintRun();};
+  const onToggle=e=>{const d=e.target;if(d?.matches?.('details[data-ck-kept-list]')){st.keptOpen=d.open;return;}if(!d?.matches?.('details[data-ck-proof]')||st.proofOpen===d.open)return;st.proofOpen=d.open;if(d.open&&cs)paintRun();};
   page.addEventListener('toggle',onToggle,true);
   ctx.on({kinds:['study-draft*','current-work*','study-ai*','concept*','study.outputs*','consent*','magazine*']},e=>{
    if(e&&!e.reset&&e.operationId&&st.mine.has(e.operationId))return;// this screen's own check
@@ -617,11 +670,11 @@
     if(st.loc.native===false||!st.loc.bindingId){plain('The words of this piece are not kept where Check can open them. Check them in Advanced.');return;}
     await loadDraft();if(aborted())return;
     await loadReceipt();if(aborted())return;
-    shell();loadDecisions();loadTruth();
+    shell();loadDecisions();loadTruth();lookCloser();
    }catch(error){if(aborted())return;plain(error.message||'This piece could not be opened.');}
   }
   function leave(){
-    gone=true;clearTimeout(timer);page.removeEventListener('click',onClick);page.removeEventListener('toggle',onToggle,true);root.removeEventListener('storage',onStorage);
+    gone=true;clearTimeout(timer);cw?.leave();page.removeEventListener('click',onClick);page.removeEventListener('toggle',onToggle,true);root.removeEventListener('storage',onStorage);
   }
   return {ready:ready(),leave,state:st};
  }

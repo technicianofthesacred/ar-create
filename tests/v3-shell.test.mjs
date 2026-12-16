@@ -13,8 +13,8 @@ import {createServer} from '../runtime/server.mjs';
 const require=createRequire(new URL('../runtime/package.json',import.meta.url)),{JSDOM,VirtualConsole}=require('jsdom');
 const repo=path.resolve(import.meta.dirname,'..'),v3dir=path.join(repo,'public/v3'),v2dir=path.join(repo,'public/v2');
 const read=file=>fs.readFileSync(path.join(repo,file),'utf8');
-const SCREENS=['home','subject','slides','looks','research','write','read','check'];
-const ROUTES={home:'',needs:'needs-you','subject':'subject/:id',slides:'slides/:id',looks:'looks',research:'research','research-group':'research/group/:id','research-topic':'research/topic/:id',write:'write/:id',read:'read/:id',check:'check/:id'};
+const SCREENS=['home','subject','slides','carousel','looks','research','write','read','check'];
+const ROUTES={home:'',needs:'needs-you','subject':'subject/:id',slides:'slides/:id',carousel:'carousel/:id',looks:'looks',research:'research','research-group':'research/group/:id','research-topic':'research/topic/:id',write:'write/:id',read:'read/:id',check:'check/:id'};
 const scriptsOf=html=>[...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map(m=>m[1]);
 const stylesOf=html=>[...html.matchAll(/<link rel="stylesheet" href="([^"]+)">/g)].map(m=>m[1]);
 const fileOf=(src,dir)=>src.startsWith('/')?path.join(repo,'public',src):path.join(dir,src);
@@ -69,8 +69,10 @@ after(async()=>{if(world)await world.close();});
 // Screens version three has built are its own files (screens/<name>.js); every other screen is version two's file as it is.
 // Research's list is version three's; a group and a topic keep version two's look, so its sheet stays beside the new one.
 const KEEPS_V2_STYLES={research:['/v2/screens/research.css']};
-const OWN={home:['screens/needs-you.js','screens/home.js'],research:['screens/research.js'],looks:['screens/looks.js'],slides:['screens/slides.js'],write:['screens/write-page.js','screens/write-margin.js','screens/write-versions.js','screens/write.js'],read:['screens/read.js'],check:['screens/check.js']};
-const OWN_STYLES={home:['screens/home.css','screens/needs-you.css']};
+const OWN={home:['screens/needs-you.js','screens/home-start.js','screens/home.js'],research:['screens/research.js'],looks:['screens/looks.js'],slides:['screens/slides.js'],carousel:['screens/carousel.js'],write:['screens/write-page.js','screens/write-margin.js','screens/write-words.js','screens/write-ask.js','screens/write-versions.js','screens/write.js'],read:['screens/read.js'],check:['screens/check-words.js','screens/check.js'],
+ // The subject is version two's page with version three's own parts: the one column it opens on, which of its steps is the one that needs him, the page a transcript is read on, and the lines he keeps there.
+ subject:['screens/subject-transcript.js','screens/subject-kept.js','screens/subject-facts.js','screens/subject-out.js','screens/subject-lessons.js','screens/subject-steps.js','screens/subject-intake.js','/v2/screens/subject.js']};
+const OWN_STYLES={home:['screens/home.css','screens/home-start.css','screens/needs-you.css'],subject:['/v2/screens/subject.css','screens/subject-intake.css','screens/subject-transcript.css','screens/subject-kept.css','screens/subject-facts.css','screens/subject-out.css','screens/subject-lessons.css']};
 const scriptOf=s=>OWN[s]||[`/v2/screens/${s}.js`],styleOf=s=>OWN_STYLES[s]||(OWN[s]?[...(KEEPS_V2_STYLES[s]||[]),`screens/${s}.css`]:[`/v2/screens/${s}.css`]);
 test('index.html loads one shell only, version two\'s client, parts, Capture and every screen file it has not built as they are, its own screens, and its own frame',()=>{
  const html=read('public/v3/index.html'),scripts=scriptsOf(html),styles=stylesOf(html);
@@ -84,7 +86,8 @@ test('index.html loads one shell only, version two\'s client, parts, Capture and
 
 test('the frame keeps version two\'s screen contract name for name, and every version two screen registers its route in it',async()=>{
  const three=await page(),two=await page({front:'v2'});
- assert.deepEqual(keysOf(three.w.v2),keysOf(two.w.v2),'the same names as version two\'s shell');
+ const threeKeys=keysOf(three.w.v2);assert.ok(threeKeys.top.includes('upload'),'and one of its own: sending a file whole');
+ assert.deepEqual({...threeKeys,top:threeKeys.top.filter(k=>k!=='upload')},keysOf(two.w.v2),'the same names as version two\'s shell');
  assert.equal(three.w.v2.version,1);
  assert.deepEqual(plain(Object.fromEntries(three.w.v2.screens().map(s=>[s.id,s.route]))),ROUTES);
  assert.equal(three.w.v3Frame.front,'v3');
@@ -122,6 +125,7 @@ test('"Version two" opens the same place in version two, keeping the subject, th
  w.history.replaceState(null,'','#/read/s1?piece=o2');
  two().dispatchEvent(new w.Event('pointerdown',{bubbles:true}));
  assert.equal(two().getAttribute('href'),'/v2/index.html#/read/s1?piece=o2');
+ await goHash(w,'#/carousel/p1');assert.equal(two().getAttribute('href'),'/v2/index.html#/slides/p1','the Carousel page is only here: its slides are in the slide studio');
  await goHash(w,'#/');assert.equal(two().getAttribute('href'),'/v2/index.html');
 });
 

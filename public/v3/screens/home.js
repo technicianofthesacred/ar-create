@@ -48,6 +48,9 @@
   const say=held?s.next.note.trim():s.next.name;
   return s.next.formName&&(s.forms||[]).length>1?say+' · '+s.next.formName:say;
  }
+ /** The day a published subject went out, when he said it: "Out 15 December". */
+ const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
+ const outOn=s=>{const m=s?.station==='published'&&/^(\d{4})-(\d{2})-(\d{2})$/.exec(s.publishedOn||'');return m?'Out '+Number(m[3])+' '+MONTHS[Number(m[2])-1]+(Number(m[1])===new Date().getFullYear()?'':' '+m[1]):'';};
  /** The next step as something to do, for a desk card: "Check it", "Confirm 2 words". One short line that never wraps;
      the form is left to the card's title text. A held check says what it waits for, as nextOf does. */
  const ACTION=Object.freeze({check:'Check it',words:'Write the words',facts:'Look at the facts'});
@@ -111,6 +114,7 @@
  v2.screen({id:'home',title:'Home',route:'',
   render:()=>`<div class="v2-page v3-home" data-home>
  <header><div><h1 class="h3-title">Home</h1><p class="h3-quiet">${esc(today())}</p></div><button type="button" class="${CP} h3-pri h3-new" data-home-new>${icon('plus')}New subject</button></header>
+ <div class="h3-start" data-home-start></div>
  <div class="h3-needs-slot" data-home-needs hidden></div>
  <section class="h3-desk" data-home-desk aria-labelledby="h3-desk-h" hidden></section>
  <section class="h3-file" data-home-file aria-labelledby="h3-file-h" hidden></section>
@@ -419,7 +423,7 @@ ${more>0?`<button type="button" class="${CQ} h3-q h3-more" data-file-more>Show $
    function row(s){
     const who=holder(s.id),keys=canArrange()?' aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"':'';
     return `<li class="h3-row" data-id="${esc(s.id)}">
- <a class="h3-row-open" draggable="false"${keys} href="${esc(subjectHref(s.id))}">${rowPic(s)}<b>${esc(s.title)}</b>${tagsOf(s)}<span class="h3-st">${ring(s.ring)}${esc(s.stationName||NAME[s.station]||'')}</span><span class="h3-next">${who?`<em class="h3-held">${esc(who)} is working on it</em>`:esc(nextOf(s))}</span>${workDate(s.workChangedAt)}</a>
+ <a class="h3-row-open" draggable="false"${keys} href="${esc(subjectHref(s.id))}">${rowPic(s)}<b>${esc(s.title)}</b>${tagsOf(s)}<span class="h3-st">${ring(s.ring)}${esc(s.stationName||NAME[s.station]||'')}</span><span class="h3-next">${who?`<em class="h3-held">${esc(who)} is working on it</em>`:esc(nextOf(s)||outOn(s))}</span>${workDate(s.workChangedAt)}</a>
  ${menuBtn(s)}${pinBtn(s)}
 </li>`;
    }
@@ -632,7 +636,7 @@ ${all.length&&ui.group==='folder'?`<div class="h3-foot"><button type="button" cl
    });
    ctx.setAdvanced({section:'home'});
    ctx.homeStop=()=>{dragPreview?.();stopNeeds();clearTimeout(timer);deskStops.forEach(f=>f());allStops.forEach(f=>f());coverRun++;};
-   void readLeases();
+   void readLeases();v2.shared.startHere?.(root.querySelector('[data-home-start]'),ctx);
    await load();
   },
   unmount(el,ctx){ctx.homeStop?.();void v2.desk.use(null);},
