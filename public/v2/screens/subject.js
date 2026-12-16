@@ -567,7 +567,7 @@
     // "Open the transcript" from another page (?read=transcript): the one still to be put to use, else the first.
     if(st.toRead&&ok(rec('recordings'))&&material()){const job=jobsHere()[0];if(job||!material().items?.some(x=>x.kind==='recordings'))st.toRead=false;if(job&&reader){intake.paint();reader.open(job);}}
     if(st.zoom&&!steps.some(x=>x.id===st.zoom)){st.zoom=null;document.documentElement.style.overflow='';}
-    intake.cover(!!st.zoom);intake.paint();paintPanels(steps.filter(x=>x.id===st.zoom),form);return;
+    intake.cover(!!st.zoom);intake.paint();paintPanels(steps.filter(x=>x.id===st.zoom),form);if(st.zoom)for(const e of embeds.values())e.instance?.update?.();return;
    }
    swap('[data-subj-head]',head(s),'outer');
    swap('[data-subj-forms]',formRow(s,form),'outer');
@@ -686,7 +686,11 @@
     const v=viewOf(s),quiet=s.id==='have'&&s.state==='next',big=st.zoom===s.id;
     // The same Back as every other screen: top left, an arrow and where it leads.
     const back=big?`<button type="button" class="${CQ} v2-ghost subj-back" data-subj-zoom="${esc(s.id)}">${icon('back')}<span>Back to ${esc(title)}</span></button>`:'';
-    const html=`${back}<header data-subj-zoom="${esc(s.id)}"${big?'':' title="Open this at full size"'}><p class="subj-label">${esc(s.group)}</p><h2 tabindex="-1">${esc(s.name)}</h2>${v.note&&!quiet&&!(gathering()&&v.unknown)?`<p class="subj-note" data-state="${v.state}">${esc(v.note)}</p>`:''}</header>${tool(s,form,steps)}${readerOf(s.id)}`;
+    const head=name=>`<header data-subj-zoom="${esc(s.id)}"${big?'':' title="Open this at full size"'}><p class="subj-label">${esc(s.group)}</p><h2 tabindex="-1">${esc(name)}</h2>${v.note&&!quiet&&!(gathering()&&v.unknown)?`<p class="subj-note" data-state="${v.state}">${esc(v.note)}</p>`:''}</header>`;
+    // Version three: the way back is the subject's own name, and the step is one piece of paper, as the card it came from.
+    const paper=gathering()&&big,about=paper?root.ArSubjectSteps.about?.(s,form,{place:!mag()&&!!ids().bindingId})||'':'';
+    const html=paper?`<button type="button" class="${CQ} v2-ghost subj-back" data-subj-zoom="${esc(s.id)}" aria-label="${esc('Back to '+title)}">${icon('back')}<span>${esc(title)}</span></button><div class="subj-paper"${intake.needs?.(s.id)?' data-lead':''}>${head(root.ArSubjectSteps.title?.(s)||s.name)}${about?`<p class="subj-about">${esc(about)}</p>`:''}${tool(s,form,steps)}${readerOf(s.id)}</div>`
+     :`${back}${head(s.name)}${tool(s,form,steps)}${readerOf(s.id)}`;
     // The current step's section answers to [data-subj-panel], as the one open panel did.
     sec.toggleAttribute('data-subj-panel',s.id===st.open);sec.classList.toggle('zoomed',big);
     const key='panel:'+s.id;
@@ -734,7 +738,7 @@
   function embed(sec){
    for(const slot of sec.querySelectorAll('[data-subj-embed]')){
     const kind=slot.dataset.subjEmbed,binding=ids().bindingId,piece=slot.dataset.piece||'',key=kind+'|'+binding+'|'+piece;let e=embeds.get(key);
-    if(e){e.node.dataset.subjCovers=slot.dataset.subjCovers;slot.replaceWith(e.node);continue;}
+    if(e){e.node.dataset.subjCovers=slot.dataset.subjCovers;slot.replaceWith(e.node);e.instance?.update?.();continue;}
     e={node:slot,instance:null};embeds.set(key,e);slot.innerHTML='<p class="subj-quiet" role="status">Reading</p>';
     if(kind==='consent')startConsent(e);else if(kind==='source')startSource(e);else if(kind==='arrange')startArrange(e,binding,piece);else if(kind==='audience')startAudience(e,binding,piece);else startPhotos(e,binding);
    }
@@ -743,6 +747,19 @@
       collection is made only when he presses to start choosing. */
   async function startPhotos(e,binding){
    const say=html=>{if(!ctx.signal.aborted)e.node.innerHTML=html;};
+   if(gathering()&&root.ArSubjectPhotos){
+    // Version three: the photographs he already has, to choose from (subject-photos.js). The same collection, the same commands.
+    const key='owned-draft:'+binding,right=f=>ok(f)&&f.projectKey===key&&typeof f.projectId==='string'&&typeof f.documentId==='string'?{projectId:f.projectId,documentId:f.documentId}:null;
+    const form=current().form,sec=()=>e.node.closest('[data-subj-sec]');
+    e.instance=root.ArSubjectPhotos.mount(e.node,{v2,signal:ctx.signal,esc,form:form?.kind==='article'?'Article':'',kinds:{pri:CP,sec:CB,quiet:CQ},
+     own:()=>(material()?.items||[]).filter(x=>root.ArSubjectIntake.typeOf(x)==='photo').map(x=>({id:x.id,title:x.title})),
+     find:async()=>right(await call('first-flow.binding',{projectKey:key})),
+     make:async()=>{const made=await v2.call('study.photos.select',{bindingId:binding,parentStudyId:id});if(typeof made?.projectId!=='string'||typeof made?.documentId!=='string')throw new Error('The photographs of this piece could not be started.');return {projectId:made.projectId,documentId:made.documentId};},
+     addFiles:files=>intake.addFiles(files),changed:()=>{void refresh();},
+     // Placing them among the words is the layout's own work: it opens under the photographs, where its step keeps it.
+     place:async()=>{const go=sec()?.querySelector('[data-subj-startarrange]');if(go&&!go.disabled){go.click();go.closest('[data-subj-embed]')?.scrollIntoView?.({block:'nearest'});}}});
+    return;
+   }
    const mountIt=async found=>{await bring('photos');if(ctx.signal.aborted)return;e.node.innerHTML='';e.instance=root.mountPhotosStage(e.node,{projectId:found.projectId,documentId:found.documentId,request:asMe});};
    try{
     const key='owned-draft:'+binding,found=await call('first-flow.binding',{projectKey:key});
@@ -1321,7 +1338,7 @@
   /** He chose another form: its own next step opens (his act, so it may move the open step). */
   function chooseFormByKey(key){
    const f=(st.standing?.forms||[]).find(x=>x.key===key);if(!f)return;
-   if(gathering()){st.form=key;st.open='have';remember();paintNow();intake.focus();return;}
+   if(gathering()){st.form=key;st.open='have';remember();paintNow();(intake.tab||intake.focus)(key);return;}
    st.form=key;st.open=firstOpen(stepsOfForm(st.standing,f),f);if(st.open)need(st.open);remember();paintNow();$(`[data-subj-form="${cssq(key)}"]`)?.focus();
   }
   page.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches?.('[data-subj-src]')){e.preventDefault();e.target.click();return;}if(e.key==='Escape'&&st.reader&&e.target.closest?.('[data-subj-reader]')){e.preventDefault();e.stopPropagation();const s=st.reader.sec;st.reader=null;paintNow();secOf(s)?.querySelector('h2')?.focus({preventScroll:true});return;}if(e.key==='Escape'&&st.zoom&&!(cf.job&&e.target.closest?.('[data-cs-confirm]'))){e.preventDefault();setZoom(null);return;}if(e.key==='Escape'&&cf.job&&cf.state!=='busy'&&e.target.closest?.('[data-cs-confirm]')){e.preventDefault();e.stopPropagation();closeConfirm();}});
@@ -1359,8 +1376,13 @@
 
   function addForm(){
    const kinds=addable(st.standing.facts,st.standing.forms).filter(k=>!(gathering()&&k.unbuilt));// version three shows only what can be made
-   const body=`<p class="subj-quiet">Each form brings its own steps and your template for it.</p><div class="subj-kinds">${kinds.map(k=>`<button type="button" data-subj-make="${k.kind}"${k.ready?'':` disabled aria-describedby="subj-why-${k.kind}"`}><b>${esc(k.name)}</b>${k.to?`<small>for ${esc(k.to)}</small>`:''}<span>${esc(k.what)}</span>${k.unbuilt?'':`<em>Needs: ${esc(k.needs)}</em>`}${k.ready?'':`<em class="why" id="subj-why-${k.kind}">${esc(k.why)}</em>`}</button>`).join('')}</div>`;
-   const sheet=v2.ui.sheet({title:'What else will this be?',body});sheet.el.classList.add('subj-sheetdlg');
+   const old=`<p class="subj-quiet">Each form brings its own steps and your template for it.</p><div class="subj-kinds">${kinds.map(k=>`<button type="button" data-subj-make="${k.kind}"${k.ready?'':` disabled aria-describedby="subj-why-${k.kind}"`}><b>${esc(k.name)}</b>${k.to?`<small>for ${esc(k.to)}</small>`:''}<span>${esc(k.what)}</span>${k.unbuilt?'':`<em>Needs: ${esc(k.needs)}</em>`}${k.ready?'':`<em class="why" id="subj-why-${k.kind}">${esc(k.why)}</em>`}</button>`).join('')}</div>`;
+   // Version three: one row for each form, with one ordinary button. A form he has says so; what a form needs is said quietly.
+   const has=kind=>(st.standing.forms||[]).some(f=>f?.kind===kind||kind==='carousel'&&['instagram','slides'].includes(f?.kind));
+   const line=k=>has(k.kind)?'':!k.ready?k.why:k.needs==='nothing to start'?'Ready to start.':/^Starts /.test(k.needs)?k.needs+'.':k.needs?'Needs '+k.needs+'.':'';
+   const rows=`<div class="subj-opts">${kinds.map(k=>`<div class="subj-opt"><div><b>${esc(k.name)}${k.to?`<small>for ${esc(k.to)}</small>`:''}</b><p id="subj-why-${k.kind}">${esc([k.what+'.',line(k)].filter(Boolean).join(' '))}</p></div>${has(k.kind)?'<span class="subj-had">You have this</span>':''}<button type="button" class="${has(k.kind)?CQ+' v2-ghost':CB}" data-subj-make="${k.kind}" aria-label="${esc((has(k.kind)?'Add another ':'Add: ')+k.name)}"${k.ready?'':` disabled aria-describedby="subj-why-${k.kind}"`}>${has(k.kind)?'Add another':'Add'}</button></div>`).join('')}</div><p class="subj-optfoot">Each form brings its own steps and your template for it.</p>`;
+   const body=gathering()?rows:old;
+   const sheet=v2.ui.sheet({title:'What else will this be?',body});sheet.el.classList.add('subj-sheetdlg');if(gathering())sheet.el.classList.add('subj-optsdlg');
    sheet.body.addEventListener('click',async e=>{const b=e.target.closest('[data-subj-make]');if(!b||b.disabled)return;b.disabled=true;
     try{
      if(b.dataset.subjMake==='article'&&!(st.standing.facts?.words?.paragraphs>0)){sheet.close();v2.go('write/:id',{id},{start:'article'});return;}// no words yet: Write starts it
@@ -1418,6 +1440,8 @@
    if(form?.kind==='article'&&s.id==='words')return v2.href('write/:id',{id},{piece:pieceFor(form)});
    if(form?.kind==='article'&&s.id==='check')return v2.href('check/:id',{id},{piece:pieceFor(form)});
    if(form?.kind==='instagram'&&s.id==='posttext'&&laidOut(form))return v2.href('slides/:id',{id:form.id});
+   // A step that only links goes straight there: an older Carousel's slides are shown by the slides screen and nowhere else.
+   if(gathering()&&s.id==='slides'&&outputStudio(form))return v2.href('slides/:id',{id:outputStudio(form)},{kind:'output',subject:id});
    return '';
   }
   function columnSteps(){

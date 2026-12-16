@@ -1,12 +1,12 @@
-/* A subject's page (subject-intake.js, subject-steps.js): one column: what he has, what is done, the one thing that needs him,
-   and the rest in a line; a step opens over it. Sizes, colours, corners and spacing are the master file's. Nothing changes size or place on hover or while working. */
+/* A subject's page (subject-intake.js, subject-steps.js, subject-photos.js): one column: what he has, what is done, the one
+   thing that needs him, and the rest in two lines of quiet buttons; a step opens over it as one piece of paper. Sizes, colours, corners and spacing are the master file's. Nothing changes size or place on hover or while working. */
 .subj[data-intake]>.subj-head,.subj[data-intake]>.subj-forms,.subj[data-intake] .subj-steps{display:none}
 .subj[data-intake]{max-width:824px;padding:var(--s6) var(--s6) var(--s7);gap:0}
 .subj[data-intake] .subj-work{display:block}
 .subj[data-intake] .subj-secs{padding-bottom:0}/* version two keeps room here so its last step can reach the top; one column needs none */
 .subj-in{min-width:0;font:400 var(--size-ui)/1.5 var(--font-ui)}
 .subj-in[hidden],.subj-in [hidden]{display:none!important}
-.subj .subj-in h1{font:600 var(--size-page-title)/1.25 var(--font-ui);letter-spacing:-.01em;overflow-wrap:anywhere;outline:0}
+.subj .subj-in h1{font:700 var(--size-page-title)/1.3 var(--font-words);letter-spacing:0;overflow-wrap:anywhere;outline:0}/* his title, as Write draws it */
 .subj-in-sub{margin-top:var(--s1);font-size:var(--size-detail);color:var(--fg-muted)}
 .subj-in-card{margin-top:var(--s2);padding:var(--s5);border:1px solid var(--edge);border-radius:var(--r-surface);background:var(--surface-card)}
 .subj-in-card.first{margin-top:var(--s5)}
@@ -17,20 +17,34 @@
 .subj .subj-in-did h2{font:600 var(--size-ui)/1.4 var(--font-ui);letter-spacing:normal;overflow-wrap:anywhere}
 .subj-in-did p{font-size:var(--size-detail);color:var(--fg-muted);overflow-wrap:anywhere}
 .subj-in-did p.his{max-width:560px;font:400 var(--size-body)/1.6 var(--font-words);color:var(--fg-main)}
+.subj-in-did [data-subj-add]{margin:-6px calc(var(--s3)*-1) -6px 0}
+.subj-in-did>:is(a,button):last-child,.subj-in-row .acts .subj-in-open:only-child{margin-right:calc(var(--s3)*-1)}
+/* What it will be: its forms are plain text with a line under the one shown, as the places in the band are. */
+.subj-in-forms{display:flex;align-items:stretch;height:40px;margin-top:6px;border-bottom:1px solid var(--edge);overflow-x:auto;scrollbar-width:none}
+.subj-in-forms::-webkit-scrollbar{display:none}
+.subj-in-forms button[aria-pressed="true"]::after{content:"";position:absolute;left:10px;right:10px;bottom:0;border-bottom:2px solid var(--fg-main)}
+.subj-in-forms button:first-child[aria-pressed="true"]::after{left:0}
+.subj-in-forms+.subj-in-did{margin-top:0;padding-top:var(--s3);border-top:0}
+.subj-in-for{padding-top:var(--s3);font-size:var(--size-detail);color:var(--fg-muted)}
+.subj-in-for+.subj-in-did{margin-top:var(--s3);padding-top:var(--s3);border-top:1px solid var(--edge)}
+@layer v2-controls{
+ .subj .subj-in-forms button{position:relative!important;display:inline-flex!important;align-items:center!important;flex:none!important;height:100%!important;min-height:0!important;padding:0 10px!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;color:var(--fg-muted)!important;font:600 var(--size-ui)/1 var(--font-ui)!important;white-space:nowrap!important;transform:none!important;transition:none!important}
+ .subj .subj-in-forms button:first-child{padding-left:0!important}
+ .subj .subj-in-forms button:is(:hover,[aria-pressed="true"]){color:var(--fg-main)!important}
+ .subj .subj-in-forms button:focus-visible{outline:2px solid var(--edge-ink)!important;outline-offset:-2px!important}
+}
 .subj-in-card:is(.now,[data-lead]){border-color:var(--edge-accent)}
 .subj-in-card.over{outline:2px solid var(--ink);outline-offset:-1px;background:var(--sel)}
-.subj-in-card.over .subj-in-drop{border-color:var(--ink)}
 .subj-in-head{display:flex;justify-content:space-between;align-items:baseline;gap:var(--s3)}
 .subj .subj-in-head h2{font:600 var(--size-ui)/1.4 var(--font-ui);letter-spacing:normal}
 .subj-in-head span{font-size:var(--size-detail);color:var(--fg-muted);white-space:nowrap}
 .subj-in-head .you{color:var(--fg-accent)}
 .subj-in-acts{display:flex;flex-wrap:wrap;gap:var(--s2)}
 
-.subj-in-drop{margin-top:var(--s4);padding:var(--s7) var(--s5);border:1px dashed var(--edge-strong);border-radius:var(--r-surface);text-align:center}
-.subj-in-drop .t{font-weight:600}
-.subj-in-drop .d{max-width:400px;min-height:3em;margin:var(--s1) auto 0;font-size:var(--size-detail);color:var(--fg-muted);overflow-wrap:anywhere}
-.subj-in-drop .subj-in-acts{justify-content:center;margin-top:var(--s5)}
-.subj-in-foot{margin-top:var(--s4);font-size:var(--size-detail);color:var(--fg-muted)}
+/* Nothing added yet: one line of buttons on a quiet ground, and what can be added said once under it. */
+.subj-in-none{display:flex;align-items:center;gap:var(--s2);margin-top:var(--s4);padding:var(--s3);border-radius:var(--r-surface);background:var(--fill)}
+.subj-in-none span{margin-left:auto;margin-right:var(--s1);font-size:var(--size-detail);color:var(--fg-muted)}
+.subj-in-foot{margin-top:var(--s3);font-size:var(--size-detail);color:var(--fg-muted)}
 
 .subj-in [data-in-rows]{margin-top:var(--s4)}
 .subj-in-row{position:relative;display:grid;grid-template-columns:40px minmax(0,1fr) auto;column-gap:var(--s3);align-items:center;padding:var(--s3) 0;border-top:1px solid var(--edge)}
@@ -61,23 +75,71 @@
 .subj-in-card .body+.subj-in-acts{margin-top:var(--s4)}
 .subj-in-card .words{margin:var(--s3) 0 var(--s4);padding:var(--s3) var(--s4);border-radius:var(--r-control);background:var(--fill);font:400 var(--size-body)/1.6 var(--font-words);overflow-wrap:anywhere}
 .subj-in-card .words span{display:block;margin-bottom:var(--s1);font:400 var(--size-detail)/1.4 var(--font-ui);color:var(--fg-muted)}
-.subj-in-then{margin-top:var(--s4);padding:0 var(--s5);font-size:var(--size-detail);color:var(--fg-muted)}
-.subj-in-then>span{display:block;margin-bottom:var(--s1)}
-/* A place in a sentence, not a control of its own: it reads as the sentence does, and its touch area reaches past the line. */
-.subj .subj-in-then a,.subj .subj-away a{display:inline;color:inherit;text-decoration:underline;text-decoration-color:var(--edge-strong);text-underline-offset:3px;border-radius:2px}
-.subj :is(.subj-in-then,.subj-away) a:hover{color:var(--fg-main);text-decoration-color:currentColor}
-@media (max-width:850px){.subj :is(.subj-in-then,.subj-away) a{padding-block:14px;margin-block:-14px}.subj-in-then{line-height:2.2}}
-@layer v2-controls{
- .subj .subj-in-then button{display:inline!important;min-height:0!important;height:auto!important;padding:0!important;border:0!important;border-radius:2px!important;background:transparent!important;box-shadow:none!important;color:inherit!important;font:inherit!important;text-align:left!important;text-decoration:underline!important;text-decoration-color:var(--edge-strong)!important;text-underline-offset:3px!important}
- .subj .subj-in-then button:hover{color:var(--fg-main)!important;text-decoration-color:currentColor!important}
- @media (max-width:850px){.subj .subj-in-then button{padding-block:14px!important;margin-block:-14px!important}}
+/* Under the cards: a sentence when something is going on, then two labelled lines of quiet buttons. */
+.subj-in-then{margin-top:var(--s3);padding:0 var(--s5);font-size:var(--size-detail);color:var(--fg-muted)}
+.subj-in-then p{padding:6px 0}
+.subj-in-line{display:flex;align-items:center;flex-wrap:wrap}
+.subj-in-line>span{flex:none;width:90px}/* the button's own 10 of room makes it 100 */
+.subj-in-line[data-wide]>span{width:122px}
+.subj .subj-in-line>:is(a,button){margin:0}
+.subj .subj-in-then p a,.subj .subj-away a{display:inline;color:inherit;text-decoration:underline;text-decoration-color:var(--edge-strong);text-underline-offset:3px;border-radius:2px}
+.subj :is(.subj-in-then p,.subj-away) a:hover{color:var(--fg-main);text-decoration-color:currentColor}
+@layer v2-controls{.subj .subj-in-line>:is(a,button){padding-inline:10px!important}}
+@media (max-width:850px){
+ .subj :is(.subj-in-then p,.subj-away) a{padding-block:14px;margin-block:-14px}
+ .subj-in-then{margin-top:var(--s4)}
+ .subj-in-forms{height:45px}
+ .subj-in-line{display:block}
+ .subj-in-line+.subj-in-line{margin-top:var(--s1)}
+ .subj-in-line>span{display:block;width:auto}
+ .subj .subj-in-line>:is(a,button){--ctl-h:44px;margin:0 6px 0 -10px}
 }
 
-/* A step, opened from the card: one column of the same measure, the page's two sizes, and no accent on an ordinary link. */
-.subj[data-intake] .subj-step.zoomed{padding:var(--s5) max(var(--s6),calc((100vw - 760px)/2)) var(--s7);gap:var(--s4);font-size:var(--size-ui)}
-.subj[data-intake] .subj-step>header{gap:var(--s1);cursor:default}
-.subj[data-intake] .subj-step>header .subj-label{display:none}
-.subj[data-intake] .subj-step h2{font:600 var(--size-page-title)/1.25 var(--font-ui);letter-spacing:-.01em}
+/* A step, opened from the card: the way back is the subject's name, then one piece of paper of the page's own measure with the
+   step's name, one sentence, its tool, and its buttons under a hairline. The page's two sizes, and no accent on an ordinary link. */
+.subj[data-intake] .subj-step.zoomed{padding:var(--s5) max(var(--s6),calc((100vw - 760px)/2)) var(--s7);gap:var(--s3);font-size:var(--size-ui)}
+.subj[data-intake] .subj-step.zoomed>.subj-back{margin:0 0 0 -10px}
+.subj-paper{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s4);min-width:0;padding:20px var(--s5);border:1px solid var(--edge);border-radius:var(--r-surface);background:var(--surface-card)}
+.subj-paper[data-lead]{border-color:var(--edge-accent)}
+.subj[data-intake] .subj-step header{display:flex;align-items:baseline;justify-content:space-between;gap:var(--s1) var(--s3);flex-wrap:wrap;min-width:0;cursor:default}
+.subj[data-intake] .subj-step header .subj-label{display:none}
+.subj[data-intake] .subj-step h2{font:600 var(--size-ui)/1.4 var(--font-ui);letter-spacing:normal}
+.subj[data-intake] .subj-step header .subj-note{color:var(--fg-muted)}
+.subj-paper .subj-about{max-width:none;margin-top:calc(var(--s3)*-1)}
+.subj-paper>.subj-actions:last-child,.subj-paper>.subj-links:last-child{padding-top:var(--s4);border-top:1px solid var(--edge)}
+/* Photographs: the ones he has, as tiles to choose from; the layout's own start is the chooser's one filled button. */
+.subj-ph-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--s3)}
+.subj-ph-tile .pic{position:relative;display:block;aspect-ratio:4/5;border-radius:var(--r-control);background:var(--fill);overflow:hidden}
+.subj-ph-tile .pic img{display:block;width:100%;height:100%;object-fit:cover}
+.subj-ph-tile .pic em{position:absolute;inset:0;display:grid;place-items:center;font:400 var(--size-detail)/1.4 var(--font-ui);font-style:normal;color:var(--fg-muted)}
+.subj-ph-tile .pic i{position:absolute;top:8px;left:8px;box-sizing:border-box;width:20px;height:20px;border:1.5px solid color-mix(in srgb,white 85%,transparent);border-radius:var(--r-control);background:color-mix(in srgb,black 18%,transparent)}
+.subj-ph-tile[aria-pressed="true"] .pic i{border-color:var(--surface-card);background:var(--fg-main)}
+.subj-ph-tile[aria-pressed="true"] .pic i::after{content:"";position:absolute;left:5.5px;top:1.5px;width:5px;height:10px;border:solid var(--surface-card);border-width:0 2px 2px 0;transform:rotate(45deg)}
+.subj-ph-tile[aria-pressed="true"] .pic{outline:2px solid var(--fg-main);outline-offset:-2px}
+.subj-ph-tile .nm{display:block;margin-top:6px;font:400 var(--size-detail)/1.45 var(--font-ui);color:var(--fg-muted);overflow-wrap:anywhere}
+.subj-ph-none{font-size:var(--size-detail);color:var(--fg-muted)}
+.subj-ph-lib{margin-top:var(--s4);padding:var(--s3) var(--s4) var(--s4);border-radius:var(--r-surface);background:var(--fill)}
+.subj-ph-libh{display:flex;align-items:center;justify-content:space-between;gap:var(--s3);margin-bottom:var(--s2)}
+.subj[data-intake] .subj-step .subj-ph-libh h3{font:600 var(--size-ui)/1.4 var(--font-ui)}
+.subj-ph-words{margin-top:var(--s4)}
+.subj-ph-words summary{display:inline-flex;align-items:center;min-height:var(--ctl-h);font-size:var(--size-detail);color:var(--fg-muted);cursor:pointer}
+.subj-ph-words fieldset{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s2) var(--s3);min-width:0;margin:0;padding:var(--s3) 0;border:0;border-top:1px solid var(--edge)}
+.subj-ph-words legend{float:left;grid-column:1/-1;width:100%;padding:0;font:600 var(--size-ui)/1.4 var(--font-ui)}
+.subj-ph-words label{display:grid;gap:var(--s1);align-content:start;color:var(--fg-muted)}
+.subj-ph-words :is(textarea,input){box-sizing:border-box;width:100%;min-width:0;min-height:var(--ctl-h);padding:6px 10px;border:1px solid var(--edge-strong);border-radius:var(--r-control);background:var(--surface-card);color:var(--fg-main);font:400 var(--size-ui)/1.5 var(--font-ui);resize:vertical}
+.subj-ph-said{font-size:var(--size-detail);color:var(--fg-muted)}
+.subj-ph-said:empty{display:none}
+.subj-ph-said:focus{outline:0}
+.subj-ph-said:not(:empty){margin-top:var(--s4)}
+.subj-ph-said.bad{color:var(--fg-main)}
+.subj-ph-acts{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2);margin-top:20px;padding-top:var(--s4);border-top:1px solid var(--edge)}
+.subj-ph-acts span{margin-left:auto;font-size:var(--size-detail);color:var(--fg-muted)}
+.subj[data-intake] .subj-step [data-subj-embed="arrange"]:has([data-subj-startarrange]){display:none}
+@layer v2-controls{
+ .subj .subj-ph-tile{display:block!important;width:100%!important;height:auto!important;min-height:0!important;padding:0!important;border:0!important;border-radius:var(--r-control)!important;background:transparent!important;box-shadow:none!important;color:inherit!important;font:inherit!important;text-align:left!important;white-space:normal!important;transform:none!important;transition:none!important;cursor:pointer}
+ .subj .subj-ph-tile:focus-visible{outline:2px solid var(--edge-ink)!important;outline-offset:2px!important}
+ .subj .subj-ph-tile:disabled{opacity:.6!important;cursor:default}
+}
 .subj[data-intake] .subj-step :is(.subj-label,.subj-note,.subj-by,.subj-cs-h span,small,label,.subj-sheet span,.subj-sheet i){font-size:var(--size-detail)}
 .subj[data-intake] .subj-step :is(li,h3,b,.subj-one>p:not(.subj-label),.subj-cs-name input,.subj-say input){font-size:var(--size-ui)}
 .subj[data-intake] .subj-step small b{font-size:inherit}
@@ -94,26 +156,57 @@
 .subj[data-intake] .subj-step .subj-have{grid-template-columns:minmax(0,1fr)}
 .subj[data-intake] .subj-step .subj-have>li:has(button[data-cs]){grid-column:auto}
 .subj[data-intake] .subj-step .subj-have>li{border-radius:var(--r-control)}
-@media (max-width:850px){.subj[data-intake] .subj-step.zoomed{padding-inline:var(--s4)}}
+@media (max-width:850px){
+ .subj[data-intake] .subj-step.zoomed{padding:var(--s4) var(--s3) 120px}
+ .subj-paper{padding:var(--s4)}
+ .subj-ph-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .subj-ph-acts :is(a,button){width:100%}
+ .subj-ph-acts span{margin:0}
+ .subj-ph-words fieldset{grid-template-columns:minmax(0,1fr)}
+}
 
-dialog.v2-sheet.subj-in-sheet{width:min(680px,100%)}
+/* What opens in a sheet from this page: a thing he has, and Add a form. The sheet itself (its paper, edge, title line and
+   the page dimmed behind it) is the app's one sheet, shell/sheet.css; these rules are only what is inside one, and its width.
+   They lean on that sheet's 20 of room at each side, which version two's sheet has too. */
+dialog.v2-sheet.subj-in-sheet{width:min(680px,calc(100% - 24px))}
+dialog.v2-sheet.subj-optsdlg{width:min(520px,calc(100% - 24px))}
+.subj-in-kind{flex:none;font:400 var(--size-detail)/1.45 var(--font-ui);color:var(--fg-muted);white-space:nowrap}
+.subj-in-pad{display:grid;gap:var(--s3)}
+.subj-in-pad+.subj-in-text{margin-top:var(--s4)}
 .subj-in-sheet audio{width:100%}
-.subj-in-text{display:grid;gap:var(--s3);margin-top:var(--s3);font:400 var(--size-body)/var(--lh-page) var(--font-words);overflow-wrap:anywhere;white-space:pre-wrap}
-.subj-in-pics{display:grid;gap:var(--s4)}
-.subj-in-pics figure{display:grid;gap:var(--s1)}
-.subj-in-pics img{display:block;max-width:100%;border-radius:var(--r-control)}
-.subj-in-pics figcaption{font-size:var(--size-detail);color:var(--fg-muted)}
+.subj-in-text{display:grid;gap:var(--s3);padding-bottom:var(--s1);font:400 var(--size-body)/1.6 var(--font-words);color:var(--fg-main);overflow-wrap:anywhere;white-space:pre-wrap}
+.subj-in-pics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--s3)}
+.subj-in-pics[data-n="1"]{grid-template-columns:minmax(0,1fr)}
+.subj-in-pics[data-n="2"]{grid-template-columns:repeat(2,minmax(0,1fr))}
+.subj-in-pics[data-n="3"]{grid-template-columns:repeat(3,minmax(0,1fr))}
+.subj-in-pics figure{min-width:0;margin:0}
+.subj-in-pics img{display:block;width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:var(--r-control);background:var(--fill)}
+.subj-in-pics[data-n="1"] img{aspect-ratio:auto;object-fit:contain;background:transparent}
+.subj-in-pics figcaption{margin-top:6px;font:400 var(--size-detail)/1.45 var(--font-ui);color:var(--fg-muted);overflow-wrap:anywhere}
+/* Add a form: one row for each, with one ordinary button; the foot is one quiet line under a hairline. */
+.subj-opts{margin-top:calc(var(--s2)*-1)}
+.subj-opt{display:grid;grid-template-columns:minmax(0,1fr) auto auto;column-gap:var(--s3);align-items:center;min-height:64px;box-sizing:border-box;padding:10px 0;border-top:1px solid var(--edge)}
+.subj-opt:first-child{border-top:0}
+.subj-opt>div{min-width:0}
+.subj-opt b{font:600 var(--size-ui)/1.4 var(--font-ui);color:var(--fg-main)}
+.subj-opt b small{margin-left:6px;font:400 var(--size-detail)/1.4 var(--font-ui);color:var(--fg-muted)}
+.subj-opt p,.subj-had{font:400 var(--size-detail)/1.45 var(--font-ui);color:var(--fg-muted);overflow-wrap:anywhere}
+.subj-opt>button{grid-column:3}
+.subj-optfoot{margin:var(--s2) -20px -20px;padding:var(--s3) 20px;border-top:1px solid var(--edge);font:400 var(--size-detail)/1.45 var(--font-ui);color:var(--fg-muted)}
+@media (max-width:850px){
+ .subj-in-pics:not([data-n="1"]){grid-template-columns:repeat(2,minmax(0,1fr))}
+ .subj-optfoot{padding-bottom:calc(var(--s3) + env(safe-area-inset-bottom,0px))}
+}
 
 @media (max-width:850px){
  .subj[data-intake]{padding:var(--s5) var(--s4) 120px}
  .subj-in-card{padding:var(--s4)}
  .subj-in-then{padding:0 var(--s4)}
- .subj-in-drop{padding:var(--s6) var(--s4)}
  .subj-in-row[data-lead]::before{left:calc(var(--s4)*-1)}
- .subj-in-more span{display:none}
+ .subj-in-more span,.subj-in-none span{display:none}
+ .subj-in-none{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
 }
 @media (max-width:560px){
- .subj-in-drop .subj-in-acts{flex-direction:column}
  .subj-in-more{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
  .subj-in-more>a{grid-column:1/-1}
  .subj-in-wide{width:100%}
@@ -125,6 +218,10 @@ dialog.v2-sheet.subj-in-sheet{width:min(680px,100%)}
  .subj-in-row .acts:has(.subj-in-open:only-child){position:absolute;inset:0;margin:0}
  .subj-in-row .subj-in-open:only-child{--ctl-h:100%;width:100%;opacity:0}
  .subj-in-row .subj-in-open:only-child:focus-visible{opacity:1}
+ /* and a mark at its end says so */
+ .subj-in-row:has(.subj-in-open:only-child){grid-template-columns:40px minmax(0,1fr) 16px}
+ .subj-in-row:has(.subj-in-open:only-child)::after{content:"";grid-column:3;grid-row:1;justify-self:center;width:7px;height:7px;border:solid var(--fg-muted);border-width:1.6px 1.6px 0 0;transform:rotate(45deg)}
 }
 @media (prefers-reduced-motion:reduce){.subj-in-row .bar i{transition:none}.subj-in-row .bar.some i{width:100%;animation:none;opacity:.5}}
 .subj .subj-in p{text-wrap:pretty}
+@media (max-width:560px){.subj-had{display:none}.subj-opt{grid-template-columns:minmax(0,1fr) auto}.subj-opt>button{grid-column:2}}
