@@ -54,6 +54,8 @@
  .rd3 .rd3-b.rd3-pri:hover{background:color-mix(in srgb,var(--surface-ink) 86%,var(--surface-card))!important}
  .rd3 .rd3-b:focus-visible{outline:2px solid var(--edge-ink)!important;outline-offset:2px!important}
  .rd3 .rd3-b .v2-ic{width:16px!important;height:16px!important;flex:none!important}
+ /* Read's two buttons are its last step: on a phone they are 44 tall for the thumb, as the bottom bar is */
+ @media (max-width:850px),(pointer:coarse){.rd3 .rd3-b{height:var(--h-touch)!important;min-height:var(--h-touch)!important}}
 }
 
 @media (max-width:1280px){.rd3 .rd3-sheet{padding:48px 36px 120px}}

@@ -33,7 +33,7 @@
  const day=iso=>{const d=new Date(iso||NaN);return isNaN(d)?'':d.toLocaleDateString('en-GB',{day:'numeric',month:'long'});};
  v2.shared.startHere=function(el,ctx){
   if(!v2.isHuman()){el.hidden=true;return;}
-  el.innerHTML=`<div class="h3-start-bar" data-start-bar><p data-start-hint>${HINT}</p><span class="h3-start-acts"><button type="button" class="${SEC}" data-start="choose">Choose files</button><button type="button" class="${QUIET}" data-start="phone">Check the phone</button></span></div>
+  el.innerHTML=`<div class="h3-start-bar" data-start-bar><p data-start-hint>${HINT}</p><span class="h3-start-acts"><button type="button" class="${QUIET}" data-start="choose">Choose files</button><button type="button" class="${QUIET}" data-start="phone">Check the phone</button></span></div>
    <form class="h3-start-form" data-start-form hidden><p data-start-what></p><label for="h3-start-name">Subject name</label><div class="h3-start-line"><input id="h3-start-name" name="name" maxlength="${NAME_MAX}" required autocomplete="off"><span class="h3-start-acts"><button type="submit" class="${PRI}">Start the subject</button><button type="button" class="${QUIET}" data-start="cancel">Cancel</button></span></div></form>
    <p class="h3-start-said" role="status" data-start-said></p>
    <section class="h3-start-phone" data-start-phone hidden aria-labelledby="h3-start-ph"></section>

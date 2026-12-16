@@ -32,7 +32,8 @@
 
 /* ---------- one ask: a piece of paper ---------- */
 .v3-ny .n3-list{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;min-width:0}
-.v3-ny .n3-list.n3-three{grid-template-columns:repeat(3,minmax(0,1fr))}
+/* Home shows one question at a time, across the page, so it reads as a sentence and not as a narrow card */
+.v3-ny .n3-list.n3-three{grid-template-columns:minmax(0,1fr)}
 .v3-ny .n3-ask{display:flex;flex-direction:column;min-width:0;border:1px solid var(--edge);border-radius:8px;background:var(--surface-card);scroll-margin-top:64px}
 .v3-ny .n3-ask.n3-now{border-color:var(--warm)}
 .v3-ny .n3-ask:focus-visible{outline-offset:1px;border-radius:8px}
