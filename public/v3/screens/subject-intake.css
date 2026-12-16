@@ -135,6 +135,22 @@
 .subj-ph-acts{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2);margin-top:20px;padding-top:var(--s4);border-top:1px solid var(--edge)}
 .subj-ph-acts span{margin-left:auto;font-size:var(--size-detail);color:var(--fg-muted)}
 .subj[data-intake] .subj-step [data-subj-embed="arrange"]:has([data-subj-startarrange]){display:none}
+/* The layout editor, opened here, was coloured for a dark page. Its tools take this page's colours; the article inside keeps the dark
+   paper it is made on, so what he sees is what is saved. When nothing changed since, the editor's own line about it says nothing. */
+.subj[data-intake] .subj-step .subj-embed .ar-composition-workbench{background:var(--surface-card)!important;color:var(--fg-main)}
+.subj[data-intake] .subj-step .subj-embed .ar-composition-workbench .ar-output-reader.cwb-paper{background:var(--tj-read-bg)!important}
+.subj[data-intake] .subj-step .subj-embed .ar-composition-workbench .cwb-paper .ar-recorded-prose{padding-inline:20px}
+.subj[data-intake] .subj-step .subj-embed .ar-composition-workbench :is(.cwb-toolbar,.cwb-tabs,.cwb-canvas,.cwb-inspector,.cwb-status,.cwb-manuscript-receipt,.cwb-new-options,.cwb-no-photo){background:transparent!important;border-color:var(--edge)!important}
+.subj[data-intake] .subj-step .subj-embed .ar-composition-workbench .cwb-new-options{background:var(--surface-card)!important}
+.subj[data-intake] .subj-step .subj-embed .ar-composition-workbench :is(h1,h2,h3,strong):not(.ar-output-reader *){color:var(--fg-main)!important}
+.subj[data-intake] .subj-step .subj-embed .ar-composition-workbench :is(.cwb-field,.cwb-help,.cwb-status,.cwb-status>span,.cwb-tabs button span,.cwb-manuscript-receipt,.cwb-menu-label,.cwb-rename,.cwb-stale,.cwb-no-photo,.cwb-empty-mark){color:var(--fg-muted)!important}
+.subj[data-intake] .subj-step .subj-embed .ar-composition-workbench .cwb-saved a{color:var(--fg-main)!important;text-decoration:underline}
+.subj[data-intake] .subj-step .subj-embed .ar-composition-workbench .cwb-field :is(input,textarea,select){background:var(--surface-card)!important;color:var(--fg-main)!important;border-color:var(--edge-strong)!important}
+.subj[data-intake] .subj-step .subj-embed .ar-composition-workbench .cwb-photo-list .cwb-photo-row{background:transparent!important;border-color:var(--edge)!important;color:var(--fg-main)!important}
+.subj[data-intake] .subj-step .subj-embed .ar-composition-workbench .cwb-photo-list .cwb-photo-row[aria-pressed=true]{background:var(--fill)!important;border-color:var(--fg-main)!important}
+.subj[data-intake] .subj-step .subj-embed .ar-composition-workbench .cwb-manuscript-receipt:not(.is-stale){display:none!important}
+.subj[data-intake] .subj-step .subj-embed .ar-composition-workbench .cwb-manuscript-receipt.is-stale{flex-wrap:wrap!important;background:var(--fill)!important}
+.subj[data-intake] .subj-step .subj-embed .ar-composition-workbench .cwb-status>span:last-child:not(:first-child){display:none}
 @layer v2-controls{
  .subj .subj-ph-tile{display:block!important;width:100%!important;height:auto!important;min-height:0!important;padding:0!important;border:0!important;border-radius:var(--r-control)!important;background:transparent!important;box-shadow:none!important;color:inherit!important;font:inherit!important;text-align:left!important;white-space:normal!important;transform:none!important;transition:none!important;cursor:pointer}
  .subj .subj-ph-tile:focus-visible{outline:2px solid var(--edge-ink)!important;outline-offset:2px!important}

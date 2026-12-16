@@ -403,6 +403,7 @@ const flat=text=>String(text??'').replace(/\s*[\r\n]+\s*/g,' ');
      for(const [rid,e] of st.edits){if(!e.orig)e.orig=st.rows.find(x=>x.id===rid)?.words??'';}
     }
     shell();stash();W.loadBack();paintSaved();
+    if(st.starting&&st.human&&!st.src&&!dirty())void startFromKept();
     void W.sendAsides();void W.loadAsides();
     if(restored&&dirty()&&newer)noticeNewer(read);
     else if(restored&&dirty()){say('Your unsaved words from earlier are back.','info');schedule(600);}
@@ -411,6 +412,14 @@ const flat=text=>String(text??'').replace(/\s*[\r\n]+\s*/g,' ');
     if(st.starting&&st.human&&!dirty()&&!st.conflict&&st.rows.some(r=>r.words.trim()))void startArticle();
     void W.offerNext();for(const ms of [3000,12000])clk['offer'+ms]=setTimeout(()=>void W.offerNext(),ms);
    }catch(error){if(ctx.signal.aborted)return;plain(error.message||'This piece could not be opened.');}
+  }
+  /** A new Article opens on an empty page. The lines he kept are what it is written from, so they open beside it; on a phone,
+      where they would cover the page, a line says they are there. */
+  async function startFromKept(){
+   const n=await v2.call('subject-lines',{parentStudyId:id}).then(r=>(r?.lines||[]).length,()=>0);
+   if(!n||clk.gone||ctx.signal.aborted||st.src||dirty())return;
+   if(root.matchMedia?.('(min-width:851px)').matches!==false){W.showSources(true,{keep:false});return;}
+   $('[data-wr-text]')?.insertAdjacentHTML('beforebegin',`<p data-wr-kept><button type="button" class="${CP} pri" data-wr="src">${n===1?'Place the line you kept':'Place from the '+n+' lines you kept'}</button></p>`);
   }
   function shell0(text){shell();$('[data-wr-text]').innerHTML=`<p class="wr-dim" role="status">${esc(text)}</p>`;}
   function leave(){
@@ -511,7 +520,7 @@ const flat=text=>String(text??'').replace(/\s*[\r\n]+\s*/g,' ');
  }
  /** The Magazine's own words for a refusal (the app's general line for a 409 says the page is out of date, which is not the case). */
  const storyWords=error=>String(error?.body?.error||error?.message||'');
- const NO_DRAFT='This story has no draft yet, so there are no words here. A draft is started in the Magazine; it is not started from here.';
+ const NO_DRAFT='This story has no draft yet, so there are no words here. The first draft is written with an assistant, in the Magazine. When it is there you can read and check it here.';
  v2.shared.writeStory=Object.freeze({placeEdit,counterpartOf,proposalChanges,markupIn,keptEntries,keptUnsaved,storyHasNoDraft,storyWords,NO_DRAFT,STORY_KEY});
 
  function openStory(page,ctx,found){
@@ -1005,7 +1014,7 @@ const flat=text=>String(text??'').replace(/\s*[\r\n]+\s*/g,' ');
     ctx.setAdvanced({subject:id,piece:story.pieceId,section:'write'});
     if(ctx.query.piece&&!st.form){plainText('This piece is not one of this subject’s Articles, or it does not exist. Go back to the subject to choose one.',false);return;}
     let read;
-    const none=async()=>{st.none=true;shell();$('[data-wr-text]').innerHTML=`<p class="wr-dim" role="status">${esc('This story has no draft yet, so there are no words to write on here. A draft is started in the Magazine; it is not started from here.')}</p>`;$('.wr-todo')?.remove();};
+    const none=async()=>{st.none=true;shell();$('[data-wr-text]').innerHTML=`<p class="wr-dim" role="status">${esc('This story has no draft yet, so there are no words to write on here. The first draft is written with an assistant, in the Magazine. When it is there you can read and check it here.')}</p>`;$('.wr-todo')?.remove();};
     try{read=found.initialRead||await readStory();}
     catch(error){
      if(ctx.signal.aborted)return;

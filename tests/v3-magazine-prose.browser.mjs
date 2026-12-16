@@ -63,7 +63,7 @@ try{
  assert.equal(await read.locator('strong').innerText(),'small clay bowl');
  assert.equal(await read.locator('blockquote em').innerText(),'handwriting');assert.equal(await read.locator('li').count(),2);
  await page.goto(base+'/v3/index.html?reviewActor=agent:codex#/write/mag-bamboo-carver?piece=mag-bamboo-carver%3Aarticle');
- await page.getByText('This story has no draft yet, so there are no words to write on here. A draft is started in the Magazine; it is not started from here.',{exact:true}).waitFor();
+ await page.getByText('This story has no draft yet, so there are no words to write on here. The first draft is written with an assistant, in the Magazine. When it is there you can read and check it here.',{exact:true}).waitFor();
  assert.equal(fs.readFileSync(draft,'utf8'),manuscript);assert.deepEqual(errors,[]);
  assert.ok(writes.every(p=>p==='/api/presence'),JSON.stringify(writes));
  // Advanced owns its existing initialization commands; validate that destination separately.

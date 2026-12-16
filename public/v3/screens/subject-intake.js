@@ -334,7 +334,7 @@
   /** Under the cards: what is going on, in a sentence; then two labelled lines of quiet buttons, what comes after the one
       thing that needs him ("Then") and what is done in another place ("In Advanced", or "In the Magazine" for a story). */
   function paintThen(n){
-   const bare=deps.items()&&!rows.length,{form}=deps.steps(),at=s=>` data-step="${esc(s.id)}"`;
+   const bare=deps.items()&&!rows.length,{form,steps}=deps.steps(),at=s=>` data-step="${esc(s.id)}"`;
    const go=s=>s.id==='form'?b('form',esc(S.label(s)),QUIET):deps.href(s)?link(deps.href(s),esc(S.label(s)),QUIET,at(s)):b('step',esc(S.label(s)),QUIET,at(s));
    const talkers=rows.filter(r=>r.type==='recording'),readAll=talkers.length&&talkers.every(r=>r.state==='kept'||r.state==='ready'&&deps.stage(r.job).state==='done');
    const coming=rows.some(r=>r.type==='recording'&&r.state!=='kept')&&!readAll&&n?.kind!=='read'&&n?.kind!=='use',has=weights.later.some(s=>s.id==='transcript');
@@ -345,7 +345,8 @@
    const now=!working?'':sending()?(quiet?'Nothing needs you yet. ':'')+'Keep this window open until everything is added. ':quiet?'Nothing needs you yet. This carries on if you leave the page'+(writing?', and the transcript appears here when it is made. ':'. '):'';
    const asks=deps.standing()?.asks||0,line=(name,list,more='')=>list.length?`<div class="subj-in-line"${more}${deps.magazine()?' data-wide':''}><span>${name}</span>${list.join('')}</div>`:'';
    put($('[data-in-then]'),(now?`<p>${now}</p>`:'')+(asks?`<p><a href="#/needs-you">${plural(asks,'question')}</a> about this subject ${asks===1?'is':'are'} waiting for you.</p>`:'')
-    +(!parts.length&&!n&&form&&!working&&!rows.some(r=>r.state==='needs')?'<p>'+(asks?'Nothing else here needs you.':away.length?'Nothing here needs you.':'Everything is done.')+'</p>':'')
+    +(!parts.length&&!n&&form&&!working&&!rows.some(r=>r.state==='needs')?'<p>'+(asks?'Nothing else here needs you.':away.length?'Nothing here needs you.':S.behind(steps,form)?'This is out. The words have changed since they were checked.':'Everything is done.')+'</p>':'')
+    +(deps.magazine()&&weights.away.some(s=>s.id==='words')?'<p data-in-nodraft>Nothing is written yet. The first draft is written with an assistant, in the Magazine. When it is there you can read and check it here.</p>':'')
     +line('Then',parts,' data-in-later')+line(where,away,' data-in-away'));
   }
   /** A Magazine story keeps its material in the Magazine: what is there, counted, and the way to it. */

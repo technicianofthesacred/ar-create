@@ -103,6 +103,8 @@
  async function route(){
   if(!screens.length)return;
   const {parts,query}=parse(),found=match(parts);
+  // The screen that is open may take a new address of its own without being drawn again (Back closing what it opened over itself).
+  if(found&&active?.screen===found.screen&&active.ctx.path===parts.join('/')&&typeof active.ctx.address==='function'&&safe(()=>active.ctx.address(query),false))return;
   if(found)return show(found.screen,found.params,query,parts);
   // An unknown route goes Home; replacing the address fires hashchange, which routes again.
   if(root.location.hash!=='#/'){root.location.replace('#/');return;}
@@ -313,7 +315,7 @@
   screen,href,go,route:()=>active?{id:active.screen.id,params:{...active.ctx.params},query:{...active.ctx.query},path:active.ctx.path}:null,
   screens:()=>screens.map(s=>({id:s.id,route:s.route})),
   // commands and changes
-  call:(name,input,options)=>client.call(name,input,options),
+  call:(name,input,options)=>client.call(name,input,options),isAsset:u=>client.isAsset(u),asset:(u,options)=>client.asset(u,options),
   on:(filter,fn)=>live.on(filter,fn),
   expect:record=>({expectedRevision:record?.revision??0,...(typeof record?.hash==='string'?{expectedHash:record.hash}:{})}),
   actor:()=>client.actor(),isHuman:()=>client.isHuman(),actorName:C.actorName,Error:C.V2Error,
