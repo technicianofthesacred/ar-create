@@ -20,7 +20,8 @@ export async function startTeajia({entries=[],keepDoor=true,acceptsArFields=true
   if(body.method==='tools/list'){answer({tools:tools.map(name=>({name,inputSchema:{type:'object',properties:{confirm:{},...(acceptsArFields?{ar_source_id:{},ar_source_hash:{}}:{})}}}))});return;}
   const {name,arguments:args}=body.params;seen.calls.push({name,args});
   const out=value=>answer({content:[{type:'text',text:JSON.stringify(value)}],structuredContent:value});
-  if(!tools.includes(name)){out({error:'Unknown tool: '+name});return;}
+  if(!tools.includes(name)){res.writeHead(200,{'content-type':'application/json'});res.end(JSON.stringify({jsonrpc:'2.0',id:body.id,error:{code:-32601,message:'Unknown tool: '+name}}));return;}
+  if(name==='mark_kept_taken'&&waiting.get(args.kept_id)?.taken){out({error:'already_taken',message:'Taken already.'});return;}
   if(!acceptsArFields&&('ar_source_id' in args)){out({error:'unknown field ar_source_id'});return;}
   if(name==='list_kept'){out({entries:[...waiting.values()].filter(e=>!e.taken)});return;}
   if(!args.confirm){const t=randomUUID();tickets.set(t,{name,args});out({preview:{tool:name},confirmation_token:t});return;}

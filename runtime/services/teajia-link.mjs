@@ -106,7 +106,7 @@ export function createTeajiaClient({ readKey, fetcher = globalThis.fetch, baseUr
     // A streamed answer carries the JSON on its data line.
     if (/^(event|data):/m.test(text)) text = text.split('\n').filter((l) => l.startsWith('data:')).map((l) => l.slice(5).trim()).pop() || '';
     let body; try { body = JSON.parse(text); } catch { fail('Teajia answered something unreadable. Nothing was changed.', 502); }
-    if (body.error) fail(`Teajia: ${String(body.error.message || 'refused').slice(0, 300)}`, 502);
+    if (body.error) { const said = String(body.error.message || 'refused').slice(0, 300); fail(`Teajia: ${said}`, /unknown tool/i.test(said) ? 501 : 502); }
     return body.result;
   }
   async function call(name, args) {
@@ -114,8 +114,8 @@ export function createTeajiaClient({ readKey, fetcher = globalThis.fetch, baseUr
     let value = result?.structuredContent;
     if (!value) { try { value = JSON.parse(result?.content?.find((c) => c.type === 'text')?.text || 'null'); } catch { value = null; } }
     if (value && typeof value === 'object' && 'value' in value && Object.keys(value).length === 1) value = value.value;
-    const said = (value && typeof value === 'object' && !Array.isArray(value) && typeof value.error === 'string' && value.error) || (result?.isError && (result?.content?.[0]?.text || 'refused'));
-    if (said) fail(`Teajia ${name}: ${String(said).slice(0, 300)}`, /unknown tool/i.test(said) ? 501 : 409);
+    const said = (value && typeof value === 'object' && !Array.isArray(value) && typeof value.error === 'string' && (value.message ? `${value.message} (${value.error})` : value.error)) || (result?.isError && (result?.content?.[0]?.text || 'refused'));
+    if (said) throw Object.assign(new LinkError(`Teajia ${name}: ${String(said).slice(0, 300)}`, /unknown tool/i.test(said) ? 501 : 409), { code: value?.error || null });
     return value;
   }
   /** Preview, then confirm with the ticket the preview gave. Answers {preview, result}. */
@@ -257,6 +257,7 @@ export function createTeajiaLink({ dataDir, readKey, local, fetcher = globalThis
       await teajia.confirmed(TOOLS.taken, { kept_id: record.keptId, ar_source_id: record.source.id, ar_source_hash: record.source.hash });
       saveKept({ ...record, phase: 'taken', note: null }); result.taken++;
     } catch (error) {
+      if (error.code === 'already_taken') { saveKept({ ...record, phase: 'taken', note: null }); result.taken++; return; }
       // Kept here already; Teajia is told again on the next check. Its copy stays until then.
       saveKept({ ...record, note: String(error.message || 'Teajia was not told yet.').slice(0, 200) });
       result.problems.push('Kept here; Teajia will be told on the next check.');
@@ -293,7 +294,7 @@ export function createTeajiaLink({ dataDir, readKey, local, fetcher = globalThis
         if (read.bytes.length > MAX_OFFER_PHOTO_BYTES) fail('The photo is larger than 12 MB.', 413);
         source = { id: input.sourceId, hash: read.hash };
         tool = TOOLS.photo;
-        args = { product_id: input.productId.trim(), image_base64: read.bytes.toString('base64'), share: 'offered' };
+        args = { product_id: input.productId.trim(), image_base64: read.bytes.toString('base64'), mime_type: type, share: 'offered' };
       } else {
         const title = typeof input.title === 'string' ? input.title.trim() : '';
         if (!title || title.length > 160) fail('Give the article a title (up to 160 characters).');

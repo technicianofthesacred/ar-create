@@ -99,7 +99,7 @@ test('a photo from the Library is offered to a tea, with where it came from',asy
  const done=await f.link.offer({operationId,kind:'photo',sourceId:id,productId:'p-7'});
  assert.equal(done.phase,'offered');assert.equal(done.teajia.photograph_id,'ph-1');
  const sent=f.teajia.seen.confirms.find(c=>c.name==='offer_photograph').args;
- assert.equal(sent.product_id,'p-7');assert.equal(sent.share,'offered');assert.equal(sent.ar_source_id,id);assert.equal(sent.ar_source_hash,'hash-'+id);
+ assert.equal(sent.product_id,'p-7');assert.equal(sent.share,'offered');assert.equal(sent.mime_type,'image/jpeg');assert.equal(sent.ar_source_id,id);assert.equal(sent.ar_source_hash,'hash-'+id);
  assert.ok(Buffer.from(sent.image_base64,'base64').equals(PHOTO));
  const again=await f.link.offer({operationId,kind:'photo',sourceId:id,productId:'p-7'});
  assert.equal(again.replayed,true);assert.equal(f.teajia.seen.confirms.filter(c=>c.name==='offer_photograph').length,1,'offered once');
@@ -144,4 +144,17 @@ test('readKept refuses unknown kinds and non-https media; the note keeps line br
  const k=readKept(words);
  assert.ok(keptNote(k).includes('rain.\nI drank'));
  assert.equal(normalise('a’b  \n c'),"a'b c");
+});
+
+test('Teajia already took it (a reply lost on the way back): counted as told, not an error',async t=>{
+ const f=await setup(t,{entries:[words]});
+ const real=f.teajia.seen;let drop=true;
+ // First check: AR Create keeps it, but pretend Teajia's answer to mark_kept_taken never arrived.
+ const link=createTeajiaLink({dataDir:f.dir,readKey:async()=>({key:KEY}),local:f.local,baseUrl:f.teajia.origin,fetcher:async(url,init)=>{const r=await fetch(url,init);if(drop&&String(init?.body||'').includes('"confirm"')&&String(init.body).includes('mark_kept_taken')){drop=false;throw new Error('lost');}return r;}});
+ const first=await link.check();
+ assert.equal(first.kept,1);assert.equal(first.taken,0);
+ assert.equal(link.kept()[0].phase,'kept');
+ const second=await link.check();
+ assert.equal(second.taken,1);assert.equal(link.kept()[0].phase,'taken');
+ assert.equal(f.local.files.size,1,'kept once');assert.ok(real.calls.length>0);
 });
