@@ -10,7 +10,7 @@ export async function startTeajia({entries=[],keepDoor=true,acceptsArFields=true
  const waiting=new Map(entries.map(e=>[e.kept_id,{...e}]));
  const seen={calls:[],confirms:[],unauthorised:0,photoFetches:0};
  const tickets=new Map();
- const tools=[...(keepDoor?['list_kept','mark_kept_taken']:[]),'offer_photograph','create_article_draft'];
+ const tools=[...(keepDoor?['list_kept','mark_kept_taken']:[]),'offer_photograph','create_article_draft','offer_tea_note'];
  const server=http.createServer(async(req,res)=>{
   const chunks=[];for await(const c of req)chunks.push(c);
   if(req.url.startsWith('/media/')){seen.photoFetches++;res.writeHead(200,{'content-type':'image/jpeg'});res.end(PHOTO);return;}
@@ -31,6 +31,7 @@ export async function startTeajia({entries=[],keepDoor=true,acceptsArFields=true
   seen.confirms.push({name,args:rest});
   if(name==='mark_kept_taken'){const e=waiting.get(args.kept_id);if(e){e.taken=true;delete e.words;}out({ok:true});return;}
   if(name==='offer_photograph'){out({ok:true,photograph_id:'ph-1',product_id:args.product_id});return;}
+  if(name==='offer_tea_note'){out({committed:true,journal_entry_id:'j-3',sitting_id:'s-4'});return;}
   out({ok:true,article_id:'art-9',slug:'a-cup'});
  });
  await new Promise(r=>server.listen(0,'127.0.0.1',r));

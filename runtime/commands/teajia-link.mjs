@@ -15,5 +15,5 @@ export const TEAJIA_LINK_COMMANDS = Object.freeze([
 export const TEAJIA_LINK_HUMAN_ONLY = Object.freeze([]);
 export const TEAJIA_LINK_BODY = Object.freeze({
   '/api/teajia-link/check': ['(no fields) asks Teajia once for what Claude threads kept, files each into the Library and tells Teajia it was taken'],
-  '/api/teajia-link/offer': ['operationId (fresh UUID)', 'kind:photo|article', 'sourceId (the Library source it comes from)', 'productId? (photo: the tea, from search_tea)', 'title? (article)', 'subtitle? (article)', 'blocks? (article: [{type:intro|paragraph|section_heading|quote, text}], each text exactly his words in the source)'],
+  '/api/teajia-link/offer': ['operationId (fresh UUID)', 'kind:photo|note|article', 'sourceId (the Library source it comes from)', 'productId? (photo, note: the tea, from search_tea)', 'words? (note: his exact words from the source, up to 4000 characters)', 'title? (article)', 'subtitle? (article)', 'blocks? (article: [{type:intro|paragraph|section_heading|quote, text}], each text exactly his words in the source)'],
 });

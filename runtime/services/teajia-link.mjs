@@ -6,7 +6,8 @@
 //                          note, a photo as the photo itself, a film or link as a note holding the link
 //   Mac answers        ->  mark_kept_taken with the Library id and hash; Teajia then drops its copy
 //
-//   Mac offers         ->  a photo of a tea (offer_photograph) or an article draft (create_article_draft) to Teajia.
+//   Mac offers         ->  a photo of a tea (offer_photograph), his words on a tea (offer_tea_note) or an article
+//                          draft (create_article_draft) to Teajia.
 //                          Both land only in Adrian's own view there; he bumps a piece up to everyone, or takes it off.
 //
 // Pull, never push: Teajia cannot reach this Mac, so the Mac asks, and only when told to (the `teajia check` command or
@@ -28,7 +29,8 @@ export const KEY_NAME = 'TEAJIA_MCP_TOKEN';
 export const TEAJIA_INFISICAL_PROJECT_ID = 'c308d284-e9c0-45aa-a45a-4d187ee2e4a8';
 export const DEFAULT_BASE_URL = 'https://api.teajia.com';
 export const KEPT_FOLDER = 'Kept from Claude';
-export const TOOLS = Object.freeze({ list: 'list_kept', taken: 'mark_kept_taken', photo: 'offer_photograph', article: 'create_article_draft' });
+export const TOOLS = Object.freeze({ list: 'list_kept', taken: 'mark_kept_taken', photo: 'offer_photograph', article: 'create_article_draft', note: 'offer_tea_note' });
+const MAX_NOTE_CHARS = 4000;
 const MAX_MEDIA_BYTES = 25 * 1024 * 1024;
 const MAX_OFFER_PHOTO_BYTES = 12 * 1024 * 1024;
 const MAX_PER_CHECK = 25;
@@ -267,13 +269,14 @@ export function createTeajiaLink({ dataDir, readKey, local, fetcher = globalThis
   /**
    * Offers one piece to Teajia, where it lands only in Adrian's own view.
    *   {operationId, kind:'photo', sourceId, productId}
+   *   {operationId, kind:'note', sourceId, productId, words}   (his exact words from the source)
    *   {operationId, kind:'article', sourceId, title, subtitle?, blocks:[{type, text}]}
    * The same operationId answers the same record again; a different input under it is refused.
    */
   async function offer(input = {}) {
     if (!input || typeof input !== 'object' || Array.isArray(input)) fail('Send the offer as an object.');
-    const allowed = { photo: ['operationId', 'kind', 'sourceId', 'productId'], article: ['operationId', 'kind', 'sourceId', 'title', 'subtitle', 'blocks'] }[input.kind];
-    if (!allowed) fail('kind is photo or article.');
+    const allowed = { photo: ['operationId', 'kind', 'sourceId', 'productId'], note: ['operationId', 'kind', 'sourceId', 'productId', 'words'], article: ['operationId', 'kind', 'sourceId', 'title', 'subtitle', 'blocks'] }[input.kind];
+    if (!allowed) fail('kind is photo, note or article.');
     const extra = Object.keys(input).filter((k) => !allowed.includes(k));
     if (extra.length) fail(`Unknown fields: ${extra.join(', ')}.`);
     const file = offerFile(input.operationId);
@@ -295,6 +298,16 @@ export function createTeajiaLink({ dataDir, readKey, local, fetcher = globalThis
         source = { id: input.sourceId, hash: read.hash };
         tool = TOOLS.photo;
         args = { product_id: input.productId.trim(), image_base64: read.bytes.toString('base64'), mime_type: type, share: 'offered' };
+      } else if (input.kind === 'note') {
+        if (typeof input.productId !== 'string' || !input.productId.trim()) fail('Name the tea (productId from search_tea).');
+        if (typeof input.words !== 'string' || !input.words.trim()) fail('Send his words on the tea.');
+        if (input.words.length > MAX_NOTE_CHARS) fail(`A tea note is at most ${MAX_NOTE_CHARS} characters.`);
+        const read = await local.readText(input.sourceId);
+        if (typeof read.text !== 'string') fail('That source has no text to quote from.', 415);
+        if (!normalise(read.text).includes(normalise(input.words))) fail('These are not his words as kept. Copy them exactly from the source; rewording stays a proposal in AR Create.', 422);
+        source = { id: input.sourceId, hash: read.hash };
+        tool = TOOLS.note;
+        args = { product_id: input.productId.trim(), words: input.words.trim() };
       } else {
         const title = typeof input.title === 'string' ? input.title.trim() : '';
         if (!title || title.length > 160) fail('Give the article a title (up to 160 characters).');
@@ -319,7 +332,7 @@ export function createTeajiaLink({ dataDir, readKey, local, fetcher = globalThis
       writeJson(file, record);
       try {
         const { result } = await teajia.confirmed(tool, args);
-        const teajiaIds = pick(result, ['photograph_id', 'photo_id', 'article_id', 'id', 'slug', 'product_id', 'url']);
+        const teajiaIds = pick(result, ['photograph_id', 'photo_id', 'journal_entry_id', 'sitting_id', 'article_id', 'id', 'slug', 'product_id', 'url']);
         const done = { ...record, phase: 'offered', teajia: teajiaIds, offeredAt: iso(now()) };
         writeJson(file, done); emit('offered', { kind: input.kind, sourceId: source.id });
         return done;

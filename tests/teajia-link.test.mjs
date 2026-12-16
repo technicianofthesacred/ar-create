@@ -126,7 +126,7 @@ test('an article offer carries only his words from the source it names',async t=
  const sent=f.teajia.seen.confirms.find(c=>c.name==='create_article_draft').args;
  assert.equal(sent.body.length,3);assert.equal(sent.ar_source_id,id);
  await assert.rejects(f.link.offer({operationId:randomUUID(),kind:'article',sourceId:id,title:'x',blocks:[{type:'paragraph',text:'x'.repeat(601)}]}),/longer than 600/);
- await assert.rejects(f.link.offer({operationId:randomUUID(),kind:'note',sourceId:id}),/kind is photo or article/);
+ await assert.rejects(f.link.offer({operationId:randomUUID(),kind:'shout',sourceId:id}),/kind is photo, note or article/);
  await assert.rejects(f.link.offer({operationId:'nope',kind:'photo',sourceId:id,productId:'p'}),/fresh operationId/);
 });
 
@@ -157,4 +157,14 @@ test('Teajia already took it (a reply lost on the way back): counted as told, no
  const second=await link.check();
  assert.equal(second.taken,1);assert.equal(link.kept()[0].phase,'taken');
  assert.equal(f.local.files.size,1,'kept once');assert.ok(real.calls.length>0);
+});
+
+test('his words on a tea go to his own tasting journal there, only if they are his words',async t=>{
+ const f=await setup(t);
+ const {id}=await f.local.importFile({folder:'Kept from Claude/2026-12',name:'n.md',bytes:Buffer.from('The Gushu Red tastes like the forest after rain.')});
+ await assert.rejects(f.link.offer({operationId:randomUUID(),kind:'note',sourceId:id,productId:'p-7',words:'Bright and floral.'}),e=>e.status===422);
+ const done=await f.link.offer({operationId:randomUUID(),kind:'note',sourceId:id,productId:'p-7',words:'tastes like the forest after rain.'});
+ assert.equal(done.teajia.journal_entry_id,'j-3');
+ const sent=f.teajia.seen.confirms.find(c=>c.name==='offer_tea_note').args;
+ assert.equal(sent.product_id,'p-7');assert.equal(sent.ar_source_id,id);
 });

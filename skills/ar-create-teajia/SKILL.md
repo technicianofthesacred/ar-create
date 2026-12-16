@@ -17,8 +17,9 @@ On the Mac, `node "$CLI" teajia check --input '{}'` files everything waiting int
 
 1. Find the tea with the Teajia connector (`search_tea`), never by guessing a name.
 2. A photo: `teajia offer --input '{"operationId":"<uuid>","kind":"photo","sourceId":"<library id>","productId":"<id>"}'`. It joins the shop's offered photographs; Adrian places it.
-3. An article draft: `kind:"article"` with `title` and `blocks`. Each block is copied exactly from the source (his words); cut at his sentences, never reword. A refused block (422) means it is not his words: fix the selection, not the check.
-4. Nothing goes public from here. Bumping a piece up to everyone is his, on Teajia.
+3. His words on a tea: `kind:"note"` with `productId` and `words` copied exactly from the source; they land in his own tasting journal there.
+4. An article draft: `kind:"article"` with `title` and `blocks`. Each block is copied exactly from the source (his words); cut at his sentences, never reword. A refused block (422) means it is not his words: fix the selection, not the check.
+5. Nothing goes public from here. Bumping a piece up to everyone is his, on Teajia.
 
 ## Instagram
 

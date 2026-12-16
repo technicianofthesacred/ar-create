@@ -18,12 +18,13 @@ Teajia and every cloud Claude thread cannot reach this Mac, so the Mac asks, onl
 | The Mac asks what waits | `teajia check` | Teajia `list_kept` |
 | Each is filed whole into the Library, folder `Kept from Claude/<yyyy-mm>`: words as a note with what it is about at the top, a photo as the photo itself (true bytes), a film or link as a note holding the link | AR Create | Library import |
 | Teajia is told, with the Library id and hash, and drops its copy | AR Create | Teajia `mark_kept_taken` (preview, then confirm) |
-| A finished piece is offered back; it lands only in his own view | `teajia offer` | Teajia `offer_photograph`, `create_article_draft` |
+| A finished piece is offered back; it lands only in his own view | `teajia offer` | Teajia `offer_photograph`, `offer_tea_note`, `create_article_draft` |
 
 Teajia keeps an untaken entry until AR Create has it. An entry AR Create cannot read stays on Teajia; one it fails to file three times is set aside and shown in `teajia kept`.
 
 ## Offers
 
+- **His words on a tea**: `{operationId, kind:"note", sourceId, productId, words}`. The words must be found exactly in the source. They land as a new sitting in his own tasting journal for that tea (`offer_tea_note`), private until he shares or stars it there.
 - **Photo of a tea**: `{operationId, kind:"photo", sourceId, productId}`. The Library photo goes as its own bytes (never re-graded) to `offer_photograph` with `share:"offered"`. It joins the shop's offered photographs, where Adrian places it, makes it lead, passes or hides it.
 - **Article draft**: `{operationId, kind:"article", sourceId, title, subtitle?, blocks:[{type, text}]}`. Every block except a `section_heading` must be found exactly (spaces and curly quotes aside) in the source it names, so only his words leave as his. An assistant's own sentences stay proposals inside AR Create. Blocks are at most 600 characters (Teajia's limit). It lands as a private draft; publishing stays his on Teajia.
 - Both carry `ar_source_id` and `ar_source_hash` when Teajia's tool accepts them, so the piece is traceable to the original. The same `operationId` answers the same record again; a different input under it is refused.
@@ -51,4 +52,4 @@ Tests: `tests/teajia-link.test.mjs` (the flow against a fake Teajia and a fake L
 ## Not built yet
 
 - A screen in AR Create showing what was kept and offered (needs Adrian's plan and visual approval).
-- Offering a tea note, a Tea Table piece or a film for a tea: waits on Teajia's doors for those.
+- Offering a Tea Table piece or a film for a tea: waits on Teajia's doors for those.
