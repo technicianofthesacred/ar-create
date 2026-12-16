@@ -316,3 +316,20 @@ test('--deps-from is honoured only inside the checkout or the home; elsewhere th
  modules(path.join(s.home,'service'));
  result=s.run('--dry-run','--deps-from',path.join(s.home,'service'));assert.equal(result.status,0,result.stderr);assert.match(result.stdout,/copied from --deps-from/);
 });
+
+test('--copy-data-to saves a second copy of the data before the swap, and a copy that cannot be made stops the release',t=>{
+ const s=scene(t);write(s.home,'data/saved.json','{"precious":true}');
+ s.commit('first');
+ const to=path.join(s.base,'second copy');
+ let result=s.run('--copy-data-to',to);assert.equal(result.status,0,result.stderr);
+ assert.match(result.stdout,/data copy \S+ saved in .*: 1 files/);
+ const lists=fs.readdirSync(path.join(to,'snapshots'));assert.equal(lists.length,1);
+ const list=JSON.parse(fs.readFileSync(path.join(to,'snapshots',lists[0]),'utf8'));
+ assert.deepEqual(Object.keys(list.files),['data/saved.json'],'taken before this release wrote its own record');
+ assert.equal(fs.readFileSync(path.join(s.home,'data/saved.json'),'utf8'),'{"precious":true}');
+ // A copy that cannot be made (its place is inside the data) refuses, and the installed service stays as it was.
+ s.write('runtime/lib.mjs','export const one=2;\n');s.commit('second');
+ result=s.run('--copy-data-to',path.join(s.home,'data','copies'));assert.equal(result.status,1);assert.match(result.stderr,/cannot live inside the data/);
+ assert.equal(fs.readFileSync(path.join(s.home,'service/runtime/lib.mjs'),'utf8'),'export const one=1;\n');
+ assert.equal(fs.existsSync(path.join(s.home,'.release.lock')),false);
+});

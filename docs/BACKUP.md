@@ -31,8 +31,11 @@ node backup.mjs restore --to "<folder>" --into "<a new, empty folder>"
 
 Restore only fills a new, empty folder and checks every byte. It never writes over the home. To use the restored data: stop the app, move the home's `data` folder aside under a new name, and put the restored `data` folder in its place. Words that were only in an open browser tab are not in any copy.
 
+## Before installing a release
+
+A release can change saved files on its first start, and rolling back restores the code only. Add `--copy-data-to "<folder>"` to the `scripts/release.mjs` command: it takes a copy before the swap, and a copy that cannot be made stops the install with the running app untouched.
+
 ## Still open
 
 - Where the second copy lives and how often it is taken are Adrian's choices.
-- `scripts/release.mjs` does not yet take a copy before an install. Until it does, take one by hand before installing a release.
 - The Obsidian vault and the Files folders are outside the home and are not covered by this tool.

@@ -11,7 +11,9 @@
 // --no-ci-check "<reason>" and --hotfix "<reason>" (journaled overrides, see below), --deps-from <dir> (a folder inside
 // this checkout or the home whose runtime/node_modules and mcp/study/node_modules match this commit's lockfiles; anything
 // else is ignored and `npm ci` runs in the build folder), --built-by <actor> (default: AR_CREATE_ACTOR or
-// human:<user>), --repo <dir> (tests only; default is the checkout this script lives in).
+// human:<user>), --repo <dir> (tests only; default is the checkout this script lives in), --copy-data-to <dir> (before the
+// swap, save a second copy of <home>/data there with scripts/backup.mjs; a copy that fails stops the release with the
+// live service untouched. Rolling back restores code only, so this copy is the way back for the data).
 //
 // Gates, all checked before anything is written (a refusal creates nothing):
 //   1. a clean tree;
@@ -38,13 +40,14 @@ import {execFileSync} from 'node:child_process';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {createJournal} from '../runtime/services/journal.mjs';
 import {GENERATED,MANIFEST_FILE,NOT_SHIPPED,PRUNE_AFTER_BUILD,REQUIRED_GENERATED,buildManifest,git,sha256} from './lib/manifest.mjs';
+import {save as saveDataCopy} from './backup.mjs';
 import {assertGreen,assertOnMain,assertReason,assertUnderCap,checkTag,createTag,deleteTag,isInside,isPermanentHome} from './lib/release-gates.mjs';
 
 const here=path.dirname(fileURLToPath(import.meta.url));
 const DEPENDENCY_DIRS=['runtime','mcp/study'];
 
 function parse(argv){
- const options={};const flags=new Set(['--dry-run','--rollback','--verify','--candidate']);const values=new Set(['--home','--deps-from','--tag','--built-by','--repo','--no-ci-check','--hotfix']);
+ const options={};const flags=new Set(['--dry-run','--rollback','--verify','--candidate']);const values=new Set(['--home','--deps-from','--tag','--built-by','--repo','--no-ci-check','--hotfix','--copy-data-to']);
  for(let i=0;i<argv.length;i++){
   if(flags.has(argv[i]))options[argv[i].slice(2)]=true;
   else if(values.has(argv[i])&&argv[i+1]!==undefined)options[argv[i].slice(2)]=argv[++i];
@@ -210,7 +213,7 @@ function smoke(staged,log){
  log('  smoke: server.mjs imports resolve and serve.mjs parses');
 }
 
-export async function release({home,repo=path.resolve(here,'..'),dryRun=false,depsFrom=null,tag=null,candidate=false,noCiCheck=null,hotfix=null,builtBy=null,log=console.log}={}){
+export async function release({home,repo=path.resolve(here,'..'),dryRun=false,depsFrom=null,tag=null,candidate=false,noCiCheck=null,hotfix=null,builtBy=null,copyDataTo=null,log=console.log}={}){
  repo=fs.realpathSync(repo);home=checkHome(home,repo);
  const {sha}=plan(repo);
  log(`release ${sha.slice(0,12)}${tag?` (${tag})`:''}${candidate?' as a CANDIDATE':''} from ${repo}`);
@@ -245,6 +248,12 @@ export async function release({home,repo=path.resolve(here,'..'),dryRun=false,de
   const hasOverrides=Object.keys(overrides).length>0;
   const record={schema:'ar-create.release.v1',sha,tag:tag||null,candidate:!!candidate,builtAt:new Date().toISOString(),builtBy:builtBy||process.env.AR_CREATE_ACTOR||`human:${os.userInfo().username}`,manifestSha256:manifestHash,shipped:shipped.length,generated,dependencies,previousSha:current?.sha||null,...(hasOverrides?{overrides}:{})};
   fs.writeFileSync(path.join(home,'RELEASE.json.next'),JSON.stringify(record,null,2)+'\n');
+  // The new code may change saved files on its first start, and rollback restores code only: take the copy first.
+  if(copyDataTo){
+   if(!path.isAbsolute(copyDataTo))throw new Error('--copy-data-to requires an absolute directory.');
+   if(fs.existsSync(path.join(home,'data'))){const copy=await saveDataCopy({home,to:copyDataTo});log(`  data copy ${copy.name} saved in ${copy.to}: ${copy.counts.files} files${copy.sameDisk?' (same disk as the home)':''}`);}
+   else log('  data copy: this home has no data folder yet; nothing to copy');
+  }
   // Swap. The old service is kept whole as service.prev (the one before it is dropped; it is code, never data).
   remove(previous);
   const hadLive=fs.existsSync(live);
@@ -314,6 +323,6 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
   const common={home:options.home,...(options.repo?{repo:options.repo}:{})};
   if(options.rollback)rollback(common);
   else if(options.verify)verify(common);
-  else await release({...common,dryRun:!!options['dry-run'],depsFrom:options['deps-from']||null,tag:options.tag||null,candidate:!!options.candidate,noCiCheck:options['no-ci-check']??null,hotfix:options.hotfix??null,builtBy:options['built-by']||null});
+  else await release({...common,dryRun:!!options['dry-run'],depsFrom:options['deps-from']||null,tag:options.tag||null,candidate:!!options.candidate,noCiCheck:options['no-ci-check']??null,hotfix:options.hotfix??null,builtBy:options['built-by']||null,copyDataTo:options['copy-data-to']||null});
  }catch(error){console.error('release refused: '+error.message);process.exit(1);}
 }
