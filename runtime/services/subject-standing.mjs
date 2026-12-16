@@ -337,7 +337,7 @@ export function createSubjectStanding({dataDir, drafts, outputs, checks, consent
   else {facts.words = {paragraphs: 0, count: 0}; facts.suggestions = 0; facts.check = {status: null, issues: 0};}
   // The consent desk.
   const desk = consentDesk ? await quiet(timed('desk', () => consentDesk.read({parentStudyId: id}))) : undefined;
-  facts.consent = desk ? {people: (desk.people || []).map(p => ({name: p.name, state: p.consent?.state || 'not-asked', request: !!p.request})), released: !!desk.release?.released, overridden: !!desk.release?.overridden, ready: !!desk.release?.ready, held: !!desk.release?.held} : null;
+  facts.consent = desk ? {people: (desk.people || []).map(p => ({name: p.name, state: p.consent?.state || 'not-asked', request: !!p.request})), released: !!desk.release?.released, givenTo: Object.keys(desk.release?.pieces || {}), givenToAll: !!desk.release?.coversAll, overridden: !!desk.release?.overridden, ready: !!desk.release?.ready, held: !!desk.release?.held} : null;
   // What he says is out (subject-out.mjs). A record that cannot be read leaves it not known.
   if (out) facts.out = await quiet(async () => out(id)) ?? null;
   facts.workChangedAt = newest(times);
@@ -453,7 +453,7 @@ export function createSubjectStanding({dataDir, drafts, outputs, checks, consent
    if (out !== undefined) facts.published = out;
   }
   const desk = consentDesk ? await quiet(timed('desk', () => consentDesk.read({parentStudyId: id}))) : undefined;
-  facts.consent = desk ? {people: (desk.people || []).map(p => ({name: p.name, state: p.consent?.state || 'not-asked', request: !!p.request})), released: !!desk.release?.released, overridden: !!desk.release?.overridden, ready: !!desk.release?.ready, held: !!desk.release?.held} : null;
+  facts.consent = desk ? {people: (desk.people || []).map(p => ({name: p.name, state: p.consent?.state || 'not-asked', request: !!p.request})), released: !!desk.release?.released, givenTo: Object.keys(desk.release?.pieces || {}), givenToAll: !!desk.release?.coversAll, overridden: !!desk.release?.overridden, ready: !!desk.release?.ready, held: !!desk.release?.held} : null;
   for (const rel of [...recs('draft'), ...recs('map'), ...recs('src'), ...recs('raw'), ...recs('context'), ...(project ? checkFiles(project) : [])]) times.push(vaultStat(rel)?.mtime);
   facts.workChangedAt = newest(times);
   facts.changedAt = newest([facts.workChangedAt, place?.saved ? place.updatedAt : null]);

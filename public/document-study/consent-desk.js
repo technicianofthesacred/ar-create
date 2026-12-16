@@ -13,6 +13,9 @@
  const actor=()=>window.arCreateUiActor?.actor||'human:adrian';
  const isAdrian=()=>actor()==='human:adrian';
  const project=()=>{try{return current()?.id||null;}catch{return null;}};
+ // The piece his yes is for, when the page that shows the desk names one (the subject page does, form by form).
+ const piece=()=>{try{const p=current();return typeof p?.piece==='string'&&p.piece?{key:p.piece,name:p.pieceName||'this piece'}:null;}catch{return null;}};
+ const yesOf=rel=>{const p=piece();return !p||rel.coversAll?rel.released:rel.pieces?.[p.key]||null;};
  const stage=()=>{try{const p=current();return p?.view==='record'?Number(p.viewedStage)||0:0;}catch{return 0;}};
  // One desk per project's working piece. Agents use the same key: pieceKey "main" (the default).
  const scopeFor=id=>({parentStudyId:id,pieceKey:'main'});
@@ -96,7 +99,9 @@
   const r=room(id),d=r.desk;
   if(!d)return `<h3>Before you release</h3><p class="cd-muted" role="status">${esc(r.error||'Reading consent for this piece…')}</p>`;
   const rel=d.release,s=d.summary,adrian=isAdrian();
-  const status=rel.released?.current?`<p class="cd-status cd-ok" role="status">You said yes to release on ${esc(day(rel.released.at))}. Nothing is published by this.</p>`
+  const yes=yesOf(rel),mine=piece(),elsewhere=!!mine&&!yes&&!!rel.released;
+  const status=yes?.current?`<p class="cd-status cd-ok" role="status">You said yes to release${mine&&!rel.coversAll?' '+esc(mine.name):''} on ${esc(day(yes.at))}. Nothing is published by this.</p>`
+   :elsewhere&&rel.ready?`<p class="cd-status cd-ok" role="status">Ready. Your earlier yes was for another piece; ${esc(mine.name)} waits for its own.</p>`
    :rel.ready?`<p class="cd-status cd-ok" role="status">Ready. Nothing is holding the release.${rel.overridden?' You overrode the hold: '+esc(rel.override.reason):''}</p>`
    :`<p class="cd-status cd-held" role="status"><strong>On hold.</strong> ${rel.reasons.map(esc).join(' ')}</p>`;
   const accuracyHint=s.claims?accuracySentence(s)+' <button type="button" class="cd-link" data-cd-go-check>See them in Check</button>':'No claims are recorded for this piece yet.';
@@ -107,7 +112,7 @@
    :'<p class="cd-muted">No one is listed in this piece. If someone appears in it, add them so their consent is asked.</p>';
   const addPerson=`<details class="cd-add"><summary>Add a person</summary><div class="cd-row"><label class="cd-field cd-grow">Name<input data-cd-new-name></label><fieldset class="cd-appears"><legend>Appears</legend>${['named','pictured','quoted'].map(a=>`<label><input type="checkbox" data-cd-new-appears value="${a}"> ${a}</label>`).join('')}</fieldset><button type="button" class="cd-btn" data-cd-add ${r.busy?'disabled':''}>Add</button></div></details>`;
   const blockers=rel.blockers.length,override=adrian&&blockers&&!rel.overridden?`<details class="cd-override"><summary>Release without every answer</summary><label class="cd-field">Why<textarea data-cd-override-reason rows="2" placeholder="Your reason is kept in the journal."></textarea></label><button type="button" class="cd-btn" data-cd-override ${r.busy?'disabled':''}>Override the hold</button></details>`:'';
-  const releaseBtn=adrian?`<button type="button" class="cd-btn pri" data-cd-release ${rel.ready&&!rel.released?.current&&!r.busy?'':'disabled'}>Yes, release this</button>`:'<p class="cd-muted">Comfort, accuracy, consent and the final yes are Adrian\'s to give.</p>';
+  const releaseBtn=adrian?`<button type="button" class="cd-btn pri" data-cd-release ${rel.ready&&!yes?.current&&!r.busy?'':'disabled'}>Yes, release this</button>`:'<p class="cd-muted">Comfort, accuracy, consent and the final yes are Adrian\'s to give.</p>';
   return `<header class="cd-head"><h3>Before you release</h3>${status}</header>
    <div class="cd-grid"><section aria-label="Two questions">${question(d,'comfort','Are you comfortable sharing this?','')}${question(d,'accuracy','Is it accurate?',accuracyHint)}</section>
    <section aria-label="People and consent"><h4>People and consent</h4>${people}${addPerson}</section></div>
@@ -133,7 +138,7 @@
   node.querySelector('[data-cd-add]')?.addEventListener('click',()=>{const name=node.querySelector('[data-cd-new-name]').value.trim(),appears=[...node.querySelectorAll('[data-cd-new-appears]:checked')].map(i=>i.value);
    if(!name||!appears.length){r.message='Give a name and how they appear.';return paintAll();}void write(id,'people/record',{person:{name,appears}},'Added '+name+'.');});
   node.querySelector('[data-cd-override]')?.addEventListener('click',()=>{const reason=node.querySelector('[data-cd-override-reason]').value;if(!reason.trim()){r.message='Write why you are releasing without every answer.';return paintAll();}void write(id,'share/override',{reason},'Hold overridden. Your reason is in the journal.');});
-  node.querySelector('[data-cd-release]')?.addEventListener('click',()=>void write(id,'share/release',{},'You said yes to release.'));
+  node.querySelector('[data-cd-release]')?.addEventListener('click',()=>void write(id,'share/release',piece()?{piece:piece().key}:{},'You said yes to release.'));
  }
  function paint(node,kind,id){
   const html=kind==='share'?shareHTML(id):checkHTML(id);
