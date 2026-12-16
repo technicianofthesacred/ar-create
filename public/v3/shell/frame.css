@@ -101,3 +101,19 @@ a.v3-other{font-weight:600}
  @media (max-width:850px),(pointer:coarse){button.v3-icon{width:44px!important;height:44px!important}}
 }
 @media (max-width:850px),(pointer:coarse){.v3-band a.v3-q{height:44px}}
+
+/* Under the thumb (850 wide and under, or a touch screen): the mark, the way back in the piece bar and the piece tabs keep
+   the size they are drawn at, so no bar changes its height, but each is pressed over at least 44 tall: an invisible
+   area reaches 6 above and below the control (a tab's own ::after is its underline, so its area is ::before). */
+@media (max-width:850px),(pointer:coarse){
+ .v3-logo,.v3-app .wr .wr-back,.v3-app .wr .wr-tabs a,.v3-app .v3-rt .rs-back{position:relative}
+ .v3-logo::after,.v3-app .wr .wr-back::after,.v3-app .wr .wr-tabs a::before,.v3-app .v3-rt .rs-back::after{content:"";position:absolute;left:0;right:0;top:-6px;bottom:-6px}
+}
+
+/* The shortcut beside Find sits on its own grey key; the quiet tone measured 4.2:1 there, so it takes the second tone. */
+.v3-band kbd,.v3-band kbd.pointer-events-none{color:var(--fg-soft)!important}
+
+/* Lines that end well: a paragraph does not leave one word alone on its last line, and a heading that breaks splits
+   into lines of even length. His page in Write is left as the browser sets it, since it is edited as it is typed. */
+.v3-app p:not([contenteditable]),.v3-app li:not([contenteditable]),.v3-app dd{text-wrap:pretty}
+.v3-app h1:not([contenteditable]),.v3-app h2:not([contenteditable]),.v3-app h3:not([contenteditable]){text-wrap:balance}

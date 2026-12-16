@@ -221,7 +221,7 @@ test('Home on real records: every row is true against subjects.standing, in a ha
  // The rule's own words, row by row: station, and a next step only when it is known.
  for(const r of doc.querySelectorAll('.h3-groups .h3-row')){
   const s=by.get(r.dataset.id);assert.ok(s,'a row for a subject the read knows: '+r.dataset.id);
-  assert.equal(r.querySelector('.h3-st').textContent.trim(),s.stationName,'its station');
+  assert.equal(r.querySelector('.h3-st'),null,'no station on every row: By station groups them');
   assert.equal(r.querySelector('.h3-next').textContent.trim(),nextText(s),'its next step, or nothing: '+s.title);
  }
  for(const c of doc.querySelectorAll('.h3-card')){const s=by.get(c.dataset.id);assert.equal(c.querySelector('.h3-card-next span').textContent,actionText(s)||'Open');}
@@ -253,7 +253,7 @@ test('Home on real records: every row is true against subjects.standing, in a ha
  assert.equal(cards[0].querySelector('.h3-card-next').getAttribute('href'),'#/subject/inv-garden');
  // Everything, by folder: real folders in their saved order, with their path; an empty folder still shows.
  assert.deepEqual([...doc.querySelectorAll('.h3-group h3')].map(h=>h.textContent),['Tea','Gardens','Art','Not in a folder']);
- assert.equal(doc.querySelector('.h3-group[data-key="f:Tea\u0001Gardens"] .h3-path').textContent,'Subjects / Tea / Gardens');
+ assert.equal(doc.querySelector('.h3-group[data-key="f:Tea\u0001Gardens"] h3').title,'Subjects / Tea / Gardens','the real folder, on hover');
  assert.deepEqual(rowsOf(doc,'f:Tea'),['Invented cups','Invented river']);
  assert.match(doc.querySelector('.h3-group[data-key="f:Art"]').textContent,/Empty/,'Art holds only an archived subject');
  const total=live.length;
@@ -301,7 +301,8 @@ test('Home writes through the commands: pin, answer, move to a folder with Undo,
  await until(()=>doc.querySelector('.h3-groups .h3-row'),'the list');
  const placeOf=async id=>(await f.agent('/api/subject-places?parentStudyId='+id)).places[0];
  const originalRow=doc.querySelector('.h3-row[data-id="inv-cups"]');
- const originalDate=originalRow.querySelector('time')?.dateTime ?? null;
+ // The date of work, from the read itself (a row shows it only when the list is by Recent).
+ const originalDate=(await f.agent('/api/subjects/standing')).subjects.find(s=>s.id==='inv-cups').workChangedAt ?? null;
  assert.ok(originalRow.draggable,'the whole row is draggable');
  assert.equal(originalRow.querySelector('a').draggable,false,'the link clicks through and drags as part of the row');
  assert.equal(originalRow.querySelector('.h3-grip, .v2-move'),null,'subject rows need no visible drag controls');
@@ -430,7 +431,7 @@ test('a cover read that is not answered changes nothing on the device: what was 
  assert.deepEqual(JSON.parse(w.localStorage.getItem(KEY)),['inv-garden'],'but the list stays, for the next visit');
 });
 
-test('a desk card\'s footer is one bar: the next step, then Move up and Move down; and a cut tag list carries its full text',async t=>{
+test('a desk card\'s footer is one bar: the next step, then Move up and Move down; and a row in the list carries no tags (By tag shows them)',async t=>{
  const f=await server(t);await world(f);
  const p=(await f.agent('/api/subject-places?parentStudyId=inv-cups')).places[0];
  await f.agent('/api/subject-places/save',{parentStudyId:'inv-cups',expectedRevision:p.revision,expectedHash:p.hash,tags:['an-invented-tag-rather-long','b','c','d','e','f']});
@@ -442,11 +443,7 @@ test('a desk card\'s footer is one bar: the next step, then Move up and Move dow
   assert.ok(bar.querySelector('[data-v2-up]')&&bar.querySelector('[data-v2-down]'));
   assert.equal(card.querySelectorAll('.v2-move').length,1);
  }
- const tags=[...doc.querySelectorAll('.h3-row[data-id="inv-cups"] .h3-tags i')];
- assert.equal(tags.length,5);
- for(const i of tags)assert.ok(i.title,'every tag, and the +N, has its full text in title: '+i.textContent);
- assert.equal(tags[0].title,'an-invented-tag-rather-long');
- assert.equal(tags.at(-1).title,'e, f');
+ assert.equal(doc.querySelector('.h3-row[data-id="inv-cups"] .h3-tags'),null,'a row is its name and its next step');
 });
 
 test('a cover read that failed is not asked again in this visit, its held block goes, and the list on the device is left as it was',async t=>{
@@ -495,20 +492,19 @@ test('a run that stops early still draws the covers already held, even when the 
  await until(()=>doc.querySelector('.h3-card[data-id="inv-garden"] .h3-card-pic img'),'the cover the older run read to be drawn');
 });
 
-test('Needs you on Home as an assistant: the first three in full with every answer off and the reason, "See all" for the rest; a task keeps its one main link',async t=>{
+test('Needs you on Home as an assistant: one question at a time, in full, with every answer off and the reason, "See all" for the rest; a task keeps its one main link',async t=>{
  const f=await server(t);await world(f);
  for(let i=1;i<=3;i++)await f.agent('/api/needs-you/raise',{band:'only-adrian',question:`Invented question ${i}?`,choices:['One','Two'],about:'Invented cups'});
  await f.agent('/api/needs-you/raise',{band:'only-adrian',question:'Review the invented notes.',about:'Invented cups',link:{label:'Open notes',href:'/document-study/index.html?section=home'}});
  const log=[],inner=pageFetch(f.url);
  const {w,doc}=await page({base:f.url,fetchImpl:async(u,o={})=>{log.push((o.method||'GET')+' '+new URL(String(u),f.url).pathname);return inner(u,o);},hash:'?reviewActor=agent:codex#/'});
- await until(()=>doc.querySelectorAll('.h3-needs .n3-ask').length===3,'three papers on Home');
+ await until(()=>doc.querySelectorAll('.h3-needs .n3-ask').length===1,'one paper on Home');
+ await settle(200);assert.equal(doc.querySelectorAll('.h3-needs .n3-ask').length,1,'only the first question is on Home');
  assert.ok(doc.querySelector('.h3-needs .n3-list').classList.contains('n3-three'));
  assert.equal(doc.querySelector('.h3-needs .n3-now'),null,'the accent border is the page\'s; on Home the dot leads');
  assert.equal(doc.querySelector('[data-needs-head]>span').textContent,'5 questions only Adrian can answer');
  const buttons=[...doc.querySelectorAll('.h3-needs .n3-ask button')];
- assert.ok(buttons.length>=4&&buttons.every(b=>b.disabled&&b.title==='Only Adrian answers these.'),'every answer off, with the reason');
- const task=[...doc.querySelectorAll('.h3-needs .n3-ask')].find(x=>x.textContent.includes('Review the invented notes'));
- assert.equal(task.querySelector('a.n3-pri').getAttribute('href'),'/document-study/index.html?section=home');assert.equal(task.querySelector('a.n3-pri').textContent,'Open notes');
+ assert.ok(buttons.length>=1&&buttons.every(b=>b.disabled&&b.title==='Only Adrian answers these.'),'every answer off, with the reason');
  log.length=0;
  for(const b of buttons){b.disabled=false;click(w,b);}// even with the guard on the button taken off by hand
  await settle(300);
@@ -518,6 +514,8 @@ test('Needs you on Home as an assistant: the first three in full with every answ
  assert.equal(all.textContent,'See all 5');
  all.click();
  await until(()=>doc.querySelectorAll('[data-needs-page] .n3-ask').length===5,'the full list');
+ const task=[...doc.querySelectorAll('[data-needs-page] .n3-ask')].find(x=>x.textContent.includes('Review the invented notes'));
+ assert.equal(task.querySelector('a.n3-pri').getAttribute('href'),'/document-study/index.html?section=home');assert.equal(task.querySelector('a.n3-pri').textContent,'Open notes');
 });
 
 test('the desk card names its next step as an action on one line, and the action wording is only what the standing supports',()=>{

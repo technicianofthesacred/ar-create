@@ -103,8 +103,19 @@
    if(!command)throw new V2Error(`The app has no command called "${name}".`,{kind:'refused',command:name});
    return command;
   }
+  // Two screens that read the same thing at the same moment (the frame and Home both read subject-places on first paint)
+  // share one request; each gets its own copy of the answer, so neither can change what the other sees.
+  const reading=new Map();
+  const copy=r=>({...r,body:r.body&&typeof r.body==='object'?JSON.parse(JSON.stringify(r.body)):r.body}); // the body came from JSON, so this copy is exact
+  function shared(built,wait){
+   if(built.method!=='GET'||built.body!==undefined)return request(built.method,built.path,built.body,wait);
+   const pending=reading.get(built.path);
+   if(pending){pending.joined=true;return pending.then(copy);}
+   const first=request('GET',built.path,undefined,wait).finally(()=>reading.delete(built.path));reading.set(built.path,first);
+   return first.then(r=>first.joined?copy(r):r); // copied only when another read joined it
+  }
   async function once(command,input,wait){
-   const built=buildRequest(command,input),r=await request(built.method,built.path,built.body,wait);
+   const built=buildRequest(command,input),r=await shared(built,wait);
    if(r.ok)return r.body;
    throw explain(r.status,r.body,{name:command.name,actor:who.actor});
   }
