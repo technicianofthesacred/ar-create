@@ -10,6 +10,7 @@ import {ACCOUNTS_COMMANDS, ACCOUNTS_BODY} from './commands/accounts.mjs';
 import {TEMPLATES_COMMANDS, TEMPLATES_HUMAN_ONLY, TEMPLATES_BODY} from './commands/templates.mjs';
 import {TRANSCRIPT_CHECK_COMMANDS, TRANSCRIPT_CHECK_HUMAN_ONLY, TRANSCRIPT_CHECK_BODY} from './commands/transcript-check.mjs';
 import {PHONE_PICKUP_COMMANDS, PHONE_PICKUP_HUMAN_ONLY, PHONE_PICKUP_BODY} from './commands/phone-pickup.mjs';
+import {TEAJIA_LINK_COMMANDS, TEAJIA_LINK_HUMAN_ONLY, TEAJIA_LINK_BODY} from './commands/teajia-link.mjs';
 import {SUBJECT_LINES_COMMANDS, SUBJECT_LINES_HUMAN_ONLY, SUBJECT_LINES_BODY} from './commands/subject-lines.mjs';
 import {SUBJECT_OUT_COMMANDS, SUBJECT_OUT_HUMAN_ONLY, SUBJECT_OUT_BODY} from './commands/subject-out.mjs';
 import {SUBJECT_FACTS_COMMANDS, SUBJECT_FACTS_HUMAN_ONLY, SUBJECT_FACTS_BODY} from './commands/subject-facts.mjs';
@@ -163,7 +164,7 @@ function section(route) {
   if (/^(words|phone-pickup)(\/|$)/.test(r)) return 'transcript';
   if (/^(subject-places|subject-lines|subjects?\/standing)(\/|$)/.test(r)) return 'subjects';
   const rules = [[/^first-flow\/material-triage$/, 'material'], [/^(concept|study\/human-direction|study\/direction)/, 'direction'], [/^(library|sources|collections|collection-relationships|connections|icloud-albums|evidence|study-originals|study\/source-context)/, 'library'], [/^material/, 'material'],
-    [/^(study-draft|study-ai)/, 'draft'], [/^(study\/(outputs|carousel-make)|carousel|article|exports|shared-articles|shared-carousels|instagram|looks?(\/|$)|accounts?(\/|$)|templates?(\/|$))/, 'outputs'], [/^study\/share/, 'share'], [/^consent/, 'consent'], [/^(study\/footage|study\/photos|study\/media-usage|media)/, 'media'],
+    [/^(study-draft|study-ai)/, 'draft'], [/^(study\/(outputs|carousel-make)|carousel|article|exports|shared-articles|shared-carousels|instagram|teajia-link|looks?(\/|$)|accounts?(\/|$)|templates?(\/|$))/, 'outputs'], [/^study\/share/, 'share'], [/^consent/, 'consent'], [/^(study\/footage|study\/photos|study\/media-usage|media)/, 'media'],
     [/^(study\/research|study-research|research-material|research|first-flow)/, 'research'], [/^(pieces|state)/, 'piece'], [/^(source-sessions|recordings|ingestion|transcript-tools|transcription)/, 'transcript'],
     [/^inquiries/, 'collection'], [/^work-continuity/, 'continuity'], [/^magazine/, 'magazine'], [/^(terminal|ai\/execution|requests|passage)/, 'agent-runtime'], [/^(writing-template|guidance|voice-corrections)/, 'writing'],
     [/^(i64os|capabilities|events|presence|leases|journal)/, 'system']];
@@ -204,6 +205,7 @@ export const CUSTOM_COMMANDS = [
   ...TEMPLATES_COMMANDS,
   ...TRANSCRIPT_CHECK_COMMANDS,
   ...PHONE_PICKUP_COMMANDS,
+  ...TEAJIA_LINK_COMMANDS,
   ...SUBJECT_PLACES_COMMANDS,
   ...SUBJECT_LINES_COMMANDS,
   ...SUBJECT_FACTS_COMMANDS,
@@ -669,6 +671,9 @@ Object.assign(BODY, TRANSCRIPT_CHECK_BODY);
 // The phone pickup (runtime/commands/phone-pickup.mjs): on demand only, never a timer.
 for (const key of PHONE_PICKUP_HUMAN_ONLY) HUMAN_ONLY.add(key);
 Object.assign(BODY, PHONE_PICKUP_BODY);
+// The Teajia link (runtime/commands/teajia-link.mjs): keeps what Claude threads hand over, offers pieces to Teajia; on demand only.
+for (const key of TEAJIA_LINK_HUMAN_ONLY) HUMAN_ONLY.add(key);
+Object.assign(BODY, TEAJIA_LINK_BODY);
 // Where a subject lives (runtime/commands/subject-places.mjs): ordinary organising, open to assistants; folder changes have Undo.
 for (const key of SUBJECT_PLACES_HUMAN_ONLY) HUMAN_ONLY.add(key);
 Object.assign(UNDO, SUBJECT_PLACES_UNDO);

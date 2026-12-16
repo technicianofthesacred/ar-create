@@ -58,7 +58,7 @@ const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
  * true when the key store did not answer in time, which is not the same as having no key. Everyone who asks while it is
  * being read waits for that one read, and it always ends: the key store is another program, and it can hang.
  */
-export function createKeyReader({ env = process.env, run = runInfisical, now = Date.now, waitMs = KEY_WAIT_MS } = {}) {
+export function createKeyReader({ env = process.env, run = runInfisical, now = Date.now, waitMs = KEY_WAIT_MS, name = KEY_NAME, projectId = INFISICAL_PROJECT_ID } = {}) {
   let cached = null, pending = null;
   return function readKey() {
     if (cached && cached.until > now()) return Promise.resolve(cached.value);
@@ -66,11 +66,11 @@ export function createKeyReader({ env = process.env, run = runInfisical, now = D
   };
   async function read() {
     let value = { key: null, source: null };
-    const fromEnv = env[KEY_NAME]?.trim();
+    const fromEnv = env[name]?.trim();
     if (fromEnv && fromEnv.length >= 32) value = { key: fromEnv, source: 'environment' };
     else {
       let output = '';
-      try { output = String(await within(waitMs, run(['secrets', 'get', KEY_NAME, '--plain', '--silent', '--env=dev', '--path=/', `--projectId=${INFISICAL_PROJECT_ID}`])) ?? '').trim(); } catch (error) { output = ''; if (error?.slow) value = { key: null, source: null, slow: true }; }
+      try { output = String(await within(waitMs, run(['secrets', 'get', name, '--plain', '--silent', '--env=dev', '--path=/', `--projectId=${projectId}`])) ?? '').trim(); } catch (error) { output = ''; if (error?.slow) value = { key: null, source: null, slow: true }; }
       if (output.length >= 32 && /^[\x21-\x7e]+$/.test(output)) value = { key: output, source: 'infisical' };
     }
     cached = { value, until: now() + (value.key ? KEY_CACHE_MS : NO_KEY_CACHE_MS) };
