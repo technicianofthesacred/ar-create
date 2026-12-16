@@ -44,6 +44,9 @@ function scopeOf(input){
 const empty=scope=>({schema:SCHEMA,...scope,revision:0,claims:[],people:[],share:{comfort:null,accuracy:null,override:null,release:null},operations:[]});
 const content=desk=>JSON.stringify({claims:desk.claims,people:desk.people,share:desk.share});
 const stamp=()=>{const p=provenance();return {by:p.actor,client:p.client,at:p.at};};
+// What a yes was given to: everything but the yeses themselves. A yes to one piece never makes another piece's yes look old.
+const yesBasis=desk=>digest(JSON.stringify({claims:desk.claims,people:desk.people,comfort:desk.share.comfort,accuracy:desk.share.accuracy,override:desk.share.override}));
+const yesCurrent=(desk,r,ready)=>ready&&(r.basis?r.basis===yesBasis(desk):r.revisionAtRelease===desk.revision);
 
 /** Is this person's consent still open? Unanswered, or answered before they appeared in more ways than they agreed to. */
 export function personBlocker(person){
@@ -83,7 +86,11 @@ export function releaseState(desk){
  if(accuracy!=='yes')reasons.push('You have not said it is accurate.');
  const ready=reasons.length===0;
  return {ready,held:peopleHeld,publishHold,blockers,overridden:!!override&&covered&&blockers.length>0,override:override?{...override}:null,questions:{comfort,accuracy},reasons,
-  released:desk.share.release?{...desk.share.release,current:ready&&desk.share.release.revisionAtRelease===desk.revision}:null};
+  released:desk.share.release?{...desk.share.release,current:yesCurrent(desk,desk.share.release,ready)}:null,
+  // His yes, piece by piece (a subject's Article and its Carousel each wait for their own). A yes given before pieces were
+  // told apart names no piece and covers them all, as it did when it was given.
+  pieces:Object.fromEntries(Object.entries(desk.share.releases||{}).map(([k,r])=>[k,{...r,current:yesCurrent(desk,r,ready)}])),
+  coversAll:!!desk.share.release&&!desk.share.release.piece};
 }
 
 function claimView(claim){
@@ -276,9 +283,13 @@ export function createConsentDesk({dataDir,library,aliases=()=>[]}={}){
   desk.share.override={reason,covers,...stamp()};
   return {summary:'You overrode the hold for '+covers.length+(covers.length===1?' person.':' people.'),reason};
  });};
- const release=input=>{requireHuman('The final yes to release');return write('share.release',input,[],async desk=>{
+ const release=input=>{requireHuman('The final yes to release');return write('share.release',input,['piece'],async desk=>{
   const state=releaseState(desk);if(!state.ready)fail('Release is on hold. '+state.reasons.join(' '),409);
-  desk.share.release={revisionAtRelease:desk.revision+1,...stamp()};
+  const piece=input.piece;if(piece!==undefined&&(typeof piece!=='string'||!PIECE.test(piece)))fail('piece names the piece this yes is for (letters, numbers, : _ . -).');
+  const yes={revisionAtRelease:desk.revision+1,basis:yesBasis(desk),...stamp()};
+  // With a piece named, the yes is for that piece alone; the newest one is also kept where older readers look.
+  if(piece!==undefined){if(Object.keys(desk.share.releases||{}).length>=MAX_CLAIMS&&!desk.share.releases[piece])fail('This subject already holds the most yeses the desk keeps.',413);desk.share.releases={...(desk.share.releases||{}),[piece]:yes};desk.share.release={...yes,piece};}
+  else desk.share.release=yes;
   return {summary:'You said yes to release.'};
  });};
 

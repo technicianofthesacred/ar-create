@@ -907,7 +907,8 @@
     try{
      actAsMe();
      if(typeof root.current==='function'&&!root.current.subjectPage)throw new Error('The consent desk is already open elsewhere on this page.');
-     const open=Object.freeze({id,view:'record',viewedStage:11}),say=()=>open;say.subjectPage=true;root.current=say;
+     // The yes is for the piece whose steps are open: the desk is told which one, by its key and the name he reads.
+     const say=()=>{const f=current().form;return {id,view:'record',viewedStage:11,...(f&&!mag()?{piece:f.key,pieceName:'the '+f.name}:{})};};say.subjectPage=true;root.current=say;
      e.node.innerHTML='<div id="app" class="subj-desk"><div class="workspace"></div></div>';
      await bring('consent');if(ctx.signal.aborted)return;
      await root.arConsentDesk.load(id,{force:true});
@@ -1304,7 +1305,7 @@
    return borrowed('consent','desk')+(people?`<ul class="subj-people">${people}</ul>`:'')+reasons+afterYes(y,form)+links(out('desk',form));
   }
   /** Version three: his yes is given, so the next thing is to put it out himself and say where it went. */
-  const afterYes=(y,form)=>gathering()&&gone&&!mag()&&form&&!form.out&&y.release?.released?.current?`<p class="subj-said">Your yes is kept. Publish or post it yourself, then say here where it went.</p><div class="subj-actions"><button type="button" class="${CP} subj-btn pri" data-subj-step="publish">Say it is out</button></div>`:'';
+  const afterYes=(y,form)=>gathering()&&gone&&!mag()&&form&&!form.out&&(y.release?.coversAll||!y.release?.pieces?y.release?.released:y.release.pieces[form.key])?.current?`<p class="subj-said">Your yes is kept. Publish or post it yourself, then say here where it went.</p><div class="subj-actions"><button type="button" class="${CP} subj-btn pri" data-subj-step="publish">Say it is out</button></div>`:'';
   /** Publish: what it waits for, each with Open, as the sample's two lines (here the steps this form really has). */
   function toolPublish(s,steps,form){
    const need=['yes','check','slides','posttext'].map(id=>steps.find(x=>x.id===id)).filter(Boolean);

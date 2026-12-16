@@ -284,3 +284,17 @@ test('an Article said out from its writing place stays out when the same writing
 test('a Magazine story listens to the Magazine alone', () => {
  assert.equal(standingOf(mag({published: false, out: [went('mag:mag-x:article')]}), {now: NOW}).published, false); assert.equal(standingOf(mag({published: true, out: []}), {now: NOW}).station, 'published');
 });
+
+test('his yes is for one piece: a Carousel made after the Article waits for its own', () => {
+ const yes = (form, consent) => at(stepsFor(formsOf({pieces: [article(), carousel()]}).find(f => f.key === form), facts({pieces: [article(), carousel()], consent: {people: [], overridden: false, ready: true, held: false, ...consent}})), 'yes');
+ const toArticle = {released: true, givenTo: ['out:a1'], givenToAll: false};
+ assert.deepEqual([yes('out:a1', toArticle).state, yes('out:a1', toArticle).note], ['done', 'Given']);
+ assert.deepEqual([yes('ig:p1', toArticle).state, yes('ig:p1', toArticle).note], ['todo', 'Not given for this piece yet']);
+ // A yes from before pieces were told apart covers them all, as it did when he gave it; so do facts that name no pieces.
+ assert.equal(yes('ig:p1', {released: true, givenTo: [], givenToAll: true}).note, 'Given');
+ assert.equal(yes('ig:p1', {released: true}).note, 'Given');
+ // Before any yes, nothing changes: with nobody to ask and both answers given, the step is done.
+ assert.equal(yes('ig:p1', {released: false, givenTo: [], givenToAll: false}).note, 'Everyone said yes');
+ // A yes given to the Article at its writing place stays when the writing becomes a saved piece.
+ assert.equal(yes('out:a1', {released: true, givenTo: ['draft:d1'], givenToAll: false}).note, 'Given');
+});
