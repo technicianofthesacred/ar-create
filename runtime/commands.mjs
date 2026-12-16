@@ -16,6 +16,7 @@ import {SUBJECT_FACTS_COMMANDS, SUBJECT_FACTS_HUMAN_ONLY, SUBJECT_FACTS_BODY} fr
 import {INSTAGRAM_KEPT_COMMANDS, INSTAGRAM_KEPT_HUMAN_ONLY, INSTAGRAM_KEPT_BODY} from './commands/instagram-kept.mjs';
 import {SUBJECT_PLACES_COMMANDS, SUBJECT_PLACES_HUMAN_ONLY, SUBJECT_PLACES_UNDO, SUBJECT_PLACES_BODY} from './commands/subject-places.mjs';
 import {STANDING_COMMANDS} from './commands/standing.mjs';
+import {AGENT_GUIDE_COMMANDS} from './commands/agent-guide.mjs';
 import {RESEARCH_TOPICS_COMMANDS, RESEARCH_TOPICS_HUMAN_ONLY, RESEARCH_TOPICS_READ_ONLY, RESEARCH_TOPICS_UNDO, RESEARCH_TOPICS_BODY} from './commands/research-topics.mjs';
 
 /**
@@ -210,6 +211,7 @@ export const CUSTOM_COMMANDS = [
   ...SUBJECT_OUT_COMMANDS,
   ...INSTAGRAM_KEPT_COMMANDS,
   ...STANDING_COMMANDS,
+  ...AGENT_GUIDE_COMMANDS,
   ...RESEARCH_TOPICS_COMMANDS,
   ['GET', '/api/simmer/board', ['subject']], ['POST', '/api/simmer/board', ['subject', 'operationId', 'expectedRevision', 'expectedHash', 'board']],
   // Simmer from a chat: an agent carries Adrian's photos and exact words in, proposes onto the board, and records the dish he names.
