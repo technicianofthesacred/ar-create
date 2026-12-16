@@ -88,7 +88,7 @@ const safeName = (value) => normalise(value).replace(/[\\/:*?"<>|#^[\]]/g, '').s
 export function keptName(kept, at) {
   const day = String(kept.saidAt && Number.isFinite(Date.parse(kept.saidAt)) ? kept.saidAt : at).slice(0, 10);
   const first = safeName(kept.words.split(/\s+/).slice(0, 8).join(' ')) || safeName(kept.about[0]?.name || '') || kept.kind;
-  return `${day} ${first} (${kept.id.slice(0, 8)})`;
+  return `${day} ${first}`;
 }
 
 /** A Teajia connector call: JSON-RPC tools/call over HTTPS. Answers the tool's own object, or throws its words. */
@@ -187,6 +187,8 @@ export function createTeajiaLink({ dataDir, readKey, local, fetcher = globalThis
     return all(offersDir).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
   }
 
+  /** The Library screen's own folder, so everything kept sits together. Filing still counts if this step fails. */
+  async function showTogether(ids) { try { await local.fileUnder?.(KEPT_FOLDER, ids); } catch { /* the source is kept either way */ } }
   /** Files one kept thing into the Library, whole. Answers the Library receipt. */
   async function file(kept) {
     const folder = `${KEPT_FOLDER}/${String(kept.saidAt && Number.isFinite(Date.parse(kept.saidAt)) ? kept.saidAt : iso(now())).slice(0, 7)}`;
@@ -203,11 +205,15 @@ export function createTeajiaLink({ dataDir, readKey, local, fetcher = globalThis
       if (bytes.length > MAX_MEDIA_BYTES) fail('The photo is larger than 25 MB.', 413);
       const extension = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/heic': 'heic', 'image/gif': 'gif' }[type] || 'jpg';
       const photo = await local.importFile({ folder, name: `${name}.${extension}`, bytes });
+      const filed = [photo.id];
       // His words about the photo, if he said any, sit beside it as a note that names it.
-      if (kept.words.trim()) await local.importFile({ folder, name: `${name}.md`, bytes: Buffer.from(keptNote(kept), 'utf8') });
+      if (kept.words.trim()) filed.push((await local.importFile({ folder, name: `${name}.md`, bytes: Buffer.from(keptNote(kept), 'utf8') })).id);
+      await showTogether(filed);
       return photo;
     }
-    return local.importFile({ folder, name: `${name}.md`, bytes: Buffer.from(keptNote(kept), 'utf8') });
+    const note = await local.importFile({ folder, name: `${name}.md`, bytes: Buffer.from(keptNote(kept), 'utf8') });
+    await showTogether([note.id]);
+    return note;
   }
 
   /** Asks Teajia once for what waits, keeps each in the Library and tells Teajia it was taken. */

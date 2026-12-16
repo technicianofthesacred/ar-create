@@ -45,7 +45,7 @@ test('his words kept in a Claude thread land whole in the Library, and Teajia is
  assert.equal(result.state,'checked');assert.equal(result.kept,1);assert.equal(result.taken,1);
  const [[id,file]]=[...f.local.files];
  assert.equal(file.folder,'Kept from Claude/2026-12');
- assert.match(file.name,/^2026-12-16 The Gushu Red tastes like the forest after \(k-1\)\.md$/);
+ assert.match(file.name,/^2026-12-16 The Gushu Red tastes like the forest after\.md$/);
  const note=file.bytes.toString('utf8');
  assert.ok(note.includes(words.words),'his words exactly as kept');
  assert.match(note,/about: "tea: Gushu Red; person: Max"/);
@@ -68,9 +68,9 @@ test('a photo is kept as the photo itself, with his words about it beside it; a 
  const result=await link.check();
  assert.equal(result.kept,2);
  const names=[...f.local.files.values()].map(x=>x.name);
- assert.ok(names.some(n=>n.endsWith('(k-2).jpg')),'the picture itself');
- assert.ok(names.some(n=>n.endsWith('(k-2).md')),'his words beside it');
- const film=[...f.local.files.values()].find(x=>x.name.endsWith('(k-3).md'));
+ assert.ok(names.some(n=>n.endsWith(".jpg")),'the picture itself');
+ assert.ok(names.some(n=>n.endsWith(".md")&&n.includes("First pour")),'his words beside it');
+ const film=[...f.local.files.values()].find(x=>x.bytes.toString().includes("youtu.be"));
  assert.ok(film.bytes.toString('utf8').includes('https://youtu.be/HR_BSDiCcqU'));
  assert.ok(PHOTO.equals([...f.local.files.values()].find(x=>x.name.endsWith('.jpg')).bytes),'true bytes, not re-graded');
 });

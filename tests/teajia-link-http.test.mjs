@@ -39,9 +39,13 @@ test('an agent keeps from Teajia into the real Library, then offers those exact 
  const checked=await f.cli(['teajia','check'],{});
  assert.equal(checked.exitCode,0,JSON.stringify(checked.result));
  assert.equal(checked.result.kept,1);assert.equal(checked.result.taken,1);
+ const folders=await (await fetch(f.url+'/api/library/folders?domain=library')).json();
+ const shelf=folders.folders.find(x=>x.name==='Kept from Claude');
+ assert.ok(shelf,'one Library folder holds what was kept');
  const kept=await f.cli(['teajia','kept']);
  const [record]=kept.result.kept;
  assert.equal(record.phase,'taken');
+ assert.ok(shelf.sourceIds.includes(record.source.id));
  const source=await f.cli(['library','read'],{sourceId:record.source.id});
  assert.equal(source.exitCode,0,JSON.stringify(source.result));
  assert.ok(String(source.result.text||source.result.source?.text||JSON.stringify(source.result)).includes('Tea is the reason we sat down.'));

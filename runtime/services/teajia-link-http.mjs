@@ -18,6 +18,15 @@ export function libraryEngine({library}){
    if(!receipt?.ok||!receipt.source)throw new Error(receipt?.error||'It could not be added to the Library.');
    return {id:receipt.source.id,hash:receipt.source.hash||(await library.blob(receipt.source.id)).source.hash};
   },
+  /** Files sources under one top-level Library folder (made once if missing), so they show together on the Library screen. */
+  async fileUnder(folderName,sourceIds){
+   const {randomUUID}=await import('node:crypto');
+   let view=await library.folders({domain:'library'});
+   let folder=view.folders.find(f=>f.name===folderName&&f.parentId===null);
+   if(!folder){view=await library.changeFolders({domain:'library',action:'create',operationId:randomUUID(),expectedRevision:view.revision,expectedHash:view.indexHash,name:folderName,parentId:null});folder=view.folders.find(f=>f.name===folderName&&f.parentId===null);}
+   const missing=sourceIds.filter(id=>!folder.sourceIds.includes(id));
+   if(missing.length)await library.changeFolders({domain:'library',action:'link',operationId:randomUUID(),expectedRevision:view.revision,expectedHash:view.indexHash,folderId:folder.id,sourceIds:missing});
+  },
   async readText(sourceId){const read=await library.read(sourceId);return {text:read.text,hash:read.hash||(await library.blob(sourceId)).source.hash,name:read.name||read.rel_path||''};},
   async readBytes(sourceId){const {file,source}=await library.blob(sourceId);const fs=await import('node:fs');return {bytes:fs.readFileSync(file),hash:source.hash,name:source.rel_path||source.name||file};},
  };
