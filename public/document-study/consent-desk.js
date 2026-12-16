@@ -96,7 +96,7 @@
   const r=room(id),d=r.desk;
   if(!d)return `<h3>Before you release</h3><p class="cd-muted" role="status">${esc(r.error||'Reading consent for this piece…')}</p>`;
   const rel=d.release,s=d.summary,adrian=isAdrian();
-  const status=rel.released?.current?`<p class="cd-status cd-ok" role="status">You said yes to release on ${esc(day(rel.released.at))}. Publishing still happens from Outputs.</p>`
+  const status=rel.released?.current?`<p class="cd-status cd-ok" role="status">You said yes to release on ${esc(day(rel.released.at))}. Nothing is published by this.</p>`
    :rel.ready?`<p class="cd-status cd-ok" role="status">Ready. Nothing is holding the release.${rel.overridden?' You overrode the hold: '+esc(rel.override.reason):''}</p>`
    :`<p class="cd-status cd-held" role="status"><strong>On hold.</strong> ${rel.reasons.map(esc).join(' ')}</p>`;
   const accuracyHint=s.claims?accuracySentence(s)+' <button type="button" class="cd-link" data-cd-go-check>See them in Check</button>':'No claims are recorded for this piece yet.';

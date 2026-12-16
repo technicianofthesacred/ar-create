@@ -490,7 +490,7 @@
   const id=ctx.params.id,page=el.querySelector('.subj');
   // rec[k]: undefined = not asked yet (the tool says Reading); null = nothing to read; {__error} = could not be read.
   let back={};try{back=JSON.parse(root.sessionStorage.getItem('ar-v2-subject:'+id)||'{}')||{};}catch{}
-  const st={standing:null,form:ctx.query?.form||back.form||null,open:ctx.query?.step||back.step||null,rec:{},pend:{},drafts:{},sayLine:'',busy:false,frames:new Map(),last:{},look:new Map(),looks:[],zoom:null,zoomY:0,hold:0,placed:false,came:!!(ctx.query?.step||back.step),backY:Number.isFinite(back.y)?back.y:null,reader:null,toRead:ctx.query?.read==='transcript'};
+  const st={standing:null,form:ctx.query?.form||back.form||null,open:ctx.query?.step||(root.ArSubjectIntake?null:back.step)||null,rec:{},pend:{},drafts:{},sayLine:'',busy:false,frames:new Map(),last:{},look:new Map(),looks:[],zoom:null,zoomY:0,hold:0,placed:false,came:!!(ctx.query?.step||!root.ArSubjectIntake&&back.step),backY:Number.isFinite(back.y)?back.y:null,reader:null,toRead:ctx.query?.read==='transcript',toFile:ctx.query?.file==='1'};
   const phone=root.matchMedia?root.matchMedia('(max-width:850px)'):{matches:false};
   let timer=null,paintTimer=null;
   const $=sel=>page.querySelector(sel);
@@ -499,8 +499,33 @@
   function remember(){
    const form=st.form,step=st.open;
    try{root.history.replaceState(root.history.state,'',v2.href('subject/:id',{id},{form,step}));}catch{}
-   try{root.sessionStorage.setItem(KEEP,JSON.stringify({form,step,y:Math.round(root.scrollY||0)}));}catch{}
+   keepTab();
   }
+  const keepTab=()=>{try{root.sessionStorage.setItem(KEEP,JSON.stringify({form:st.form,step:st.open,y:Math.round(root.scrollY||0)}));}catch{}};
+  /** Version three: what opens over the subject (a step, a transcript, the kept lines) gets a place of its own in the browser's
+      history, so the browser's Back closes it and he is still here. Closing it with its own button goes back to the same place.
+      `quietly`: the address already says what is being drawn, so it is not touched. */
+  let quietly=false;
+  function enter(query){if(quietly)return;try{root.history.pushState({...root.history.state,subjOver:true},'',v2.href('subject/:id',{id},{form:st.form,...query}));}catch{}keepTab();}
+  function back_(){if(quietly)return;if(root.history.state?.subjOver){keepTab();root.history.back();}else remember();}
+  const still=fn=>{const was=quietly;quietly=true;try{return fn();}finally{quietly=was;}};
+  const overlay=()=>page.querySelector('.subj-tr');
+  ctx.address=query=>{
+   if(!gathering()||!st.standing||!st.placed||query.read||query.form&&!(st.standing.forms||[]).some(f=>f.key===query.form))return false;
+   const step=query.step&&query.step!=='have'?query.step:null;
+   // A step with a page of its own is left to the first paint, which sends him there.
+   const form=(st.standing.forms||[]).find(f=>f.key===(query.form||st.form))||current().form,asked=step&&(form?.steps||current().steps).find(x=>x.id===step);
+   if(step&&(!asked||stepHref(asked,form)||form?.kind==='instagram'&&rec('planRecords')===undefined))return false;
+   still(()=>{
+    if(!query.over&&overlay())overlay().querySelector('.subj-tr-back')?.click();
+    if(query.form&&query.form!==st.form){st.form=query.form;paintNow();}
+    if(query.file==='1')st.toFile=true;
+    if(step!==st.zoom)setZoom(step);else if(st.toFile)paintNow();
+   });
+   keepTab();return true;
+  };
+  /** A page that opens over the subject: opening it takes a place in the history. */
+  const over=(part,name)=>{if(!part)return null;const open=part.open;part.open=(...a)=>{const had=!!overlay(),r=had?still(()=>open(...a)):open(...a);if(!had&&overlay())enter({over:name});return r;};return part;};
   const ids=()=>({id,bindingId:st.standing?.facts?.bindingId||null,projectId:st.standing?.facts?.projectId||null});
 
   // ---- asking: one command for the standing, then only the reads the open step's tool needs ----
@@ -562,12 +587,12 @@
      const asked=st.came&&steps.find(x=>x.id===st.open),plans=form?.kind==='instagram'&&rec('planRecords')===undefined;
      if(asked&&plans){ask('planRecords');return;}
      st.placed=true;const to=asked?stepHref(asked,form):'';if(to){root.location.replace(to);return;}
-     if(st.came&&st.open!=='have'){setZoom(st.open);return;}st.open='have';
+     if(st.came&&st.open!=='have'){still(()=>setZoom(st.open));return;}st.open='have';
     }
     // "Open the transcript" from another page (?read=transcript): the one still to be put to use, else the first.
-    if(st.toRead&&ok(rec('recordings'))&&material()){const job=jobsHere()[0];if(job||!material().items?.some(x=>x.kind==='recordings'))st.toRead=false;if(job&&reader){intake.paint();reader.open(job);}}
+    if(st.toRead&&ok(rec('recordings'))&&material()){const job=jobsHere()[0];if(job||!material().items?.some(x=>x.kind==='recordings'))st.toRead=false;if(job&&reader){intake.paint();remember();reader.open(job);}}
     if(st.zoom&&!steps.some(x=>x.id===st.zoom)){st.zoom=null;document.documentElement.style.overflow='';}
-    intake.cover(!!st.zoom);intake.paint();paintPanels(steps.filter(x=>x.id===st.zoom),form);if(st.zoom)for(const e of embeds.values())e.instance?.update?.();return;
+    intake.cover(!!st.zoom);intake.paint();paintPanels(steps.filter(x=>x.id===st.zoom),form);if(st.zoom)for(const e of embeds.values())e.instance?.update?.();if(st.toFile&&st.zoom==='photos'){st.toFile=false;openFile();}return;
    }
    swap('[data-subj-head]',head(s),'outer');
    swap('[data-subj-forms]',formRow(s,form),'outer');
@@ -777,7 +802,10 @@
   const routeMap=()=>routes||=v2.call('capabilities',{only:'commands'}).then(r=>new Map((r?.commands||[]).filter(c=>c&&typeof c.route==='string'&&!c.route.includes('{')).map(c=>[c.method+' '+c.route,c.name])));
   const answer=(status,body)=>new root.Response(JSON.stringify(body??{}),{status,headers:{'Content-Type':'application/json'}});
   async function viaCommands(url,init={}){
-   const u=new URL(url,root.location.origin),method=String(init.method||'GET').toUpperCase(),name=(await routeMap()).get(method+' '+u.pathname);
+   const u=new URL(url,root.location.origin),method=String(init.method||'GET').toUpperCase();
+   // The styles, letters and photographs a saved page carries with it are files, not commands: they are read as the page reads them.
+   if(method==='GET'&&v2.isAsset?.(u))return v2.asset(u,{signal:init.signal});
+   const name=(await routeMap()).get(method+' '+u.pathname);
    if(!name)return answer(404,{error:'That is not available on this page.'});
    let body={};try{body=init.body?JSON.parse(init.body):{};}catch{return answer(400,{error:'That request could not be read.'});}
    try{return answer(200,await v2.call(name,{...Object.fromEntries(u.searchParams),...body}));}
@@ -789,13 +817,29 @@
   const keepIt=(key,value)=>{try{root.localStorage.setItem(KEPT+key,JSON.stringify(value));}catch{throw new Error('The edits could not be kept on this device. Keep this window open.');}};
   /** Placing photographs in the story: the workspace's own layout editor for this Article, started when he asks for it (it is
       a large file). Saving is its own, with its own rules; a save the app refuses is said in its own words. */
+  /** "Save the finished page as a file", pressed on the page that says it is out: the layout opens where its files are saved. */
+  function openFile(){
+   const go=secOf('photos')?.querySelector('[data-subj-startarrange]');
+   if(go){go.closest('[data-subj-embed]').dataset.file='1';go.click();return;}
+   void toFiles(secOf('photos'));
+  }
+  /** The editor draws itself a moment after it is mounted, so its tab is pressed once it is there and can be pressed. */
+  async function toFiles(box){
+   for(let i=0;i<40&&!ctx.signal.aborted;i++){
+    const tab=fileTab(box);if(tab?.getAttribute('aria-selected')==='true'){box.querySelector('.cwb-tabs').scrollIntoView?.({block:'start'});tab.focus({preventScroll:true});return;}
+    tab?.click();await new Promise(r=>setTimeout(r,100));
+   }
+  }
+  const fileTab=box=>[...box?.querySelectorAll('.cwb-tabs button')||[]].find(x=>/^Export/.test(x.textContent));
   function startArrange(e,binding,piece){
    const key=binding+'|'+piece,scope={parentStudyId:id,rootBindingId:binding};
    e.node.innerHTML='<div class="subj-actions"><button type="button" class="'+CB+' subj-btn" data-subj-startarrange>Place photographs in the story</button></div>';
    e.node.addEventListener('click',async ev=>{
     const b=ev.target.closest('[data-subj-startarrange]');if(!b||b.disabled)return;b.disabled=true;b.textContent='Opening the layout';
     try{
-     const [view]=await Promise.all([v2.call('study.outputs',scope),bring('arrange'),routeMap()]);if(ctx.signal.aborted)return;
+     let [view]=await Promise.all([v2.call('study.outputs',scope),bring('arrange'),routeMap()]);if(ctx.signal.aborted)return;
+     // An Article with no photograph still has a page to save: his press makes the place its photographs would be kept in.
+     if(e.node.dataset.file&&!view?.photoScope?.projectId){await v2.call('study.photos.select',{bindingId:binding,parentStudyId:id});view=await v2.call('study.outputs',scope);if(ctx.signal.aborted)return;}
      if(!view?.photoScope?.projectId||!view.photoScope.documentId)throw new Error('This Article’s photographs are not connected yet. Choose photographs first.');
      if(!(view.outputs||[]).some(o=>o.id===piece&&o.kind==='article'))throw new Error('This Article has no saved layout yet.');
      const canvas=document.createElement('div');canvas.className='subj-layout';const alert=document.createElement('p');alert.className='subj-quiet';alert.setAttribute('role','alert');alert.hidden=true;
@@ -808,6 +852,7 @@
       pendingRequest:kept(key).pending||null,rememberPending:pending=>{keepIt(key,{...kept(key),pending:pending||null});},
       onError:error=>say(error?.message||'That could not be done. Nothing was changed.'),onShelf:()=>say('Other pieces are opened from their own tab at the top of this page.')});
      if(ctx.signal.aborted){try{e.instance.destroy();}catch{}return;}
+     if(e.node.dataset.file){delete e.node.dataset.file;void toFiles(canvas);}
      // A save that was cut short last time is finished, or said, before anything else is done.
      if(e.instance.pending)try{await e.instance.recoverPending();}catch(error){say(error?.message||'An earlier save could not be finished. Nothing was lost; it is kept on this device.');}
     }catch(error){b.disabled=false;b.textContent='Place photographs in the story';v2.ui.say(error?.message||'The layout could not be opened.',{tone:'bad'});}
@@ -907,7 +952,7 @@
   function awayLine(sec){
    const covered=new Set([...sec.querySelectorAll('[data-subj-covers]')].flatMap(x=>x.dataset.subjCovers.split(' '))),found=[...sec.querySelectorAll('a[href]')].filter(toAdvanced),seen=new Set(),keep=[];
    for(const a of found){const label=a.textContent.trim().replace(/,? in Advanced$/,''),box=a.parentElement,button=a.classList.contains('subj-btn');a.remove();if(box?.matches('.subj-links,.subj-actions')&&!box.children.length)box.remove();
-    if(covered.has(a.dataset.subjHandoff)&&!button||seen.has(label))continue;/* a button he could press before keeps its way out */seen.add(label);a.className='';a.removeAttribute('title');a.textContent=label;keep.push(a);}
+    if(covered.has(a.dataset.subjHandoff)&&!button||seen.has(label)||[...sec.querySelectorAll('button')].some(b=>!b.hidden&&b.textContent.trim()===label))continue;/* a button he could press before keeps its way out */seen.add(label);a.className='';a.removeAttribute('title');a.textContent=label;keep.push(a);}
    if(!keep.length)return;
    const p=document.createElement('p');p.className='subj-quiet subj-away';p.dataset.subjAway='';
    if(mag()){keep[0].textContent='the Magazine';p.append(sec.dataset.subjSec==='dish'?'The direction is chosen in ':'This part is done in ',keep[0],'.');}
@@ -961,7 +1006,7 @@
    const was=st.zoom,box=$('[data-subj-secs]');
    if(sid&&!was){st.zoomY=root.scrollY||0;const sec=secOf(sid);if(sec){const hold=document.createElement('div');hold.className='subj-hold';hold.dataset.subjHold='';hold.style.height=sec.offsetHeight+'px';sec.before(hold);}}
    st.zoom=sid||null;document.documentElement.style.overflow=st.zoom?'hidden':'';// the page behind holds still
-   if(sid){st.open=sid;remember();}else if(gathering()){st.open='have';remember();}
+   if(sid){st.open=sid;if(gathering()&&!was)enter({step:sid});else if(!quietly)remember();}else if(gathering()){st.open='have';back_();}
    paintNow();
    const sec=secOf(sid||was);
    if(!sid){box?.querySelector('[data-subj-hold]')?.remove();st.hold=Date.now()+400;root.scrollTo?.(0,st.zoomY);if(gathering())intake.back(was);else sec?.querySelector('h2')?.focus({preventScroll:true});return;}
@@ -1207,7 +1252,7 @@
    const right=dishes?`<section><p class="subj-label">It could be</p><ul class="subj-dishes">${dishes}</ul></section>`:'';
    const said=sentence||dir,editing=st.editDish!==undefined;
    const edit=editing?`<form class="subj-dishform" data-subj-dishform><label for="subj-dish">The dish, in your words</label><textarea id="subj-dish" rows="3" data-subj-dishtext>${esc(st.editDish)}</textarea><div class="subj-actions"><button type="submit" class="${gathering()?CP+' ':''}pri">Keep it</button><button type="button" class="${CQ} v2-ghost" data-subj-dishcancel>Cancel</button></div></form>`
-    :`<p class="subj-label">The dish, in your words</p>${said?`<blockquote class="subj-quote big">${esc(said)}</blockquote>`:`<p class="subj-quiet">Not said yet.</p>`}<div class="subj-actions">${mag()?'':`<a class="${CB} subj-btn" data-subj-handoff="dishChange" href="${handoffHref('direction',form)}" title="Opens Direction in Advanced">Say it again</a>`}${mag()?'':`<button type="button" class="${CP} subj-btn pri" data-subj-borrow="simmer" data-subj-covers="board dishChange dishWrite">Open the Simmer board</button>`}<button type="button" class="${CB} subj-btn" data-subj-dishedit>${said?'Edit':'Write it'}</button><span class="subj-sp"></span>${out('board',form,'subj-btn').replace('</a>',icon('right')+'</a>')}</div>`;
+    :`<p class="subj-label">The dish, in your words</p>${said?`<blockquote class="subj-quote big">${esc(said)}</blockquote>`:`<p class="subj-quiet">Not said yet.</p>`}<div class="subj-actions">${mag()||gathering()&&!said?'':`<a class="${CB} subj-btn" data-subj-handoff="dishChange" href="${handoffHref('direction',form)}" title="Opens Direction in Advanced">Say it again</a>`}${gathering()?`<button type="button" class="${said?CB:CP} subj-btn${said?'':' pri'}" data-subj-dishedit>${said?'Edit':'Write it'}</button>`:''}${mag()?'':`<button type="button" class="${gathering()?CB:CP} subj-btn${gathering()?'':' pri'}" data-subj-borrow="simmer" data-subj-covers="board dishChange dishWrite">Open the Simmer board</button>`}${gathering()?'':`<button type="button" class="${CB} subj-btn" data-subj-dishedit>${said?'Edit':'Write it'}</button>`}<span class="subj-sp"></span>${out('board',form,'subj-btn').replace('</a>',icon('right')+'</a>')}</div>`;
    return (rec('board')===undefined?reading():'')+waitsFor(s,steps)+((left||right)?`<div class="subj-sim">${left?`<div>${left}</div>`:''}${right?`<div>${right}</div>`:''}</div>`:'')+`<div class="subj-named">${edit}</div>`;
   }
   function toolWords(s,form){
@@ -1256,8 +1301,10 @@
    const people=(y.people||[]).map(p=>{const state=p.consent?.state||'not-asked',draftable=state==='not-asked'&&!p.request;
     return `<li><div class="subj-person"><span><b>${esc(p.name)}</b><small>${esc((p.appears||[]).join(', '))}</small></span><em class="subj-by" data-state="${esc(state)}">${esc(p.request&&state==='not-asked'?'Request drafted':STATE[state]||state)}</em></div>${draftable?`<form class="subj-draft" data-subj-draftform="${esc(p.id)}"><label for="subj-draft-${esc(p.id)}">Draft the request to ${esc(p.name)}</label><textarea id="subj-draft-${esc(p.id)}" rows="3" data-subj-draft="${esc(p.id)}">${esc(st.drafts[p.id]||'')}</textarea><button type="submit"${gathering()?` class="${CB}"`:''}>Save the draft</button></form>`:''}</li>`;}).join('');
    const reasons=(y.release?.reasons||[]).length&&!(y.people||[]).length?`<ul class="subj-list">${y.release.reasons.map(r=>`<li>${mark('todo')}<span>${esc(r)}</span></li>`).join('')}</ul>`:'';
-   return borrowed('consent','desk')+(people?`<ul class="subj-people">${people}</ul>`:'')+reasons+links(out('desk',form));
+   return borrowed('consent','desk')+(people?`<ul class="subj-people">${people}</ul>`:'')+reasons+afterYes(y,form)+links(out('desk',form));
   }
+  /** Version three: his yes is given, so the next thing is to put it out himself and say where it went. */
+  const afterYes=(y,form)=>gathering()&&gone&&!mag()&&form&&!form.out&&y.release?.released?.current?`<p class="subj-said">Your yes is kept. Publish or post it yourself, then say here where it went.</p><div class="subj-actions"><button type="button" class="${CP} subj-btn pri" data-subj-step="publish">Say it is out</button></div>`:'';
   /** Publish: what it waits for, each with Open, as the sample's two lines (here the steps this form really has). */
   function toolPublish(s,steps,form){
    const need=['yes','check','slides','posttext'].map(id=>steps.find(x=>x.id===id)).filter(Boolean);
@@ -1327,6 +1374,12 @@
   function openStep(sid,from=null){
    if(gathering()){const {form,steps}=current(),s=steps.find(x=>x.id===sid),to=s&&stepHref(s,form);if(to){root.location.assign(to);return;}}
    const list=!!from?.closest?.('.subj-row');// asked now: painting replaces the row he pressed
+   // Saying it is out has its own page: it takes the open step's place, so closing it comes back to the subject.
+   if(gathering()&&sid==='publish'&&gone&&!mag()){
+    if(st.zoom)still(()=>setZoom(null));
+    if(root.history.state?.subjOver){still(()=>gone.open());try{root.history.replaceState(root.history.state,'',v2.href('subject/:id',{id},{form:st.form,over:'out'}));}catch{}}else{remember();gone.open();}
+    return;
+   }
    if(gathering()){setZoom(sid);return;}
    if(st.zoom)setZoom(null);
    st.open=sid;need(sid);remember();paintNow();
@@ -1354,6 +1407,8 @@
     const text=(st.editDish||'').trim();
     if(!text){v2.ui.say('Say the dish first.',{tone:'warn'});return;}
     await act(['board','direction'],async()=>{const b=await v2.call('simmer.board.get',{subject:id});await v2.call('simmer.dish',{subject:id,sentence:text,said:'typed',...v2.expect(b)});delete st.editDish;delete st.last['panel:dish'];v2.ui.say('The dish is kept in your words.',{tone:'good'});});
+    // Version three: the sentence is kept, so the step closes and the subject says what comes next.
+    if(gathering()&&st.zoom==='dish'&&st.editDish===undefined&&!ctx.signal.aborted)setZoom(null);
    }
    if(form.matches('[data-subj-sayform]')){
     const f=current().form,line=(st.sayLine||'').trim();if(f?.kind!=='instagram'||!line)return;
@@ -1380,9 +1435,11 @@
    // Version three: one row for each form, with one ordinary button. A form he has says so; what a form needs is said quietly.
    const has=kind=>(st.standing.forms||[]).some(f=>f?.kind===kind||kind==='carousel'&&['instagram','slides'].includes(f?.kind));
    const line=k=>has(k.kind)?'':!k.ready?k.why:k.needs==='nothing to start'?'Ready to start.':/^Starts /.test(k.needs)?k.needs+'.':k.needs?'Needs '+k.needs+'.':'';
+   // What most subjects become stands first.
+   if(gathering())kinds.sort((a,b)=>['article','carousel','post','product-listing'].indexOf(a.kind)-['article','carousel','post','product-listing'].indexOf(b.kind));
    const rows=`<div class="subj-opts">${kinds.map(k=>`<div class="subj-opt"><div><b>${esc(k.name)}${k.to?`<small>for ${esc(k.to)}</small>`:''}</b><p id="subj-why-${k.kind}">${esc([k.what+'.',line(k)].filter(Boolean).join(' '))}</p></div>${has(k.kind)?'<span class="subj-had">You have this</span>':''}<button type="button" class="${has(k.kind)?CQ+' v2-ghost':CB}" data-subj-make="${k.kind}" aria-label="${esc((has(k.kind)?'Add another ':'Add: ')+k.name)}"${k.ready?'':` disabled aria-describedby="subj-why-${k.kind}"`}>${has(k.kind)?'Add another':'Add'}</button></div>`).join('')}</div><p class="subj-optfoot">Each form brings its own steps and your template for it.</p>`;
    const body=gathering()?rows:old;
-   const sheet=v2.ui.sheet({title:'What else will this be?',body});sheet.el.classList.add('subj-sheetdlg');if(gathering())sheet.el.classList.add('subj-optsdlg');
+   const sheet=v2.ui.sheet({title:(st.standing.forms||[]).length||!gathering()?'What else will this be?':'What will this be?',body});sheet.el.classList.add('subj-sheetdlg');if(gathering())sheet.el.classList.add('subj-optsdlg');
    sheet.body.addEventListener('click',async e=>{const b=e.target.closest('[data-subj-make]');if(!b||b.disabled)return;b.disabled=true;
     try{
      if(b.dataset.subjMake==='article'&&!(st.standing.facts?.words?.paragraphs>0)){sheet.close();v2.go('write/:id',{id},{start:'article'});return;}// no words yet: Write starts it
@@ -1469,23 +1526,24 @@
   const putToUse=async job=>{try{await root.ArSubjectTranscript.use({v2,job,attach:keepWithSubject,scope:()=>{const b=st.standing?.facts?.bindingId;return b?{bindingId:b,parentStudyId:id}:null;}});}finally{await afterTranscript(job);}};
   const useTranscript=job=>putToUse(job).catch(error=>v2.ui.say(error?.message||'That could not be done. Nothing was changed.',{tone:'bad'}));
   const recordingName=job=>material()?.items.find(x=>x.id===jobNow(job)?.sourceId)?.title||jobNow(job)?.story||'';
-  const keptLines=root.ArSubjectKept&&root.ArSubjectIntake?root.ArSubjectKept.create({v2,page,signal:ctx.signal,id,subject:()=>st.standing?.title||'the subject',title:recordingName,changed:()=>{reader?.repaint();intake?.paint();},closed:()=>intake?.backToKept()}):null;
+  const keptLines=root.ArSubjectKept&&root.ArSubjectIntake?root.ArSubjectKept.create({v2,page,signal:ctx.signal,id,subject:()=>st.standing?.title||'the subject',title:recordingName,changed:()=>{reader?.repaint();intake?.paint();},closed:()=>{back_();intake?.backToKept();},write:()=>{const f=(st.standing?.forms||[]).find(x=>x.kind==='article');if(mag())return null;return f?{label:'Write the Article from these',go:()=>root.location.assign(String(writeHref(f)).replace(/&amp;/g,'&'))}:(st.standing?.forms||[]).length?null:{label:'Choose what it will be',go:()=>{addForm();}};}}):null;
   // The documents and notes of this subject that hold words: a PDF or a Word file by the text read out of it.
   const readable=()=>{const m=['tree','brief','planRecords'].every(k=>rec(k)!==undefined)?material():null;return m&&m.items.filter(x=>x.kind==='notes'||x.kind==='links').map(x=>({id:x.document?x.document.textSourceId:x.id,title:x.title})).filter(x=>x.id);};
-  const lookedUp=root.ArSubjectFacts&&root.ArSubjectIntake?root.ArSubjectFacts.create({v2,page,signal:ctx.signal,id,subject:()=>st.standing?.title||'the subject',scope:()=>{const b=st.standing?.facts?.bindingId;return b&&!mag()?{bindingId:b,parentStudyId:id}:null;},material:readable,changed:()=>intake?.paint(),closed:()=>intake?.backToFacts()}):null;
+  const lookedUp=root.ArSubjectFacts&&root.ArSubjectIntake?root.ArSubjectFacts.create({v2,page,signal:ctx.signal,id,subject:()=>st.standing?.title||'the subject',scope:()=>{const b=st.standing?.facts?.bindingId;return b&&!mag()?{bindingId:b,parentStudyId:id}:null;},material:readable,changed:()=>intake?.paint(),closed:()=>{back_();intake?.backToFacts();}}):null;
   /** The ways to look at a finished piece, and to its file: its reading page and Outputs, or its own Carousel page. */
   const finishedLinks=form=>{const plain=h=>h?String(h).replace(/&amp;/g,'&'):'';
-   if(form.kind==='article')return [{label:'Read it as a reader will',href:plain(screenHref('read',form))},{label:'The finished file, in Advanced',href:plain(handoffHref(HANDOFFS.outputs.section,form))}].filter(x=>x.href);
+   if(form.kind==='article')return [{label:'Read it as a reader will',href:plain(screenHref('read',form))},ids().bindingId?{label:'Save the finished page as a file',href:v2.href('subject/:id',{id},{form:form.key,step:'photos',file:1})}:{label:'The finished file, in Advanced',href:plain(handoffHref(HANDOFFS.outputs.section,form))}].filter(x=>x.href);
    const own=form.kind==='instagram'?stepHref({id:'slides'},form):'';return own?[{label:'The slides, to look at and save',href:own}]:form.kind==='instagram'?[]:[{label:'The finished file, in Advanced',href:plain(handoffHref(HANDOFFS.outputs.section,form))}];};
-  const gone=root.ArSubjectOut&&root.ArSubjectIntake?root.ArSubjectOut.create({v2,page,signal:ctx.signal,id,standing:()=>st.standing,form:()=>current().form,links:finishedLinks,refresh,closed:()=>intake?.backToOut()}):null;
-  const lessons=root.ArSubjectLessons&&root.ArSubjectIntake?root.ArSubjectLessons.create({v2,page,signal:ctx.signal,id,standing:()=>st.standing,scope:()=>{const b=st.standing?.facts?.bindingId;return b&&!mag()?{bindingId:b,parentStudyId:id}:null;},changed:()=>intake?.paint(),closed:()=>intake?.backToLessons()}):null;
+  const gone=root.ArSubjectOut&&root.ArSubjectIntake?root.ArSubjectOut.create({v2,page,signal:ctx.signal,id,standing:()=>st.standing,form:()=>current().form,links:finishedLinks,refresh,closed:()=>{back_();intake?.backToOut();}}):null;
+  const lessons=root.ArSubjectLessons&&root.ArSubjectIntake?root.ArSubjectLessons.create({v2,page,signal:ctx.signal,id,standing:()=>st.standing,scope:()=>{const b=st.standing?.facts?.bindingId;return b&&!mag()?{bindingId:b,parentStudyId:id}:null;},changed:()=>intake?.paint(),closed:()=>{back_();intake?.backToLessons();}}):null;
   const reader=root.ArSubjectTranscript&&root.ArSubjectIntake?root.ArSubjectTranscript.create({v2,page,signal:ctx.signal,kept:keptLines,subject:()=>st.standing?.title||'the subject',job:jobNow,title:recordingName,
-   stage:stageOf,use:putToUse,changed:()=>{},closed:job=>{void keptLines?.load();void afterTranscript(job).then(()=>{if(gathering()&&!st.zoom&&!ctx.signal.aborted&&!reader.job&&(document.activeElement===document.body||!document.activeElement))intake.backTo(job);});if(gathering()&&!st.zoom)intake.backTo(job);else focusSoon(`[data-cs="open"][data-job="${cssq(job)}"],[data-cs-confirmed]`);}}):null;
+   stage:stageOf,use:putToUse,changed:()=>{},closed:job=>{back_();void keptLines?.load();void afterTranscript(job).then(()=>{if(gathering()&&!st.zoom&&!ctx.signal.aborted&&!reader.job&&(document.activeElement===document.body||!document.activeElement))intake.backTo(job);});if(gathering()&&!st.zoom)intake.backTo(job);else focusSoon(`[data-cs="open"][data-job="${cssq(job)}"],[data-cs-confirmed]`);}}):null;
   const intake=root.ArSubjectIntake&&root.ArSubjectSteps&&typeof v2.upload==='function'?root.ArSubjectIntake.create({v2,page,signal:ctx.signal,id,standing:()=>st.standing,items:()=>material()?.items||null,jobs:()=>ok(rec('recordings'))?rec('recordings'):null,
    stage:stageOf,look:job=>cf.looks.get(job)||null,again:keys=>Promise.all(keys.map(k=>ask(k,true))),refresh,
-   openStep:sid=>sid==='publish'&&gone&&!mag()?gone.open():setZoom(sid),readTranscript:job=>reader.open(job),useTranscript,addForm,kept:keptLines,lookedUp,out:gone,lessons,
+   openStep:sid=>openStep(sid),readTranscript:job=>reader.open(job),useTranscript,addForm,kept:keptLines,lookedUp,out:gone,lessons,
    steps:columnSteps,href:s=>stepHref(s,current().form),magazine:()=>mag()?handoffRaw('material',null):null,
    settled:()=>rec('board')!==undefined&&rec('direction')!==undefined&&(hears()!==null||!columnSteps().steps.some(x=>x.id==='transcript'&&x.state==='flag'))}):null;
+  over(keptLines,'kept');over(lookedUp,'facts');over(gone,'out');over(lessons,'lessons');over(reader,'transcript');
   intake?.show(true);
   if(lessons)ctx.on({kinds:['voice-corrections*']},()=>{void lessons.load();});
   if(lookedUp)ctx.on({kinds:['subject-facts*']},()=>{void lookedUp.load();});

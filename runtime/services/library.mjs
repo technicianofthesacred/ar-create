@@ -767,6 +767,9 @@ export function createLibrary({ dataDir, connections = [], legacyState = () => (
     folders: async(input={})=>{if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).some(k=>k!=='domain'))throw new StateError('Unsupported folder fields; use explicit filing identities.',400);if(!['library','media'].includes(input.domain))throw new StateError('Choose library or media folders.',400);await serial(refresh);return filing.read(input);},changeFolders: input=>filing.change(input),changePhotoFolders:(input,options)=>filing.changePhoto(input,options),
     setConnections: (entries, beforeCommit = () => {}) => serial(() => { const configured=configuredRoots(entries);beforeCommit();roots.splice(2,roots.length-2,...configured,...roots.filter(root=>root.retainedCatalog||root.originalCatalog));folderMetadata.clear();return refresh(); }),
     reconnectPreview: input => serial(()=>reconnectPreview(input)), reconnectMoved: input => serial(()=>reconnectMoved(input)),
+    // Did Adrian himself read this recording's transcript through and put exactly these bytes to use? Answered at once from the
+    // recording's own record; an assistant's review, a later change or anything unreadable is a no.
+    confirmedByHim: (id,expectedHash) => {try{const source=sourceById(id);if(source.provenance?.kind!=='canonical-recording-source'||source.hash!==expectedHash)return false;const s=recordingSourceSnapshot?.({...source,path:checkedFile(source)});return !!s?.coherent&&s.reviewStatus==='reviewed'&&String(s.reviewedBy||'').startsWith('human:');}catch{return false;}},
     // Existing indexed identity + current physical bytes; no scan, index save or extraction.
     snapshot: (id,{includeBody=false}={}) => serial(async()=>{
       const source=sourceById(id),file=checkedFile(source),stat=regular(file);

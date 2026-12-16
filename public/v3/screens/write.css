@@ -15,7 +15,7 @@ html:has(.v2-page.wr){--wr-band:var(--v3-band)}
 /* the bar: one line and a fixed height on a computer, two fixed lines on a phone, in every state */
 .wr .wr-bar{position:sticky;top:var(--v2-top);z-index:20;display:flex;align-items:center;flex-wrap:nowrap;gap:12px;height:var(--bar);padding:0 28px;background:var(--wr-band,var(--bg));border-bottom:1px solid var(--edge-strong);min-width:0;overflow:hidden}
 .wr .wr-back{display:inline-flex;align-items:center;gap:6px;height:32px;min-width:0;max-width:260px;flex:none;padding:0 8px 0 0;font:600 var(--size-ui)/var(--lh-solid) var(--font-ui);color:var(--fg-main);white-space:nowrap}
-.wr .wr-back span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.wr .wr-back span{min-width:0;padding-block:3px;overflow:hidden;text-overflow:ellipsis}
 .wr .wr-back .v2-ic{width:16px;height:16px}
 .wr .wr-tabs,.wr .wr-seg{display:flex;flex-wrap:nowrap;align-self:stretch;align-items:stretch;flex:none;min-width:0}
 .wr .wr-tabs a,.wr .wr-seg>*{position:relative;display:flex;align-items:center;gap:6px;padding:0 10px;font:600 var(--size-ui)/var(--lh-solid) var(--font-ui);color:var(--fg-muted);white-space:nowrap}
@@ -425,3 +425,5 @@ dialog.v2-sheet .wr-asides .wr-pr{margin:0;font:400 var(--size-body)/var(--lh-pa
 .wr-w .wr-op-own .wr-row-btns{margin-top:var(--s1)}
 /* four tools along the foot of a phone: the words alone, whole */
 .wr-w .wr-pphone button svg{display:none}
+/* On a phone: the way to the kept lines stands clear of the empty page under it. */
+.wr [data-wr-kept]{margin-bottom:16px}
