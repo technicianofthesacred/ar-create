@@ -83,7 +83,7 @@
  const PIN='<svg class="v2-ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 4h6l-1 6 3 3H7l3-3zM12 13v7"/></svg>';
  const MORE='<svg class="v2-ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 12h.01M12 12h.01M18 12h.01"/></svg>';
  const GROUPS=[['folder','By folder'],['tag','By tag'],['station','By station'],['recent','Recent']];
- const CUT={folder:8,tag:8,station:8,recent:30},TAGS_SHOWN=4;
+ const CUT={folder:8,tag:8,station:8,recent:30};
  const PREFS='ar-create-v2-home';// how he likes Home grouped and viewed, on this device only; never a record
  function prefs(){try{const p=JSON.parse(W.localStorage.getItem(PREFS)||'{}');return {group:GROUPS.some(g=>g[0]===p.group)?p.group:'folder',view:p.view==='covers'?'covers':'rows'};}catch{return {group:'folder',view:'rows'};}}
  function keepPrefs(ui){try{W.localStorage.setItem(PREFS,JSON.stringify({group:ui.group,view:ui.view}));}catch{}}
@@ -361,13 +361,13 @@ ${more>0?`<button type="button" class="${CQ} h3-q h3-more" data-file-more>Show $
    function paintNeedsHead(){
     const head=root.querySelector('[data-needs-head]'),api=needsApi();if(!head||!askCtl||!api)return;
     const n=askCtl.waiting().length,total=askCtl.count();
-    head.innerHTML=`${n?'<i class="h3-ndot" aria-hidden="true"></i>':''}<h2 class="h3-title" id="h3-needs-title">Needs you</h2><span>${esc(api.onlyYou(n))}</span><span class="h3-grow"></span>${total>3?`<a class="h3-see" data-needs-open href="${esc(needsHref())}">See all ${total}${icon('chev')}</a>`:''}`;
+    head.innerHTML=`${n?'<i class="h3-ndot" aria-hidden="true"></i>':''}<h2 class="h3-title" id="h3-needs-title">Needs you</h2><span>${esc(api.onlyYou(n))}</span><span class="h3-grow"></span>${total>1?`<a class="h3-see" data-needs-open href="${esc(needsHref())}">See all ${total}${icon('chev')}</a>`:''}`;
    }
    function paintNeeds(){
     const slot=root.querySelector('[data-home-needs]'),api=needsApi(),asks=needs?.asks;
     if(api&&asks&&!askCtl){
      asksBox=document.createElement('div');asksBox.className='v3-ny h3-asks';
-     askCtl=api.askList(asksBox,{signal:ctx.signal,home:true,limit:3,focusFallback:()=>root.querySelector('[data-needs-open]')||root.querySelector('[data-home-new]'),after:paintNeedsHead});
+     askCtl=api.askList(asksBox,{signal:ctx.signal,home:true,limit:1,focusFallback:()=>root.querySelector('[data-needs-open]')||root.querySelector('[data-home-new]'),after:paintNeedsHead});
     }
     if(askCtl&&asks){askCtl.sync(needs);askCtl.subjects(new Map(live().map(s=>[s.id,s.title])));}
     if(!askCtl?.count()){
@@ -391,7 +391,7 @@ ${more>0?`<button type="button" class="${CQ} h3-q h3-more" data-file-more>Show $
     // a cover last time keeps its block from first paint until the covers are read again.
     const hold=url===undefined&&remembered.has(s.id)&&!failedCovers.has(s.id);
     return `<article class="h3-card" data-id="${esc(s.id)}">
- <a class="h3-card-open" href="${esc(subjectHref(s.id))}">${url?`<span class="h3-card-pic has-img" aria-hidden="true"><img src="${esc(url)}" alt=""></span>`:hold?'<span class="h3-card-pic" aria-hidden="true"></span>':''}<b title="${esc(s.title)}">${esc(s.title)}</b><span class="h3-st">${ring(s.ring)}${esc(s.stationName||NAME[s.station]||'')}</span>${who?`<small class="h3-held">${esc(who)} is working on it</small>`:''}</a>
+ <a class="h3-card-open" href="${esc(subjectHref(s.id))}">${url?`<span class="h3-card-pic has-img" aria-hidden="true"><img src="${esc(url)}" alt=""></span>`:hold?'<span class="h3-card-pic" aria-hidden="true"></span>':''}<b title="${esc(s.title)}">${esc(s.title)}</b><span class="h3-st">${esc(s.stationName||NAME[s.station]||'')}</span>${who?`<small class="h3-held">${esc(who)} is working on it</small>`:''}</a>
  <a class="h3-card-next" href="${esc(subjectHref(s.id))}"${next&&full?` title="${esc(full)}"`:''}><span>${esc(next||'Open')}</span>${icon('right')}</a>
 </article>`;
    }
@@ -401,7 +401,7 @@ ${more>0?`<button type="button" class="${CQ} h3-q h3-more" data-file-more>Show $
     if(!live().length){sec.hidden=true;sec.innerHTML='';return;}
     sec.hidden=false;
     if(!items.length){sec.innerHTML=`<div class="h3-sec-h"><h2 class="h3-title" id="h3-desk-h">On your desk</h2></div><p class="h3-quiet">Nothing on your desk yet.</p>`;return;}
-    sec.innerHTML=`<div class="h3-sec-h"><h2 class="h3-title" id="h3-desk-h">On your desk</h2><span>${plural(items.length,'subject')} you are working on now. Drag to reorder.</span></div><div class="h3-cards" data-home-cards>${items.map(card).join('')}</div>`;
+    sec.innerHTML=`<div class="h3-sec-h"><h2 class="h3-title" id="h3-desk-h">On your desk</h2><span>${plural(items.length,'subject')} you are working on now</span></div><div class="h3-cards" data-home-cards>${items.map(card).join('')}</div>`;
     const box=sec.querySelector('[data-home-cards]');
     deskStops.push(v2.ui.reorder(box,{item:'.h3-card',label:el=>el.querySelector('b')?.textContent||'Subject',
      // The order is read from the screen at the press, not from what was painted earlier.
@@ -413,7 +413,6 @@ ${more>0?`<button type="button" class="${CQ} h3-q h3-more" data-file-more>Show $
     }
    }
 
-   const tagsOf=s=>{const tags=s.place.tags||[],extra=tags.length-TAGS_SHOWN;return `<span class="h3-tags">${tags.slice(0,TAGS_SHOWN).map(t=>`<i title="${esc(t)}">${esc(t)}</i>`).join('')}${extra>0?`<i class="h3-tag-more" title="${esc(tags.slice(TAGS_SHOWN).join(', '))}">+${extra}</i>`:''}</span>`;};
    // The pin is Home's own quiet icon button (not the kit's): pressed, it is the main tone with no fill, as approved.
    const pinBtn=s=>{const on=!!s.place.pinnedAt;return `<button type="button" class="h3-q h3-ic h3-pin" data-pin="${esc(s.id)}" aria-pressed="${on}" aria-label="${on?'Take off your desk':'Put on your desk'}: ${esc(s.title)}" title="${on?'On your desk':'Put on your desk'}">${PIN}</button>`;};
    const menuBtn=s=>`<button type="button" class="${CI} h3-q h3-ic h3-rowmenu" data-row-menu="${esc(s.id)}" aria-label="Move or archive: ${esc(s.title)}" title="Move or archive">${MORE}</button>`;
@@ -423,7 +422,7 @@ ${more>0?`<button type="button" class="${CQ} h3-q h3-more" data-file-more>Show $
    function row(s){
     const who=holder(s.id),keys=canArrange()?' aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"':'';
     return `<li class="h3-row" data-id="${esc(s.id)}">
- <a class="h3-row-open" draggable="false"${keys} href="${esc(subjectHref(s.id))}">${rowPic(s)}<b>${esc(s.title)}</b>${tagsOf(s)}<span class="h3-st">${ring(s.ring)}${esc(s.stationName||NAME[s.station]||'')}</span><span class="h3-next">${who?`<em class="h3-held">${esc(who)} is working on it</em>`:esc(nextOf(s)||outOn(s))}</span>${workDate(s.workChangedAt)}</a>
+ <a class="h3-row-open" draggable="false"${keys} href="${esc(subjectHref(s.id))}">${rowPic(s)}<b>${esc(s.title)}</b><span class="h3-next">${who?`<em class="h3-held">${esc(who)} is working on it</em>`:esc(nextOf(s)||outOn(s))}</span>${ui.group==='recent'?workDate(s.workChangedAt):''}</a>
  ${menuBtn(s)}${pinBtn(s)}
 </li>`;
    }
@@ -439,13 +438,13 @@ ${more>0?`<button type="button" class="${CQ} h3-q h3-more" data-file-more>Show $
     const list=gs.map(g=>{
      const cut=ui.find||ui.open.has(g.key)?Infinity:ui.view==='covers'?12:CUT[ui.group],items=g.items.slice(0,cut),more=g.items.length-items.length,folder=ui.group==='folder'&&!g.loose;
      const count=!g.items.length?'Empty':ui.find?`${g.items.length} of ${g.total}`:g.total;
-     const head=`<header${ui.group==='folder'?` data-drop-folder`:''}>${folder&&g.saved?'<i class="h3-grip" aria-hidden="true"></i>':''}${folder?folderDot(g.path):''}<h3 class="h3-title">${esc(g.name)}</h3><span>${esc(count)}</span>${folder?`<small class="h3-path" title="A real folder">${esc(folderPath(g.path))}</small>`:''}</header>`;
+     const head=`<header${ui.group==='folder'?` data-drop-folder`:''}>${folder&&g.saved?'<i class="h3-grip" aria-hidden="true"></i>':''}${folder?folderDot(g.path):''}<h3 class="h3-title"${folder?` title="${esc(folderPath(g.path))}"`:''}>${esc(g.name)}</h3><span>${esc(count)}</span></header>`;
      const body=!items.length?'':ui.view==='covers'?`<ul class="h3-covers" data-group="${esc(g.key)}">${items.map(cover).join('')}</ul>`:`<ul class="h3-rows" data-group="${esc(g.key)}">${items.map(row).join('')}</ul>`;
      return `<section class="h3-group${items.length?'':' h3-empty-folder'}" data-key="${esc(g.key)}"${folder&&g.saved?' data-saved':''}${g.path?` data-path="${esc(JSON.stringify(g.path))}"`:''}>${head}${body}${more>0?`<button type="button" class="${CQ} h3-q h3-more" data-show-all="${esc(g.key)}">Show all ${g.items.length}${icon('chev')}</button>`:''}</section>`;
     }).join('');
     const empty=!all.length?`<div class="h3-empty"><p>${archived.length?'Every subject is archived.':'No subjects yet.'}</p><button type="button" class="${CB} h3-btn" data-home-new>${icon('plus')}New subject</button></div>`
      :!gs.length?`<p class="h3-quiet">No subject matches${ui.find?` "${esc(ui.find)}"`:''}.</p>`:'';
-    const archive=archived.length?`<div class="h3-archived"><button type="button" class="${CQ} h3-q" data-archived aria-expanded="${ui.archived}">${ui.archived?'Hide archived':'Archived'} · ${archived.length}</button>${ui.archived?`<ul class="h3-rows">${archived.sort(byName).map(s=>`<li class="h3-row" data-id="${esc(s.id)}"><a class="h3-row-open" href="${esc(subjectHref(s.id))}">${rowPic(s)}<b>${esc(s.title)}</b>${tagsOf(s)}<span class="h3-st">${ring(s.ring)}${esc(s.stationName||NAME[s.station]||'')}</span><span class="h3-next"></span>${workDate(s.workChangedAt)}</a><button type="button" class="${CQ} h3-q h3-unarchive" data-unarchive="${esc(s.id)}">Put back</button></li>`).join('')}</ul>`:''}</div>`:'';
+    const archive=archived.length?`<div class="h3-archived"><button type="button" class="${CQ} h3-q" data-archived aria-expanded="${ui.archived}">${ui.archived?'Hide archived':'Archived'} · ${archived.length}</button>${ui.archived?`<ul class="h3-rows">${archived.sort(byName).map(s=>`<li class="h3-row" data-id="${esc(s.id)}"><a class="h3-row-open" href="${esc(subjectHref(s.id))}">${rowPic(s)}<b>${esc(s.title)}</b><span class="h3-next"></span>${workDate(s.workChangedAt)}</a><button type="button" class="${CQ} h3-q h3-unarchive" data-unarchive="${esc(s.id)}">Put back</button></li>`).join('')}</ul>`:''}</div>`:'';
     sec.innerHTML=`<div class="h3-sec-h"><h2 class="h3-title" id="h3-all-h">Everything</h2><span>${esc(standingLine())}</span></div>
 ${all.length?`<div class="h3-tools">
  <div class="h3-seg" role="group" aria-label="Group">${GROUPS.map(([k,l])=>`<button type="button" class="h3-nav" data-group-by="${k}" aria-pressed="${ui.group===k}">${l}</button>`).join('')}</div>
@@ -454,7 +453,7 @@ ${all.length?`<div class="h3-tools">
   <div class="h3-seg" role="group" aria-label="View">${[['rows','Rows'],['covers','Covers']].map(([k,l])=>`<button type="button" class="h3-nav" data-view="${k}" aria-pressed="${ui.view===k}">${l}</button>`).join('')}</div>
 </div>`:''}
 ${empty}<div class="h3-groups" data-home-groups>${list}</div>
-${all.length&&ui.group==='folder'?`<div class="h3-foot"><button type="button" class="${CB} h3-btn" data-new-folder>${icon('plus')}New folder</button><span class="h3-quiet">Folders here are the real folders on disk. Drag a folder to change the order, or a subject onto a folder to move it. Tags cut across folders.</span></div>`:''}${archive}`;
+${all.length&&ui.group==='folder'?`<div class="h3-foot"><button type="button" class="${CB} h3-btn" data-new-folder>${icon('plus')}New folder</button><span class="h3-quiet">Drag a folder to change the order, or a subject onto a folder to move it.</span></div>`:''}${archive}`;
     if(!arrange)return;
     // Rows use the full drag surface and Alt+arrow. Covers and folders also show move buttons.
     // The new order is read from the screen at the moment of the move.
