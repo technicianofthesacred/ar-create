@@ -262,3 +262,25 @@ test('a check held for want of a source waits and is not the next thing; other h
  const mag = facts({...base, magazine: {storyId: 's', pieceId: 'p'}, check: {status: 'checked', issues: 0}});
  assert.equal(at(standingOf(mag, {now: NOW}).forms[0].steps, 'check').state, 'done');
 });
+
+// ---- what he says is out ----
+const ready = {material: notes, ...finishedWords, research: {step: 'picked', unreviewed: 0}, dish: {named: true, text: 'Straw.', at: null, dishes: 0, direction: false}, check: {status: 'checked', issues: 0}, consent: {people: [], released: true, overridden: false, ready: true, held: false}};
+const went = (form, on = '2026-11-02', kind = 'article') => ({form, kind, where: 'example.com/straw', url: 'https://example.com/straw', on});
+test('a piece is out only when he says so: until then the last step is his to do, or waits, and no longer Not known', () => {
+ const f = facts({...ready, pieces: [article({placements: 2})], out: []}), s = standingOf(f, {now: NOW});
+ assert.equal(at(s.forms[0].steps, 'publish').state, 'next'); assert.equal(s.next.step, 'publish'); assert.equal(s.station, 'share'); assert.equal(s.published, false);
+ const early = standingOf({...f, check: {status: null, issues: 0}}, {now: NOW}); assert.equal(at(early.forms[0].steps, 'publish').state, 'wait'); assert.equal(early.next.step, 'check');
+ const unread = standingOf({...f, out: null}, {now: NOW}); assert.equal(unread.published, null); assert.equal(at(unread.forms[0].steps, 'publish').state, 'unknown');
+});
+test('said out, the form is finished with its place and day, whatever was left undone; the subject is Published when every piece is', () => {
+ const f = facts({...ready, check: {status: null, issues: 0}, pieces: [article()], out: [went('out:a1')]}), s = standingOf(f, {now: NOW});
+ assert.deepEqual([s.station, s.published, s.publishedOn, s.next, s.ring], ['published', true, '2026-11-02', null, 1]); assert.deepEqual(s.forms[0].out, {where: 'example.com/straw', url: 'https://example.com/straw', on: '2026-11-02'}); assert.equal(s.forms[0].finished, true);
+ const both = {...f, pieces: [article(), carousel({chosen: true, frames: 5, caption: true, ready: true})]}, one = standingOf(both, {now: NOW}); assert.notEqual(one.station, 'published'); assert.equal(one.published, false); assert.equal(one.next.form, 'ig:p1'); assert.equal(one.next.step, 'publish', 'ready to post is not out');
+ const all = standingOf({...both, out: [went('out:a1'), went('ig:p1', '2026-11-09', 'instagram')]}, {now: NOW}); assert.equal(all.station, 'published'); assert.equal(all.publishedOn, '2026-11-09', 'the latest day');
+});
+test('an Article said out from its writing place stays out when the same writing becomes a saved piece; two Articles are not confused', () => {
+ const f = facts({...ready, pieces: [article()], out: [went('draft:d1')]}); assert.equal(standingOf(f, {now: NOW}).station, 'published'); assert.notEqual(standingOf({...f, pieces: [article(), article({key: 'out:a2', id: 'a2'})]}, {now: NOW}).station, 'published');
+});
+test('a Magazine story listens to the Magazine alone', () => {
+ assert.equal(standingOf(mag({published: false, out: [went('mag:mag-x:article')]}), {now: NOW}).published, false); assert.equal(standingOf(mag({published: true, out: []}), {now: NOW}).station, 'published');
+});

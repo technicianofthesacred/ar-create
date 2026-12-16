@@ -1,0 +1,95 @@
+/* Version three: the Research list, in the approved look (design/2026-11-write/NOTES.md, the third pass). Every rule
+   starts with .v3-research, so nothing here reaches another screen; every class is r3- so it cannot meet version two's
+   rs- classes, which a group and a topic (still version two's look) take from /v2/screens/research.css.
+   The system, in short: the interface face only; 14 (everything ordinary) and 13 (quiet details); weights 400 and 600;
+   main and quiet text, the accent only for what waits for him; corners 6 for controls and 8 for paper; each group is
+   paper with a hairline, 8 apart; the app's master buttons; the views are plain text with a line
+   under the chosen one; nothing changes size or place on hover or focus. Words someone spoke keep Lora (.v2-speech).
+   Colours are the app's own tokens (c3-theme.css) and the frame's (--v3-fill, --v3-fill2, --v3-edge). */
+
+.v3-research{color:var(--fg-main);font:400 var(--size-ui)/var(--lh-ui) var(--font-ui)}
+.v3-research.v2-page{max-width:976px;padding:28px 28px 96px;gap:0}
+.v3-research>*{min-width:0}
+.v3-research [hidden]{display:none!important}
+.v3-research .v2-ic{width:16px;height:16px;flex:none;pointer-events:none}
+.v3-research :focus-visible{outline:2px solid var(--edge-ink);outline-offset:-2px;border-radius:6px}
+.v3-research .r3-title{margin:0;font:600 var(--size-ui)/var(--lh-snug) var(--font-ui);letter-spacing:0;color:var(--fg-main);overflow-wrap:anywhere}
+.v3-research .r3-title a{color:inherit;text-decoration:none}
+.v3-research .r3-quiet{margin:0;font:400 var(--size-detail)/var(--lh-ui) var(--font-ui);color:var(--fg-muted);overflow-wrap:anywhere}
+.v3-research .r3-quiet b{font-weight:600}
+.v3-research .r3-grow{flex:1 1 0;min-width:0}
+.v3-research>.r3-hh{display:flex;align-items:center;justify-content:space-between;flex-wrap:nowrap;gap:12px}
+.v3-research>.r3-hh>div{flex:1 1 0;min-width:0}
+.v3-research>.r3-hh .r3-quiet{margin-top:0}
+
+/* ---------- controls ----------
+   Buttons, tabs and the field take the app's master classes (public/ui/tokens.css: ar-primary, ar-secondary, ar-quiet,
+   ar-icon, ar-tab, and h3-find for a field that holds an icon and a bare input), so they look as they do everywhere.
+   This screen only sets the height of its two tall rows through --ctl-h (the Find row and the tabs, 40), and clears the
+   bare input inside the field, in version two's control layer, which wins over Graphite's. */
+.v3-research .r3-find,.v3-research .r3-tabs{--ctl-h:40px}
+@media (pointer:coarse){.v3-research .r3-find,.v3-research .r3-tabs{--ctl-h:var(--h-touch)}}
+@layer v2-controls{
+ .v3-research .r3-field input{flex:1 1 0!important;box-sizing:border-box!important;width:100%!important;min-width:0!important;height:100%!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;outline:0!important;font:400 var(--size-ui)/20px var(--font-ui)!important;color:var(--fg-main)!important;appearance:none!important;-webkit-appearance:none!important}
+ .v3-research .r3-field input::placeholder{color:var(--fg-muted);opacity:1}
+ .v3-research .r3-field input::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none}
+}
+
+/* ---------- Find: one wide field ---------- */
+.v3-research .r3-find{display:flex;gap:8px;margin-top:16px;min-width:0}
+.v3-research .r3-field{flex:1 1 0;display:flex;align-items:center;gap:8px;min-width:0;padding:0 10px;cursor:text}
+.v3-research .r3-field>.v2-ic{color:var(--fg-muted)}
+.v3-research .r3-find>button{flex:none}
+.v3-research .r3-field:focus-within{outline:2px solid var(--edge-ink);outline-offset:1px}
+.v3-research .r3-found:not(:empty){margin-top:8px}
+.v3-research .r3-found>.r3-quiet{padding:4px 2px}
+.v3-research .r3-said{margin:0;padding:0 12px 10px;font:400 var(--size-ui)/var(--lh-ui) var(--font-ui);color:var(--fg-main)}
+.v3-research .r3-hits{list-style:none;margin:0;padding:0}
+.v3-research .r3-hits li{display:grid;gap:2px;padding:10px 12px;border-top:1px solid var(--edge);min-width:0}
+.v3-research .r3-hits p{margin:0;font:400 var(--size-ui)/var(--lh-ui) var(--font-ui);color:var(--fg-main);overflow-wrap:anywhere}
+.v3-research .r3-hits p.v2-speech{font:400 var(--size-body)/var(--lh-page) var(--font-words)}
+.v3-research .r3-answer .r3-gh{padding-right:6px}
+
+/* ---------- the views: plain text, a line under where he is ---------- */
+.v3-research .r3-ctl{display:flex;align-items:center;gap:8px;min-width:0;margin:20px 0 12px;border-bottom:1px solid var(--v3-edge)}
+.v3-research .r3-tabs{display:flex;align-items:stretch;flex-wrap:wrap;min-width:0}
+.v3-research .r3-end{display:flex;flex:none}
+.v3-research .r3-tab{white-space:nowrap;text-decoration:none;flex:0 1 auto;min-width:0;max-width:100%;overflow:hidden}
+.v3-research .r3-tab>span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.v3-research .r3-tab small{flex:none;font:400 var(--size-detail)/var(--lh-solid) var(--font-ui);color:var(--fg-muted);font-variant-numeric:tabular-nums}
+.v3-research .r3-sm,.v3-research .r3-foot{display:none}
+
+/* ---------- a group: a headed piece of paper, its rows under hairlines ---------- */
+.v3-research .r3-list{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;min-width:0}
+.v3-research .r3-list>.r3-quiet{padding:4px 2px}
+.v3-research .r3-item{min-width:0;border:1px solid var(--edge);border-radius:8px;background:var(--surface-card);overflow:hidden}
+.v3-research .r3-gh{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;min-width:0}
+.v3-research a.r3-act{margin-right:-6px;text-decoration:none;flex:none}
+.v3-research .r3-rows{list-style:none;margin:0;padding:0;min-width:0}
+.v3-research .r3-row{display:flex;align-items:center;min-width:0;border-top:1px solid var(--edge)}
+.v3-research .r3-row:hover{background:var(--v3-fill)}
+.v3-research .r3-open{flex:1 1 0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 32px;align-items:center;gap:12px;box-sizing:border-box;min-height:39px;min-width:0;padding:4px 6px 4px 12px;color:var(--fg-main);text-decoration:none}
+.v3-research .r3-name{min-width:0;overflow-wrap:anywhere}
+.v3-research .r3-from{display:flex;flex-wrap:wrap;gap:0 12px;min-width:0;font:400 var(--size-detail)/var(--lh-ui) var(--font-ui);color:var(--fg-muted);overflow-wrap:anywhere}
+.v3-research .r3-need{color:var(--fg-accent)}
+.v3-research .r3-chev{justify-self:center;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;color:var(--fg-muted)}
+.v3-research a.r3-act .r3-chev{margin-right:-4px}
+.v3-research .r3-made .r3-open{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.v3-research .r3-made .r3-chev{display:none}
+.v3-research .r3-side{display:flex;align-items:center;gap:4px;flex:none;max-width:50%;padding-right:6px;min-width:0}
+
+@media (max-width:850px){
+ .v3-research.v2-page{padding:20px 12px 120px}
+ .v3-research>.r3-hh{flex-wrap:wrap}
+ .v3-research .r3-end,.v3-research .r3-ctl>.r3-grow,.v3-research .r3-lg{display:none}
+ .v3-research .r3-sm{display:inline}
+ .v3-research .r3-foot{display:flex;margin-top:8px}
+ .v3-research .r3-open{grid-template-columns:minmax(0,1fr) 32px;gap:0 8px;padding:6px 6px 6px 12px}
+ .v3-research .r3-from{grid-row:2;grid-column:1}
+ .v3-research .r3-chev{grid-row:1/3;grid-column:2}
+ .v3-research .r3-made .r3-open{grid-template-columns:minmax(0,1fr) 32px}
+ .v3-research .r3-made .r3-chev{display:block}
+ .v3-research .r3-row.r3-made{flex-wrap:wrap}
+ .v3-research .r3-row.r3-made .r3-open{flex-basis:100%}
+ .v3-research .r3-side{max-width:100%;padding:0 6px 6px 12px}
+}

@@ -10,6 +10,7 @@ import {createServer} from './runtime/server.mjs';
 import {createWorkspaceExecution} from './runtime/services/artifact-execution.mjs';
 import {loadConfig} from './config.mjs';
 import {installFixtureOverlay} from './fixture-overlay.mjs';
+import {withToolFolders} from './runtime/tool-path.mjs';
 const here=path.dirname(fileURLToPath(import.meta.url));
 // Arguments win over env: --port N, --data-dir DIR, --config FILE, --allow-scratch-roots (tests only).
 const env={...process.env};
@@ -22,6 +23,7 @@ for(let i=0;i<argv.length;i++){
 }
 if(!env.AR_CREATE_CONFIG&&!env.AR_CREATE_DATA_DIR&&path.basename(here)==='service'){const installed=path.join(path.dirname(here),'config/local.json');if(fs.existsSync(installed))env.AR_CREATE_CONFIG=installed;}
 const config=loadConfig(env);
+process.env.PATH=withToolFolders(process.env.PATH);
 // Only explicitly configured host tools can reach an existing local account; nothing is inherited or guessed.
 const setting=(key,value)=>{if(value)process.env[key]=value;else delete process.env[key];};
 for(const [key,name] of [['AR_CREATE_PYTHON','python'],['AR_CREATE_YT_DLP','ytDlp'],['AR_CREATE_FIRECRAWL_CLI','firecrawl'],['AR_CREATE_CODEX','codex']])setting(key,config.tools[name]);

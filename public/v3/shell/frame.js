@@ -26,8 +26,9 @@
   const s=String(q);return WORKSPACE+(s?'?'+s:'');
  }
  /** The same place in version two: both fronts share the routes, so the subject, the piece and the section (write, read,
-     check, slides...) carry as they are. Version two still shows its Needs you list on Home. */
- function versionTwo(){const here=String(root.location.hash||'');return VERSION_TWO+actorQuery()+(here&&here!=='#'&&here!=='#/'&&active?.screen.route!=='needs-you'?here:'');}
+     check, slides...) carry as they are. Version two still shows its Needs you list on Home, and the slides of a Carousel
+     page (carousel/:id, which is only here) in its slide studio. */
+ function versionTwo(){const here=String(root.location.hash||'').replace(/^#\/carousel\//,'#/slides/');return VERSION_TWO+actorQuery()+(here&&here!=='#'&&here!=='#/'&&active?.screen.route!=='needs-you'?here:'');}
 
  // Every hand-off to the existing workspace names the address he is leaving, so its way back returns there (the
  // workspace reads ?v2from=; both fronts share the routes). Added as the link is followed, never to advanced(). The
@@ -138,10 +139,13 @@
  // ---------- the frame ----------
  // The band and the phone bar sit outside #v2-app, so version two's frame rules (shell.css) never reach them; the
  // message area and the main area sit inside it, exactly where version two's screens expect them.
+ // On a phone the band holds three things that always fit: the mark, the Find field (.v3-find, drawn only there) and
+ // the theme switch. Needs you and Capture are in the phone bar; "Version two" and "Advanced" are on a computer only.
  function frameMarkup(){
   return `<a class="v3-skip" href="#v2-main" data-v2-skip>Skip to the work</a>
 <header class="v3-band" data-v3-band>
  <a class="v3-logo" href="#/" aria-label="Home"><i></i></a>
+ <button type="button" class="v3-find" data-v2-ask aria-label="Find" title="Find a subject, or words in the Library">${icon('search')}<span>Find</span></button>
  <nav class="v3-places" aria-label="Places">
   <a class="v3-place" data-v3-place="home" href="#/">Home</a><a class="v3-place" data-v3-place="research" href="#/research">Research</a><a class="v3-place" data-v3-place="looks" href="#/looks">Looks</a><a class="v3-place" data-v3-place="library" href="${esc(advanced({section:'library'}))}">Library</a>
  </nav>
@@ -193,7 +197,7 @@
  function paintDesk(){
   const nav=doc.querySelector('[data-v2-desk]');if(!nav)return;nav.hidden=!desk.length;
   const current=active?.screen.route.startsWith('subject/')?active.ctx.params.id:null;
-  nav.innerHTML=desk.map(d=>`<a class="v3-chip" href="${esc(href('subject/:id',{id:d.id}))}" title="${esc(d.title)}"${d.id===current?' aria-current="page"':''}>${d.cover?`<img src="${esc(d.cover)}" alt="">`:'<i aria-hidden="true"></i>'}<span>${esc(d.short||d.title)}</span></a>`).join('')
+  nav.innerHTML=desk.map(d=>`<a class="v3-chip" href="${esc(href('subject/:id',{id:d.id}))}" title="${esc(d.title)}"${d.id===current?' aria-current="page"':''}>${d.cover?`<img src="${esc(d.cover)}" alt="">`:''}<span>${esc(d.short||d.title)}</span></a>`).join('')
    +'<button type="button" class="v3-q v3-more" data-v2-desk-more hidden></button>';
   fitDesk();
  }
@@ -318,7 +322,7 @@
   version:1,
   screen,href,go,route:()=>active?{id:active.screen.id,params:{...active.ctx.params},query:{...active.ctx.query},path:active.ctx.path}:null,
   screens:()=>screens.map(s=>({id:s.id,route:s.route})),
-  call:(name,input,options)=>client.call(name,input,options),
+  call:(name,input,options)=>client.call(name,input,options),upload:(file,query,onProgress)=>client.upload(file,query,onProgress),
   on:(filter,fn)=>live.on(filter,fn),
   expect:record=>({expectedRevision:record?.revision??0,...(typeof record?.hash==='string'?{expectedHash:record.hash}:{})}),
   actor:()=>client.actor(),isHuman:()=>client.isHuman(),actorName:C.actorName,Error:C.V2Error,

@@ -20,9 +20,12 @@
   const undoOp=(...a)=>W.undoOp(...a);
 
    // Source links never enter the text saved by the editor. Only exact saved ranges are marked.
-   let quoteRevision='',quoteLinks=[],quoteRead=0,sourceRead=0;
+   let quoteRevision='',quoteLinks=[],quoteRead=0,sourceRead=0,quotesOwed=false;
+   // A quote from a recording (write-words.js) is marked while its exact words stand in the page, whatever is saved after it,
+   // and a press plays it. Every other source link is marked only against the very revision it was made for.
    function quoteHTML(row){
-    const links=dirty()||quoteRevision!==JSON.stringify(st.base?.expected)?[]:quoteLinks.filter(l=>l.active&&l.paragraph.id===row.id&&l.paragraph.text===row.text.slice(l.paragraph.from,l.paragraph.to)).sort((a,b)=>a.paragraph.from-b.paragraph.from);
+    const said=W.quotesIn?.(row.id)||[];if(said.length)return momentHTML(row,said);
+    const links=dirty()||quoteRevision!==JSON.stringify(st.base?.expected)?[]:quoteLinks.filter(l=>l.active&&!l.moment&&l.paragraph.id===row.id&&l.paragraph.text===row.text.slice(l.paragraph.from,l.paragraph.to)).sort((a,b)=>a.paragraph.from-b.paragraph.from);
     let at=0,html='';
     for(const link of links){const p=link.paragraph;if(p.from<at||p.from<0||p.to>row.text.length||p.to<=p.from)continue;
      const left=p.from>at&&/[“\"‘']/.test(row.text[p.from-1])?p.from-1:p.from,right=p.to<row.text.length&&/[”\"’']/.test(row.text[p.to])?p.to+1:p.to;
@@ -32,25 +35,49 @@
     }
     return html+esc(row.text.slice(at));
    }
+   /** The mark takes no focus of its own: it stands in a paragraph he types in, where a focused mark would take his Space and
+       Enter. A press plays it, and so does Command Enter (Control Enter) with his cursor in it. */
+   function momentHTML(row,said){
+    let at=0,html='';
+    for(const q of said){
+     if(q.from<at||row.text.slice(q.from,q.to)!==q.text)continue;
+     const left=q.from>at&&/[“"‘']/.test(row.text[q.from-1])?q.from-1:q.from,right=/[”"’']/.test(row.text[q.to]||'')?q.to+1:q.to;
+     html+=esc(row.text.slice(at,left))+`<span class="wr-source-quote wr-said" data-quote-moment="${esc(q.id)}">${esc(row.text.slice(left,q.from))}<span class="wr-source-dots">${esc(q.text)}</span>${esc(row.text.slice(q.to,right))}</span>`;
+     at=right;
+    }
+    return html+esc(row.text.slice(at));
+   }
+   /** Typing: a recording's quote he is not typing in keeps its mark; one whose words changed is only words again. */
    function invalidateQuotes(){
+    const el=doc.activeElement?.matches?.('[data-ed]')&&page.contains(doc.activeElement)?doc.activeElement:null,at=el&&[el.selectionStart,el.selectionEnd];let moved=false;
+    if(!st.composing)for(const span of page.querySelectorAll('[data-quote-moment]')){
+     const q=(W.quotesIn?.(span.closest('[data-ed]')?.dataset.ed)||[]).find(x=>x.id===span.dataset.quoteMoment);
+     if(!q||textOf(span.querySelector('.wr-source-dots')||span)!==q.text){moved=moved||!!el?.contains(span);span.replaceWith(...[...span.childNodes].flatMap(n=>n.nodeType===1&&n.classList.contains('wr-source-dots')?[...n.childNodes]:[n]));}
+    }
+    if(moved)el.setSelectionRange(...at);// taking the mark off moves the words under his cursor, so it is put back where it was
     quoteRead++;sourceRead++;quoteLinks=[];quoteRevision='';
     // Unwrap in place. Native selection and manuscript nodes stay where the author left them.
     for(const span of page.querySelectorAll('[data-quote-link]'))span.replaceWith(...span.childNodes);
-    for(const span of page.querySelectorAll('.wr-source-dots'))span.replaceWith(...span.childNodes);
+    for(const span of page.querySelectorAll('.wr-source-dots'))if(!span.closest('[data-quote-moment]'))span.replaceWith(...span.childNodes);
    }
-   async function loadQuoteLinks(){
-    if(!st.bindingId||dirty()||clk.gone)return;
+   async function loadQuoteLinks({again=false}={}){
+    if(again)quotesOwed=true;// a line was just tied: when he has typed on meanwhile, its mark comes with the save of those words
+    if(!st.bindingId||dirty()||clk.gone)return;if(quotesOwed){quoteRevision='';quotesOwed=false;}
     const revision=JSON.stringify(st.base?.expected);if(revision===quoteRevision)return;quoteRevision=revision;quoteLinks=[];
     const ticket=++quoteRead;
     try{const result=await v2.call('study-draft.quote-link.get',scope());
      if(ticket!==quoteRead||clk.gone||ctx.signal.aborted||dirty()||revision!==JSON.stringify(st.base?.expected))return;
-     quoteLinks=JSON.stringify(result.expected)===revision&&Array.isArray(result.links)?result.links:[];if(quoteLinks.some(l=>l.active))paintText();
+     quoteLinks=JSON.stringify(result.expected)===revision&&Array.isArray(result.links)?result.links:[];
+     const moved=W.takeTies?.(quoteLinks);
+     // An Article he has just begun is typed into plain boxes, which show no mark: once it is made, the page becomes the page.
+     const boxed=st.plain&&!st.starting&&!st.creating&&!st.composing&&W.hasQuotes?.()&&!W.plainOnly();if(boxed)st.plain=false;
+     if(moved||boxed||quoteLinks.some(l=>l.active&&!l.moment))paintText();
     }catch{/* An unavailable source link never changes or decorates manuscript words. */}
    }
    async function openQuote(linkId){
     if(dirty()||clk.gone)return;
     const ticket=++sourceRead,revision=JSON.stringify(st.base?.expected);
-    st.src=true;const work=$('.wr-work');if(work)work.dataset.src='open';
+    W.showSources?.(true,{keep:false});
     const box=$('[data-wr-src]');if(!box)return;
     box.innerHTML='<p role="status">Checking the original passage…</p>';
     try{const result=await v2.call('study-draft.quote-link.source',{...scope(),id:linkId});
@@ -60,9 +87,9 @@
      box.innerHTML=`<div class="wr-src-h"><h2>${esc(source.title||'Source')}</h2><button type="button" class="wr-btn" data-quote-close>Close source</button></div><p class="wr-dim">Original source · read only</p><pre class="wr-quote-source">${esc(source.before)}<mark>${esc(source.quote)}</mark>${esc(source.after)}</pre>`;
     }catch(error){if(ticket!==sourceRead||clk.gone||ctx.signal.aborted)return;invalidateQuotes();box.innerHTML=`<p role="status">${esc(error.message)}</p>`;}
    }
-   const onQuoteClick=e=>{const link=e.target.closest?.('[data-quote-link]');if(link){e.preventDefault();void openQuote(link.dataset.quoteLink);}else if(e.target.closest?.('[data-quote-close]')){sourceRead++;W.paintSources();}};
+   const onQuoteClick=e=>{const said=e.target.closest?.('[data-quote-moment]');if(said){if(root.getSelection()?.isCollapsed!==false)W.pressQuote(said.dataset.quoteMoment);return;}const link=e.target.closest?.('[data-quote-link]');if(link){e.preventDefault();void openQuote(link.dataset.quoteLink);}else if(e.target.closest?.('[data-quote-close]')){sourceRead++;const box=$('[data-wr-src]');if(box)box.innerHTML='';W.paintSources();}};
    page.addEventListener('click',onQuoteClick);
-   page.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches?.('[data-quote-link]')){e.preventDefault();e.stopImmediatePropagation();void openQuote(e.target.dataset.quoteLink);}},true);
+   page.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.metaKey||e.ctrlKey)&&!e.isComposing){const n=root.getSelection()?.focusNode,said=(n?.nodeType===1?n:n?.parentElement)?.closest?.('[data-quote-moment]');if(said&&page.contains(said)){e.preventDefault();e.stopImmediatePropagation();W.pressQuote(said.dataset.quoteMoment);return;}}if((e.key==='Enter'||e.key===' ')&&e.target.matches?.('[data-quote-link]')){e.preventDefault();e.stopImmediatePropagation();void openQuote(e.target.dataset.quoteLink);}},true);
 
    // ---------- one paragraph, one editable line of the page ----------
    // Each paragraph is its own contenteditable="plaintext-only" element. What it holds is read as text only: a ring (any
@@ -200,13 +227,13 @@
     // Never rebuilt under a word he is still composing (an accent, a phone's suggestion): it is drawn when he finishes it.
     if(st.composing&&doc.activeElement?.dataset?.ed&&box.contains(doc.activeElement)){st.paintWanted=true;return;}
     const keep=doc.activeElement?.dataset?.ed?{id:doc.activeElement.dataset.ed,a:doc.activeElement.selectionStart,b:doc.activeElement.selectionEnd}:null;
-    ensureTail();let n=0;
-    box.innerHTML=order().map(r=>rowHTML(r,r.kind==='heading'?0:++n)).join('');
+    ensureTail();let n=0;const all=order();W.lookQuotes?.(all);
+    box.innerHTML=all.map(r=>rowHTML(r,r.kind==='heading'?0:++n)).join('');
     // New paragraphs a closed tab kept, in place after the paragraph they followed, until he decides.
     for(const a of st.recovered?.added||[]){const at=(a.afterId&&box.querySelector(`[data-row="${CSS.escape(a.afterId)}"]`))||[...box.querySelectorAll('[data-row]')].at(-1);const html=recHTML({id:'rec-'+uuid(),kind:'paragraph'},a.text);if(at)at.insertAdjacentHTML('afterend',html);else box.insertAdjacentHTML('beforeend',html);}
     box.querySelectorAll('[data-ed]').forEach(editable);
     box.querySelectorAll('textarea').forEach(fit);
-    paintNotes();paintKept();paintConflict();void loadQuoteLinks();
+    paintNotes();paintKept();paintConflict();W.hearQuotes?.();void loadQuoteLinks();
     if(keep){const t=box.querySelector(`[data-ed="${CSS.escape(keep.id)}"]`);if(t){t.focus({preventScroll:true});try{t.setSelectionRange(keep.a,keep.b);}catch{}}}
    }
    function fit(t){if(t.tagName!=='TEXTAREA')return;t.style.height='auto';t.style.height=(t.scrollHeight+1)+'px';}
@@ -679,10 +706,11 @@
     const top=$('[data-wr-conflict]');if(top){if(top._wrHtml!==html){top.innerHTML=html;top._wrHtml=html;}top.hidden=!html;}
     const box=$('[data-wr-text]');if(!box)return;
     box.querySelectorAll('[data-wr-side-m]').forEach(n=>n.remove());
-    if(!html)return;
+    if(!html)return void W.placeMargin?.();
     const anchor=st.conflict?.pairs.size?[...st.conflict.pairs.keys()][0]:st.recovered?.ids.size?[...st.recovered.ids][0]:st.recovered?st.recovered.added[0]?.afterId:null;
     const row=(anchor&&box.querySelector(`[data-row="${CSS.escape(anchor)}"]`))||box.querySelector('[data-row]');
     row?.querySelector('.wr-margin')?.insertAdjacentHTML('afterbegin',`<div class="wr-side" data-wr-side-m>${html}</div>`);
+    W.placeMargin?.();
    }
    function sideAct(act,v,k){
     if(act==='keep')return void keepVersion(k,v);
@@ -796,6 +824,8 @@
     // While the Article is being made nothing is saved (the create needs the draft as it was read); what he types waits in
     // the boxes and is saved the moment the Article exists.
     if(st.making)return Promise.resolve(false);
+    // A line is being placed and tied (write-words.js): what he types meanwhile waits for it, and is saved straight after.
+    if(st.placing&&!opts.placing)return Promise.resolve(false);
     if(st.saving){st.again=true;return st.running;}
     st.running=run(opts);return st.running;
    }
@@ -842,7 +872,7 @@
       if(!st.stopped){st.fail={since:st.fail?.since??st.savedAt,tries:[...(st.fail?.tries||[]),new Date().toISOString()].slice(-6)};schedule(5000);}
      }
     }finally{
-     st.saving=false;st.saveSeq++;stash();paintSaved();
+     st.saving=false;st.saveSeq++;stash();paintSaved();if(ok&&quotesOwed)void loadQuoteLinks();
      if(retry&&dirty())schedule(300);
      if(st.again){st.again=false;if(dirty())schedule(300);}
      if(st.refreshWanted){st.refreshWanted=false;void refresh();}
@@ -894,6 +924,7 @@
       try{root.history.replaceState(root.history.state,'',v2.href('write/:id',{id},{piece:outId}));}catch{/* the address stays as it was */}
       st.creating=false;st.making=false;paintSaved();
       if(dirty())schedule(300);
+      if(W.hasQuotes?.())void loadQuoteLinks({again:true});
      }catch(error){
       st.creating=false;st.making=false;paintSaved();
       if(clk.gone)return;

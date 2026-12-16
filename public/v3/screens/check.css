@@ -1,0 +1,98 @@
+/* Version three: Check. Every rule starts with .ck3 (or .v2-page.ck3). The page is the same Lora sheet as Read; the
+   findings column stands beside it on the desk (above it on a phone), and everything in it is a piece of paper with a
+   hairline edge, 8 apart: a title, one quiet line, his words in Lora or a plain sentence, and at most one row of buttons
+   under a hairline. The system (design/2026-11-write): sizes 13 and 14, weights 400 and 600, three tones, the accent only
+   for what needs him, corners 6 and 8, buttons 32 tall, nothing that moves on hover. The bar is Write's (the .wr rules);
+   the title's size is the one custom property set in read.css. */
+.v2-page.ck3{background:var(--surface-page)}
+.ck3 .ck3-work{display:grid;grid-template-columns:minmax(0,1fr) 352px;align-items:start;background:var(--surface-page);min-height:calc(100dvh - var(--v2-top) - var(--bar));min-width:0}
+.ck3 .ck3-status[hidden]{display:none}
+
+/* the saved words, on the sheet, with nothing to edit */
+.ck3 .ck3-sheet{background:var(--surface-card);border-right:1px solid var(--edge);padding:56px 46px 120px;min-width:0;min-height:calc(100dvh - var(--v2-top) - var(--bar))}
+.ck3 .ck3-txt{max-width:660px;margin:0 auto;min-width:0}
+.ck3 .ck3-title{font:700 var(--v3-piece-title)/var(--lh-tight) var(--font-words);letter-spacing:-.01em;margin:0 0 28px;color:var(--fg-main);overflow-wrap:anywhere}
+.ck3 .ck3-text{min-width:0}
+.ck3 .ck3-p,.ck3 .ck3-ph,.ck3 .ck3-pq{margin:0 0 18px;color:var(--fg-main);font:400 var(--size-card-title)/var(--lh-page) var(--font-words);overflow-wrap:anywhere;white-space:pre-wrap;position:relative;scroll-margin-top:calc(var(--v2-top) + var(--bar) + 24px)}
+.ck3 .ck3-ph{font:700 var(--size-page-title)/var(--lh-snug) var(--font-words);margin:40px 0 14px}
+.ck3 .ck3-text>.ck3-ph:first-child{margin-top:0}
+.ck3 .ck3-pq{color:var(--fg-soft);font-style:italic}
+.ck3 .ck3-p:focus-visible,.ck3 .ck3-ph:focus-visible,.ck3 .ck3-pq:focus-visible{outline:2px solid var(--edge-ink);outline-offset:6px;border-radius:var(--r-control)}
+/* a paragraph the check pointed at has a short line in the margin; the one he pressed gets the faintest wash, and the
+   exact words a stronger one */
+.ck3 [data-flag="true"]::before{content:'';position:absolute;left:-14px;top:2px;bottom:2px;width:2px;background:var(--edge-accent)}
+.ck3 [data-hit="true"]{background:color-mix(in srgb,var(--edge-accent) 8%,transparent);box-shadow:-10px 0 0 color-mix(in srgb,var(--edge-accent) 8%,transparent),10px 0 0 color-mix(in srgb,var(--edge-accent) 8%,transparent)}
+.ck3 .ck3-mark{background:color-mix(in srgb,var(--edge-accent) 24%,transparent);color:inherit;border-radius:2px;padding:0 1px}
+
+/* the words that differ between his sentence and the recording's, on both sides: a wash and a line, so it does not rest on
+   colour alone */
+.ck3 .ck3-diff{background:color-mix(in srgb,var(--edge-accent) 24%,transparent);color:inherit;border-radius:2px;text-decoration:underline;text-decoration-color:var(--edge-accent);text-decoration-thickness:2px;text-underline-offset:3px}
+
+/* the findings column: papers on the desk */
+.ck3 .ck3-col{position:sticky;top:calc(var(--v2-top) + var(--bar));max-height:calc(100dvh - var(--v2-top) - var(--bar));overflow:auto;padding:12px 6px 40px;display:grid;gap:8px;align-content:start;min-width:0}
+.ck3 .ck3-group{display:contents}
+.ck3 .ck3-h{display:flex;align-items:center;gap:8px;min-height:32px;padding:0 4px 0 12px;min-width:0}
+.ck3 .ck3-h h2,.ck3 .ck3-item h3{font:600 var(--size-ui)/var(--lh-snug) var(--font-ui);color:var(--fg-main);overflow-wrap:anywhere;min-width:0}
+.ck3 .ck3-item{display:grid;gap:8px;padding:12px;background:var(--surface-card);border:1px solid var(--edge);border-radius:var(--r-surface);min-width:0}
+.ck3 .ck3-item>*{min-width:0}
+.ck3 .ck3-item.ck3-now{border-color:var(--edge-accent)}
+.ck3 .ck3-hd,.ck3 .ck3-wd{display:grid;gap:1px}
+.ck3 .ck3-quiet{font:400 var(--size-detail)/var(--lh-ui) var(--font-ui);color:var(--fg-muted);overflow-wrap:anywhere}
+.ck3 .ck3-quiet a{text-decoration:underline}
+.ck3 .ck3-says{font:400 var(--size-ui)/var(--lh-ui) var(--font-ui);color:var(--fg-main);overflow-wrap:anywhere}
+.ck3 .ck3-need{color:var(--fg-accent)}
+.ck3 .ck3-words{font:400 var(--size-body)/1.6 var(--font-words);color:var(--fg-main);overflow-wrap:anywhere}
+.ck3 .ck3-acts{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:4px -12px -12px;padding:10px 12px;border-top:1px solid var(--edge)}
+.ck3 .ck3-pad{padding:4px 12px 0}
+.ck3 .ck3-foot{padding:4px 12px 0}
+.ck3 .ck3-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+
+/* what a finished check says about the quotes; the people listed; the details kept closed */
+.ck3 .ck3-res{display:grid;margin:0}
+.ck3 .ck3-res>div{display:grid;gap:1px;padding:8px 0;border-top:1px solid var(--edge)}
+.ck3 .ck3-res>div:last-child{padding-bottom:0}
+.ck3 .ck3-res dt{font:400 var(--size-detail)/var(--lh-ui) var(--font-ui);color:var(--fg-muted)}
+.ck3 .ck3-res dd{margin:0;font:400 var(--size-ui)/var(--lh-ui) var(--font-ui);color:var(--fg-main);overflow-wrap:anywhere}
+.ck3 .ck3-res small{display:block;font:400 var(--size-detail)/var(--lh-ui) var(--font-ui);color:var(--fg-muted)}
+.ck3 .ck3-list{list-style:none;margin:0;padding:0;display:grid}
+.ck3 .ck3-list li{display:block;padding:8px 0;border-top:1px solid var(--edge);min-width:0;font:400 var(--size-ui)/var(--lh-ui) var(--font-ui);color:var(--fg-main);overflow-wrap:anywhere}
+.ck3 .ck3-list li:last-child{padding-bottom:0}
+.ck3 .ck3-list b{font-weight:600}
+.ck3 .ck3-proof{font:400 var(--size-detail)/var(--lh-ui) var(--font-ui);color:var(--fg-muted);min-width:0}
+.ck3 .ck3-proof summary{cursor:pointer;font-weight:600;padding:4px 0}
+.ck3 .ck3-proof summary:focus-visible{outline:2px solid var(--edge-ink);outline-offset:2px;border-radius:var(--r-control)}
+.ck3 .ck3-proof p{margin:6px 0;overflow-wrap:anywhere}
+.ck3 .ck3-proof h4{font:600 var(--size-detail)/var(--lh-snug) var(--font-ui);margin:10px 0 2px}
+.ck3 .ck3-proof pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;font:400 var(--size-detail)/var(--lh-ui) var(--font-ui)}
+.ck3 .ck3-proof .ck3-list{margin-top:4px}
+
+/* a message in the page's place */
+.ck3 .ck3-none{padding:44px var(--v2-gutter);display:grid;gap:14px;max-width:560px}
+.ck3 .ck3-none p{font:400 var(--size-ui)/var(--lh-ui) var(--font-ui);overflow-wrap:anywhere}
+
+/* The buttons: the main kind (filled dark, light in the dark theme), the ordinary kind (a quiet fill) and the quiet kind (no
+   fill), 32 tall, corner 6. The Graphite look and the shell's touch size sit in this layer, so these win. Nothing changes
+   size or place on hover or focus. */
+@layer v2-controls{
+ .ck3 .ck3-b{display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:6px!important;box-sizing:border-box!important;height:var(--h-control)!important;min-height:var(--h-control)!important;width:auto!important;min-width:0!important;max-width:100%!important;padding:0 12px!important;margin:0!important;border:0!important;border-radius:var(--r-control)!important;background:color-mix(in srgb,var(--fg-main) 9%,var(--surface-card))!important;color:var(--fg-main)!important;font:600 var(--size-ui)/var(--lh-solid) var(--font-ui)!important;text-decoration:none!important;white-space:nowrap!important;box-shadow:none!important;flex:none!important;cursor:pointer!important}
+ .ck3 .ck3-b:not(:disabled):hover,.ck3 .ck3-b[aria-pressed="true"]{background:color-mix(in srgb,var(--fg-main) 14%,var(--surface-card))!important}
+ .ck3 .ck3-b.ck3-pri{background:var(--surface-ink)!important;color:var(--fg-on-ink)!important}
+ .ck3 .ck3-b.ck3-pri:not(:disabled):hover{background:color-mix(in srgb,var(--surface-ink) 86%,var(--surface-card))!important}
+ .ck3 .ck3-b.ck3-q{background:transparent!important;color:var(--fg-muted)!important}
+ .ck3 .ck3-b.ck3-q:not(:disabled):hover{background:color-mix(in srgb,var(--fg-main) 9%,var(--surface-card))!important;color:var(--fg-main)!important}
+ .ck3 .ck3-b:disabled{opacity:.42!important;cursor:default!important}
+ .ck3 .ck3-b:focus-visible{outline:2px solid var(--edge-ink)!important;outline-offset:2px!important}
+ .ck3 .ck3-b .v2-ic{width:16px!important;height:16px!important;flex:none!important}
+ @media (pointer:coarse){.ck3 .ck3-b{height:var(--h-touch)!important;min-height:var(--h-touch)!important}}
+}
+
+@media (max-width:1280px){.ck3 .ck3-sheet{padding:48px 36px 120px}}
+@media (max-width:1100px){.ck3 .ck3-sheet{padding:40px 28px 120px}}
+@media (max-width:850px){
+ /* a phone: the findings first, then the page */
+ .ck3 .ck3-work{grid-template-columns:minmax(0,1fr);min-height:0}
+ .ck3 .ck3-col{order:-1;position:static;max-height:none;overflow:visible;padding:12px 12px 16px;border-bottom:1px solid var(--edge)}
+ .ck3 .ck3-sheet{border-right:0;padding:28px 18px 120px;min-height:0}
+ .ck3 .ck3-title{margin-bottom:22px}
+ .ck3 [data-flag="true"]::before{left:-10px}
+}

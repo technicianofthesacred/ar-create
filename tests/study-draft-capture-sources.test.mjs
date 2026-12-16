@@ -40,6 +40,15 @@ test('a subject begun the version two way captures a reviewed transcript, and Ch
  assert.ok(after.proof.sources.some(s=>s.role==='source'));
 });
 
+test('asking what Check can use, or using it, while files are still being attached leaves neither waiting on the other', async t=>{
+ const f=await fixture(t),real=f.lib.context;
+ // The material's own queue is held by an attach that reads the draft: the material answers only after that read has.
+ f.lib.context=async(...args)=>{await f.drafts.read(f.scope);return real(...args);};
+ const soon=p=>Promise.race([p,new Promise((_,no)=>{const x=setTimeout(()=>no(Error('both are waiting')),5000);x.unref();})]);
+ assert.equal((await soon(f.list())).sources.length,2);
+ assert.equal((await soon(f.capture([f.transcript]))).captured.length,1);assert.equal((await soon(f.list())).sources.find(x=>x.id===f.transcript).capturedCurrent,true);
+});
+
 test('the locked capture record and the binding file stay byte for byte; words, workflow and metadata are never opened', async t=>{
  const f=await fixture(t);await f.write('"The clay remembers every hand."\n');
  const intent=fs.readdirSync(path.join(f.dataDir,'study-draft-copies','bindings')).map(n=>path.join(f.dataDir,'study-draft-copies','bindings',n)),manifest=path.join(f.room,'capture-manifest.json');

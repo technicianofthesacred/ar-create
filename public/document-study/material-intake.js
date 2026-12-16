@@ -25,11 +25,13 @@
   function applyExtras(more,jobs=view.jobs||[]){
    view.projects=more.projects;view.byRecording=new Map();view.authors=new Map();view.sources=[];view.sourceSubjects=new Map();view.inProject=new Set();
    view.note=more.all?'':'Photos, PDFs and notes are not connected right now.';
-   if(more.projects)for(const p of more.projects)for(const id of p.sourceIds){view.inProject.add(id);if(p.title){const list=view.sourceSubjects.get(id)||[];if(!list.includes(p.title))list.push(p.title);view.sourceSubjects.set(id,list);}}
+   // A file in a subject's own Library folder is in that subject, whether or not it is also one of its sources (a PDF is there by its words).
+   const inFolder=id=>(more.all||[]).filter(s=>id&&String(s.rel_path||'').startsWith('Projects/'+id+'/')).map(s=>s.id);
+   if(more.projects)for(const p of more.projects)for(const id of new Set([...p.sourceIds,...inFolder(p.projectId)])){view.inProject.add(id);if(p.title){const list=view.sourceSubjects.get(id)||[];if(!list.includes(p.title))list.push(p.title);view.sourceSubjects.set(id,list);}}
    if(!more.all)return;
    const taken=new Set(jobs.map(j=>j.sourceId).filter(Boolean));
    for(const s of more.all){if(s.recordingId){const list=view.byRecording.get(s.recordingId)||[];list.push(s.id);view.byRecording.set(s.recordingId,list);}if(taken.has(s.id)){const actorValue=s.provenance?.actor||s.actor;if(actorValue)view.authors.set(s.id,actorValue);}}
-   view.sources=more.all.filter(s=>!s.missing&&!s.sourceUnavailable&&!taken.has(s.id)&&!s.recordingId&&s.rootId!=='recordings'&&['image','pdf','note','text','transcript','web','link'].includes(s.kind)&&s.provenance?.kind!=='piece-writing-template').sort((a,b)=>sourceAt(b)-sourceAt(a)).slice(0,RECENT);
+   view.sources=more.all.filter(s=>!s.missing&&!s.sourceUnavailable&&!taken.has(s.id)&&!s.recordingId&&s.rootId!=='recordings'&&['image','pdf','note','text','transcript','web','link'].includes(s.kind)&&s.provenance?.kind!=='piece-writing-template'&&!(s.provenance?.kind==='document-text'&&more.all.some(o=>o.id===s.provenance.ofSourceId))).sort((a,b)=>sourceAt(b)-sourceAt(a)).slice(0,RECENT);
   }
   async function reloadExtras(){const token=view.epoch,more=await readExtras();if(token!==view.epoch||!live())return;applyExtras(more);paint();}
   function togglePlay(id,url){const audio=view.audio||(view.audio=d.createElement('audio'));if(view.playing===id){audio.pause();view.playing=null;paint();return;}audio.pause();audio.onended=audio.onerror=()=>{if(view.playing===id){view.playing=null;if(live())paint();}};audio.src=url;view.playing=id;paint();const started=audio.play?.();if(started?.catch)started.catch(()=>{if(view.playing===id){view.playing=null;view.message='This audio could not be played.';if(live())paint();}});}

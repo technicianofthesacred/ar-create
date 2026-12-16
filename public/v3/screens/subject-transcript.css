@@ -1,0 +1,57 @@
+/* Reading a transcript (subject-transcript.js): the subject's page stays behind it, the words are Lora at the size of the
+   writing page, and the one filled button waits at the foot. The time and play sit in a column of their own, so the words
+   never move when the recording can be heard, when a name is being changed, or when a line is being said. */
+.subj .subj-tr{position:fixed;inset:var(--v2-top) 0 0 0;z-index:24;display:flex;flex-direction:column;overflow:auto;background:var(--surface-page);overscroll-behavior:contain;outline:0;font:400 var(--size-ui)/1.5 var(--font-ui)}
+.subj-tr [hidden]{display:none!important}
+@layer ar-master{.subj .subj-tr button[hidden]{display:none!important}.subj .subj-tr-play:disabled{opacity:1!important}.subj .subj-tr .subj-tr-play{justify-content:flex-start!important}}
+.subj-tr-in{flex:1 0 auto;box-sizing:border-box;width:100%;max-width:824px;margin:0 auto;padding:var(--s5) var(--s6) var(--s6)}
+.subj .subj-tr .subj-tr-back{margin-left:-10px}
+.subj-tr-back svg{width:16px;height:16px}
+.subj .subj-tr h1{margin-top:var(--s4);font:600 var(--size-page-title)/1.25 var(--font-ui);letter-spacing:-.01em;overflow-wrap:anywhere;outline:0}
+.subj-tr-sub{margin-top:var(--s1);font-size:var(--size-detail);color:var(--fg-muted)}
+.subj-tr [data-tr-list]{margin-top:var(--s5)}
+.subj-tr-empty{color:var(--fg-muted)}
+.subj-tr-row{--lead:calc(var(--size-reading)*var(--lh-page));display:grid;grid-template-columns:84px minmax(0,1fr);column-gap:var(--s3);margin-left:-10px;padding:var(--s2) 0}
+.subj-tr-row:has(.subj-tr-who){margin-top:var(--s3)}
+.subj-tr-row:first-child{margin-top:0}
+.subj-tr-who{grid-column:2;display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2);min-height:var(--ctl-h);margin-bottom:var(--s1);font-weight:600;color:var(--fg-soft)}/* the room under a name is always there, so the box that names it never touches the words and nothing moves when it opens */
+.subj-tr-who.none{color:var(--fg-accent)}
+.subj-tr-who input{width:220px;min-width:0;margin-left:-11px}
+.subj .subj-tr .subj-tr-play{grid-column:1;align-self:start;width:100%;margin-block:calc((var(--lead) - var(--ctl-h))/2)}
+.subj-tr-play svg{flex:none;width:16px;height:16px;fill:currentColor;visibility:hidden}
+.subj-tr.heard .subj-tr-play svg{visibility:visible}
+.subj-tr-play .stop,.subj-tr-row.on .go{display:none}
+.subj-tr-row.on .stop{display:inline}
+.subj-tr-words{grid-column:2;min-width:0}
+.subj-tr-words p{margin:0 calc(var(--s2)*-1);padding:0 var(--s2);border-radius:var(--r-control);font:400 var(--size-reading)/var(--lh-page) var(--font-words);overflow-wrap:anywhere;text-wrap:pretty;outline:0}
+.subj-tr-words p[contenteditable]{cursor:text}
+.subj-tr-words p[contenteditable]:hover{background:var(--grey-1)}
+.subj-tr-words p[contenteditable]:focus{background:var(--surface-card);box-shadow:0 0 0 1px var(--edge-strong)}
+.subj-tr-row.on .subj-tr-words p{background:var(--sel)}
+.subj-tr-words small{font-size:var(--size-detail);color:var(--fg-muted)}
+.subj-tr-foot{position:sticky;bottom:0;flex:none;border-top:1px solid var(--edge);background:var(--surface-page)}
+.subj-tr-foot>div{display:flex;align-items:center;gap:var(--s2);box-sizing:border-box;max-width:824px;min-height:64px;margin:0 auto;padding:var(--s3) var(--s6)}
+.subj-tr-foot p{flex:1 1 0;min-width:0;font-size:var(--size-detail);color:var(--fg-muted)}
+.subj-tr-foot p.bad{color:var(--fg-main)}
+/* A name is a word he can press, not a button of its own: it reads as a name, with the line under it that says so. */
+@layer v2-controls{
+ .subj .subj-tr-who button[data-tr="name"]{display:inline!important;min-height:0!important;height:auto!important;padding:0!important;border:0!important;border-radius:2px!important;background:transparent!important;box-shadow:none!important;color:inherit!important;font:inherit!important;text-decoration:underline!important;text-decoration-color:var(--edge-strong)!important;text-underline-offset:3px!important}
+ .subj .subj-tr-who button[data-tr="name"]:hover{color:var(--fg-main)!important;text-decoration-color:currentColor!important}
+ @media (max-width:850px){.subj .subj-tr-who button[data-tr="name"]{padding-block:12px!important;margin-block:-12px!important}}
+}
+@media (max-width:850px){
+ .subj .subj-tr{bottom:calc(var(--v3-phone,60px) + env(safe-area-inset-bottom))}
+ .subj-tr-in{padding:var(--s3) var(--s4) var(--s5)}
+ .subj-tr-foot>div{padding:var(--s2) var(--s4)}
+}
+@media (max-width:560px){
+ /* The time is left to those who hear the page: the words get its room. */
+ .subj-tr-row{grid-template-columns:44px minmax(0,1fr);column-gap:var(--s1);margin-left:-14px}
+ @layer ar-master{.subj .subj-tr .subj-tr-play{justify-content:center!important;padding:0!important}}
+ .subj-tr-play span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ .subj-tr-who input{flex:1 1 0;width:auto}
+ .subj-tr-foot>div{flex-wrap:wrap}
+ .subj-tr-foot p:not(:empty){flex:1 1 60%}
+ .subj-tr-foot p:empty{display:none}
+ .subj-tr-foot [data-tr="use"]{flex:1 0 100%}
+}

@@ -5,6 +5,7 @@ import { execFile } from 'node:child_process';
 import { promisify, isDeepStrictEqual } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { scrollTest } from '../../public/lib/carousel-scroll-test.js';
+import { currentActor, requireHuman } from './actor.mjs';
 const execute = promisify(execFile);
 const guards = fileURLToPath(new URL('./guards/', import.meta.url));
 const pins = {'mag-article-body.mjs':'b6a172f65eb4d9bb906d429eb5792f76e3f9fb6114bd9335c59edce9d7dbae7e','mag-check-quotes.mjs':'a8c018750fefa2b6b41f9e5069b221c532c4be8ecf524cd4dc3cd91272536487','mag-check-splits.mjs':'44879f21c3591a52b9d371107dda9cd67d886d6749805c344b3e7bbbf3044ef8'};
@@ -43,6 +44,9 @@ async function guard(name,args) {
 // A captured file is the guard's first file in its own run, and the guard keeps %% comments there. Words in a comment are not
 // words anyone said, so they are blanked in the check copy, as the guard already does for a context file on an old draft.
 const uncommented=raw=>raw.replace(/%%[\s\S]*?%%/g,' ');
+// A recording's transcript carries the app's own marker before every line (transcript-corrections.mjs). The guard would read
+// it as words said between two lines, so a quote of two lines in a row could never be found: the check copy leaves it out.
+const unmarked=raw=>raw.replace(/<!-- ar-segment:[^\n]*? -->/g,'');
 /** The pinned quote guard joins every file it is given into one word list, so a quote could start in one file and end in the
  * next. Files captured for Check are therefore each tried alone. A draft with no captured files calls the guard exactly as it
  * always did. With them: the locked files go in together as before (if the locked capture has a source; otherwise each alone),
@@ -175,7 +179,7 @@ export function createStudyDraftChecks({dataDir,drafts,outputs}) {
     await save(file,record);await save(path.join(bucket,'current.json'),record);
     try{
       const snap=path.join(bucket,args.operationId);await fs.mkdir(snap,{recursive:true});await fs.writeFile(path.join(snap,'draft.md'),before.raw,{flag:'wx'});
-      const sourceFiles=[];for(const [i,source]of before.sources.entries()){const file=path.join(snap,'source-'+i+'.md');await fs.writeFile(file,source.added?uncommented(source.raw):source.raw,{flag:'wx'});sourceFiles.push({...source,path:file});}
+      const sourceFiles=[];for(const [i,source]of before.sources.entries()){const file=path.join(snap,'source-'+i+'.md');await fs.writeFile(file,unmarked(source.added?uncommented(source.raw):source.raw),{flag:'wx'});sourceFiles.push({...source,path:file});}
       const primary=sourceFiles.find(s=>s.role==='source'),integrity=before.proof.missing||before.proof.externalEdit;
       record.integrity={status:integrity?'held':'checked',reason:integrity?'Resolve the canonical words file before checking.':'Canonical saved words and output agree.'};
       record.photos={status:before.issues.some(i=>i.type==='photo')?'held':'checked',reason:'Required template slots and current used Library asset hashes only; composition and image meaning are not verified.'};
@@ -214,7 +218,7 @@ export function createStudyDraftChecks({dataDir,drafts,outputs}) {
     try {
       const snap=path.join(bucket,args.operationId);await fs.mkdir(snap,{recursive:true});
       const dev=path.join(snap,'draft.md');await fs.writeFile(dev,before.draft.raw,{flag:'wx'});
-      const sourceFiles=[];for(const [i,s] of before.sources.entries()){const p=path.join(snap,`source-${i}.md`);await fs.writeFile(p,s.added?uncommented(s.raw):s.raw,{flag:'wx'});sourceFiles.push({role:s.role,path:p,...(s.added?{added:true}:{})});}
+      const sourceFiles=[];for(const [i,s] of before.sources.entries()){const p=path.join(snap,`source-${i}.md`);await fs.writeFile(p,unmarked(s.added?uncommented(s.raw):s.raw),{flag:'wx'});sourceFiles.push({role:s.role,path:p,...(s.added?{added:true}:{})});}
       const primary=sourceFiles.find(s=>s.role==='source');
       if(!primary){record.quote={status:'held',reason:'No captured SRC available.'};record.split={status:'held',reason:'No captured SRC available.'};record.issues=[];record.status='held';}
       else {
@@ -228,8 +232,39 @@ export function createStudyDraftChecks({dataDir,drafts,outputs}) {
     }catch(error){record.status='failed';record.error=error.message;}
     record.finishedAt=new Date().toISOString();await save(file,record);await save(path.join(bucket,'current.json'),record);return record;
   }
+  // ---------- quotes Adrian keeps as he wrote them ----------
+  // A check only compares words. When he presses "Keep mine" on a quote that is not his source's word for word, that is
+  // remembered beside the checks of this draft, by the quoted words themselves (a long quote also by its paragraph, because
+  // the finding names only its beginning). The finding stays in the saved check and is given back marked `kept`, so it is
+  // not asked again; change the quote and it is looked at afresh. The record of the check itself is never rewritten.
+  const keptFile=args=>path.join(directory,key(args),'kept.json');
+  const quoteKey=issue=>issue?.type==='quote'&&String(issue.message||'').startsWith('NOT FOUND:')?hash(issue.message+(issue.locator?.truncated?'\0'+(issue.locator.blockHash||issue.id):'')):null;
+  async function marked(record,args){
+    if(!record||record.targetKind==='carousel'||!record.issues?.length)return record;
+    const held=await load(keptFile(args));if(!held?.quotes?.length)return record;
+    return {...record,issues:record.issues.map(issue=>{const q=held.quotes.find(x=>x.key===quoteKey(issue));return q?{...issue,kept:{at:q.at,by:q.by}}:issue;})};
+  }
+  let keeping=Promise.resolve();
+  function keep(args){
+    const step=async()=>{
+      if(!args||typeof args!=='object'||Object.keys(args).some(k=>!['bindingId','parentStudyId','operationId','checkId','issueId','keep'].includes(k))||typeof args.issueId!=='string'||typeof args.keep!=='boolean'||!args.operationId||!args.checkId)throw fail('Name one finding of the saved check, and whether to keep it.',400);
+      requireHuman('Keeping a quote as you wrote it');
+      validateIds({bindingId:args.bindingId,parentStudyId:args.parentStudyId,operationId:args.operationId});validateIds({bindingId:args.bindingId,parentStudyId:args.parentStudyId,operationId:args.checkId});
+      const record=await read({bindingId:args.bindingId,parentStudyId:args.parentStudyId});
+      if(!record||record.checkId!==args.checkId||record.status==='stale')throw fail('The words or the check changed since you read them. Check again first; nothing was changed.');
+      const issue=record.issues?.find(i=>i.id===args.issueId),id=quoteKey(issue);if(!id)throw fail('That is not a quote this check found different.',400);
+      const held=await load(keptFile(args))||{schema:'ar-create.study-draft-kept-quotes.v1',bindingId:args.bindingId,parentStudyId:args.parentStudyId,quotes:[]};
+      if(held.quotes.some(q=>q.key===id)!==args.keep){
+        const quotes=held.quotes.filter(q=>q.key!==id);if(args.keep)quotes.push({key:id,words:issue.locator?.passage||/^NOT FOUND: "(.*)"$/.exec(issue.message)?.[1]||'',at:new Date().toISOString(),by:currentActor()?.actor||'unknown(in-process)',operationId:args.operationId});
+        await save(keptFile(args),{...held,quotes:quotes.slice(-2000)});
+      }
+      return read({bindingId:args.bindingId,parentStudyId:args.parentStudyId});
+    };
+    const run=keeping.then(step,step);keeping=run.catch(()=>{});return run;
+  }
+  async function read(args,known) {validateIds(args);if(args.checkId)validateIds({...args,operationId:args.checkId});const record=await marked(await load(path.join(directory,key(args),(args.checkId||'current')+'.json')),args);if(!record)return null;try{const current=args.targetKind==='carousel'?await inspect(args):await evidence(drafts,args,known?.draft);if(!same(record.proof,current.proof))return {...record,status:'stale',staleReason:'This receipt covers an earlier draft or source revision.'};}catch(error){return {...record,status:'stale',staleReason:error.message};}return record;}
   return {
-    async run(args) {validateIds(args);if(args.targetKind==='carousel'&&args.checkId!==undefined)throw fail('checkId is read-only.',400);if(!args.operationId)throw fail('operationId required.',400);const id=key(args)+args.operationId;if(active.has(id)){const pending=active.get(id);if(args.targetKind==='carousel'&&pending.requestHash!==hash(JSON.stringify(args)))throw fail('Check operation already belongs to another exact request.');return pending;}const pending=args.targetKind==='carousel'?performCarousel(args):perform(args);pending.requestHash=hash(JSON.stringify(args));active.set(id,pending);try{return await pending;}finally{active.delete(id);}},
-    async read(args,known) {validateIds(args);if(args.checkId)validateIds({...args,operationId:args.checkId});const record=await load(path.join(directory,key(args),(args.checkId||'current')+'.json'));if(!record)return null;try{const current=args.targetKind==='carousel'?await inspect(args):await evidence(drafts,args,known?.draft);if(!same(record.proof,current.proof))return {...record,status:'stale',staleReason:'This receipt covers an earlier draft or source revision.'};}catch(error){return {...record,status:'stale',staleReason:error.message};}return record;}
+    read,keep,
+    async run(args) {validateIds(args);if(args.targetKind==='carousel'&&args.checkId!==undefined)throw fail('checkId is read-only.',400);if(!args.operationId)throw fail('operationId required.',400);const id=key(args)+args.operationId;if(active.has(id)){const pending=active.get(id);if(args.targetKind==='carousel'&&pending.requestHash!==hash(JSON.stringify(args)))throw fail('Check operation already belongs to another exact request.');return pending;}const pending=args.targetKind==='carousel'?performCarousel(args):perform(args);pending.requestHash=hash(JSON.stringify(args));active.set(id,pending);try{return await marked(await pending,args);}finally{active.delete(id);}}
   };
 }

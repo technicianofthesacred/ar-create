@@ -10,6 +10,9 @@ import path from 'node:path';
 const TIMESTAMP=/^\s*[[(]?(\d{1,2}):(\d{2})(?::(\d{2}))?[\])]?\s+/;
 // A speaker label: capitalised words then a colon ("Mender:", "Speaker 2:"). "Here is the thing: ..." stays speech.
 const SPEAKER=/^\s*([A-Z][\p{L}'’-]*(?: (?:[A-Z][\p{L}'’-]*|\d+)){0,2}):\s+/u;
+// A line of a transcript this app wrote (transcript-corrections.mjs): the recording's id, the voice and the time stand before the
+// words. They are a label, never speech.
+const OWN_LINE=/^<!-- ar-segment:[0-9a-f-]{36}:\d+ -->\n\*\*([^\n]*?) \[(\d+):(\d\d):(\d\d)–\d+:\d\d:\d\d\]:\*\* /;
 const WORDS_PER_SECOND=2.5,MOMENT_WORDS=140;
 const words=t=>String(t||'').trim().split(/\s+/).filter(Boolean).length;
 const seconds=(h,m,s)=>s===undefined?Number(h)*60+Number(m):Number(h)*3600+Number(m)*60+Number(s);
@@ -22,10 +25,11 @@ export const clock=sec=>{sec=Math.max(0,Math.round(sec));const h=Math.floor(sec/
 export function deriveLines(sourceId,body,first=1){
  const lines=[],labels=[];let n=first,para=0;const re=/[^\n]+(?:\n(?!\s*\n)[^\n]*)*/g;let p;
  while((p=re.exec(body))){
-  const offset=p.index,chunk=p[0];let speaker='';para++;
+  let offset=p.index,chunk=p[0],speaker='',said=null;para++;
+  const own=OWN_LINE.exec(chunk);if(own){speaker=own[1];said=seconds(own[2],own[3],own[4]);labels.push([offset,offset+own[0].length]);offset+=own[0].length;chunk=chunk.slice(own[0].length);}
   const sentence=/[^.!?…]+(?:[.!?…]+["”’)\]]*|$)/gu;let m;
   while((m=sentence.exec(chunk))){
-   let raw=m[0],start=offset+m.index,at=null;
+   let raw=m[0],start=offset+m.index,at=said;said=null;
    const ts=TIMESTAMP.exec(raw);if(ts){at=seconds(ts[1],ts[2],ts[3]);labels.push([start,start+ts[0].length]);start+=ts[0].length;raw=raw.slice(ts[0].length);}
    const who=SPEAKER.exec(raw);if(who){speaker=who[1];labels.push([start,start+who[0].length]);start+=who[0].length;raw=raw.slice(who[0].length);}
    const lead=raw.length-raw.trimStart().length,trimmed=raw.trim();

@@ -10,6 +10,10 @@ import {ACCOUNTS_COMMANDS, ACCOUNTS_BODY} from './commands/accounts.mjs';
 import {TEMPLATES_COMMANDS, TEMPLATES_HUMAN_ONLY, TEMPLATES_BODY} from './commands/templates.mjs';
 import {TRANSCRIPT_CHECK_COMMANDS, TRANSCRIPT_CHECK_HUMAN_ONLY, TRANSCRIPT_CHECK_BODY} from './commands/transcript-check.mjs';
 import {PHONE_PICKUP_COMMANDS, PHONE_PICKUP_HUMAN_ONLY, PHONE_PICKUP_BODY} from './commands/phone-pickup.mjs';
+import {SUBJECT_LINES_COMMANDS, SUBJECT_LINES_HUMAN_ONLY, SUBJECT_LINES_BODY} from './commands/subject-lines.mjs';
+import {SUBJECT_OUT_COMMANDS, SUBJECT_OUT_HUMAN_ONLY, SUBJECT_OUT_BODY} from './commands/subject-out.mjs';
+import {SUBJECT_FACTS_COMMANDS, SUBJECT_FACTS_HUMAN_ONLY, SUBJECT_FACTS_BODY} from './commands/subject-facts.mjs';
+import {INSTAGRAM_KEPT_COMMANDS, INSTAGRAM_KEPT_HUMAN_ONLY, INSTAGRAM_KEPT_BODY} from './commands/instagram-kept.mjs';
 import {SUBJECT_PLACES_COMMANDS, SUBJECT_PLACES_HUMAN_ONLY, SUBJECT_PLACES_UNDO, SUBJECT_PLACES_BODY} from './commands/subject-places.mjs';
 import {STANDING_COMMANDS} from './commands/standing.mjs';
 import {AGENT_GUIDE_COMMANDS} from './commands/agent-guide.mjs';
@@ -61,6 +65,8 @@ const BODY = {
   '/api/instagram/meaning': ['id', 'operationId', 'expectedRevision', 'expectedHash', 'storyId', 'verdict (right|not-meant)', 'words (his exact words; required for not-meant)', 'said? (an agent carrying his decision from chat: {quote, via:"chat", at})'],
   '/api/instagram/handoff': ['id', 'memoId (the phone memo the plan was made from; the Mac takes it in at its next phone check)'],
   '/api/instagram/ready': ['id', 'operationId', 'expectedRevision', 'expectedHash', 'format', 'caption?', 'said? (an agent carrying his decision from chat: {quote, via:"chat", at})'],
+  '/api/sources/upload': "the file's bytes (Content-Type: application/octet-stream), with ?name= and, for a subject, ?parentStudyId=&bindingId=&title= in the address. One file, up to 4 GB",
+  '/api/sources/read-document': ['sourceId', 'subject?:{parentStudyId,bindingId?,title?}'],
   '/api/study/material/attach':['bindingId','parentStudyId','operationId','sourceIds'],
 
   '/api/magazine/working-draft/ai/run': ['storyId','pieceId','edition','parentStudyId','expectedHash','contextHash','operationId','instruction?'],
@@ -115,6 +121,7 @@ const BODY = {
   '/api/first-flow/source-review': ['projectId', 'operationId', 'sourceId', 'expectedHash', 'reviewed', 'humanDecision'],
   // Open to assistants. A sourceReviews entry that would ADD a review is refused (403) by the service for anyone but Adrian; entries already on file are accepted.
   '/api/first-flow/prepare': ['projectId', 'operationId', 'sourceIds', 'question', 'sourceReviews?:[{sourceId,hash}]'],
+  '/api/study-draft/check/keep': ['bindingId','parentStudyId','operationId','checkId (the saved check you read)','issueId (a quote it did not find)','keep (true, or false to look at it again)'],
   '/api/study-draft/quote-link': ['bindingId','parentStudyId','operationId','expected','paragraph','source'],
   '/api/study-draft/save': ['bindingId', 'parentStudyId', 'operationId', 'expected', 'operations'],
   '/api/study-draft/undo': ['bindingId', 'parentStudyId', 'operationId', 'expected', 'undoOperationId'],
@@ -131,6 +138,7 @@ const BODY = {
   '/api/study-ai/accept': ['requestId', '...'], '/api/study-ai/reject': ['requestId', 'reason?'],
   '/api/study-ai/finish': ['requestId', 'operationId', 'edits?:[{id,words}]', 'marks?:[{id,note?}]'],
   '/api/voice-corrections/decide': ['id', 'decision', 'operationId', 'key?', 'note?', 'reason?'],
+  '/api/voice-corrections/rewrites': ['bindingId', 'parentStudyId', 'requestId', 'paragraphId', 'after (his words as he saw them)', 'decision (keep|leave|undo)', 'operationId', 'title?'],
   '/api/voice-corrections/sent': ['id', 'operationId', 'ref?'],
   '/api/pieces': ['expectedProjectId', 'expectedRevision', 'title'], '/api/pieces/switch': ['expectedProjectId', 'expectedRevision', 'projectId'],
   '/api/consent/claims/record': ['parentStudyId','pieceKey?','operationId','expectedRevision','expectedHash','claim:{kind:claim|quote,text,where?,source?}'],
@@ -154,7 +162,7 @@ const BODY = {
 function section(route) {
   const r = route.replace(/^\/api\//, '');
   if (/^(words|phone-pickup)(\/|$)/.test(r)) return 'transcript';
-  if (/^(subject-places|subjects?\/standing)(\/|$)/.test(r)) return 'subjects';
+  if (/^(subject-places|subject-lines|subjects?\/standing)(\/|$)/.test(r)) return 'subjects';
   const rules = [[/^first-flow\/material-triage$/, 'material'], [/^(concept|study\/human-direction|study\/direction)/, 'direction'], [/^(library|sources|collections|collection-relationships|connections|icloud-albums|evidence|study-originals|study\/source-context)/, 'library'], [/^material/, 'material'],
     [/^(study-draft|study-ai)/, 'draft'], [/^(study\/(outputs|carousel-make)|carousel|article|exports|shared-articles|shared-carousels|instagram|looks?(\/|$)|accounts?(\/|$)|templates?(\/|$))/, 'outputs'], [/^study\/share/, 'share'], [/^consent/, 'consent'], [/^(study\/footage|study\/photos|study\/media-usage|media)/, 'media'],
     [/^(study\/research|study-research|research-material|research|first-flow)/, 'research'], [/^(pieces|state)/, 'piece'], [/^(source-sessions|recordings|ingestion|transcript-tools|transcription)/, 'transcript'],
@@ -188,7 +196,7 @@ export const CUSTOM_COMMANDS = [
   ['GET', '/api/terminal/sessions/{id}'], ['POST', '/api/terminal/sessions/{id}/input'], ['POST', '/api/terminal/sessions/{id}/resize'], ['POST', '/api/terminal/sessions/{id}/stop'],
   ['GET', '/api/carousel/exports/{id}/render/{index}', ['rootBindingId?', 'parentStudyId?', 'selectedOutputId?']], ['GET', '/api/carousel/exports/{id}/file/{name}', ['rootBindingId?', 'parentStudyId?', 'selectedOutputId?']],
   ['GET', '/api/exports/{id}/file', ['rootBindingId?', 'parentStudyId?', 'selectedOutputId?']], ['GET', '/api/ingestion/raw', ['id', 'file']], ['GET', '/api/study-originals/audio', ['id']], ['GET', '/api/sources/blob', ['id', 'original?']],
-  ['POST', '/api/media', ['image bytes (image/jpeg|png|webp)']],
+  ['POST', '/api/media', ['image bytes (image/jpeg|png|webp)']], ['POST', '/api/sources/upload'],
   ['GET', '/transcription/{id}/view'], ['GET', '/transcription/{id}/look'], ['POST', '/transcription/{id}/review'], ['POST', '/transcription/{id}/{action}'],
   ...NEEDS_YOU_COMMANDS,
   ...WORDS_COMMANDS,
@@ -198,6 +206,10 @@ export const CUSTOM_COMMANDS = [
   ...TRANSCRIPT_CHECK_COMMANDS,
   ...PHONE_PICKUP_COMMANDS,
   ...SUBJECT_PLACES_COMMANDS,
+  ...SUBJECT_LINES_COMMANDS,
+  ...SUBJECT_FACTS_COMMANDS,
+  ...SUBJECT_OUT_COMMANDS,
+  ...INSTAGRAM_KEPT_COMMANDS,
   ...STANDING_COMMANDS,
   ...AGENT_GUIDE_COMMANDS,
   ...RESEARCH_TOPICS_COMMANDS,
@@ -228,7 +240,7 @@ export const PROSE_SAVES = Object.freeze(['POST /api/study-draft/save', 'POST /a
 /** Human-only decisions an agent may carry from a chat with Adrian, with his exact words (actor.mjs chatDecider). */
 export const CHAT_RELAYABLE = Object.freeze(new Set(['POST /api/instagram/choose', 'POST /api/instagram/confirm', 'POST /api/instagram/meaning', 'POST /api/instagram/ready', 'POST /api/consent/people/answer']));
 /** Decisions only a human makes. Agents propose; the record says who decided. */
-const HUMAN_ONLY = new Set([...PROSE_SAVES, 'POST /api/study-draft/capture-sources', 'POST /api/study-draft/capture-sources/stop', 'POST /api/study-draft/set-aside', 'POST /transcription/{id}/review', 'POST /api/instagram/choose', 'POST /api/instagram/confirm', 'POST /api/instagram/meaning', 'POST /api/instagram/ready', 'POST /api/source-sessions/check','POST /api/recordings/source','POST /api/study/language/accept','POST /api/study/language/reject','POST /api/source-language/accept','POST /api/source-language/reject','POST /api/study/outputs/visual-review','POST /api/magazine/working-draft/ai/run', 'POST /api/magazine/working-draft/ai/accept', 'POST /api/magazine/working-draft/ai/reject', 'POST /api/first-flow/material-triage', 'POST /api/magazine/working-draft/share-feedback/prepare-mapping', 'POST /api/magazine/working-draft/share-feedback/prepare-paragraph', 'POST /api/magazine/working-draft/share-feedback/undo', 'POST /api/magazine/mechanical-check', 'POST /api/source-sessions/translation-accept', 'POST /api/magazine/working-draft/prepare', 'POST /api/magazine/working-draft/edit', 'POST /api/magazine/working-draft/undo', 'POST /api/study-ai/accept', 'POST /api/study-ai/reject', 'POST /api/voice-corrections/decide', 'POST /api/study-ai/human-contract', 'POST /api/study/share/fact', 'POST /api/study/share/save', 'POST /api/study/share/undo',
+const HUMAN_ONLY = new Set([...PROSE_SAVES, 'POST /api/study-draft/capture-sources', 'POST /api/study-draft/capture-sources/stop', 'POST /api/study-draft/set-aside', 'POST /api/study-draft/check/keep', 'POST /transcription/{id}/review', 'POST /api/instagram/choose', 'POST /api/instagram/confirm', 'POST /api/instagram/meaning', 'POST /api/instagram/ready', 'POST /api/source-sessions/check','POST /api/recordings/source','POST /api/study/language/accept','POST /api/study/language/reject','POST /api/source-language/accept','POST /api/source-language/reject','POST /api/study/outputs/visual-review','POST /api/magazine/working-draft/ai/run', 'POST /api/magazine/working-draft/ai/accept', 'POST /api/magazine/working-draft/ai/reject', 'POST /api/first-flow/material-triage', 'POST /api/magazine/working-draft/share-feedback/prepare-mapping', 'POST /api/magazine/working-draft/share-feedback/prepare-paragraph', 'POST /api/magazine/working-draft/share-feedback/undo', 'POST /api/magazine/mechanical-check', 'POST /api/source-sessions/translation-accept', 'POST /api/magazine/working-draft/prepare', 'POST /api/magazine/working-draft/edit', 'POST /api/magazine/working-draft/undo', 'POST /api/study-ai/accept', 'POST /api/study-ai/reject', 'POST /api/voice-corrections/decide', 'POST /api/voice-corrections/rewrites', 'POST /api/study-ai/human-contract', 'POST /api/study/share/fact', 'POST /api/study/share/save', 'POST /api/study/share/undo',
   'POST /api/shared-articles/requests/{id}/accept', 'POST /api/shared-articles/requests/{id}/reject', 'POST /api/shared-carousels/requests/{id}/accept', 'POST /api/shared-carousels/requests/{id}/reject',
   'POST /api/article/make/{id}/accept', 'POST /api/consent/people/sent', 'POST /api/consent/people/answer', 'POST /api/consent/people/remove', 'POST /api/consent/share/answer', 'POST /api/consent/share/override', 'POST /api/consent/share/release', 'POST /api/inquiries/association/change', 'POST /api/inquiries/references/change', 'POST /api/inquiries/direction-references/change']);
 
@@ -272,7 +284,7 @@ export const publicEntry = ({ pattern, ...rest }) => {const schema=rest.route===
  */
 export function createRouteMap(services) {
   return function bind({ url, request, server, outputQuery, decorateOutputExports, describe }) {
-    const {captureStudySources,stopStudySources,listStudySources,nativeCarouselMake,voiceCorrections,sourceLineChecks,studyLanguage,sourceLanguage,sourceTranscript,localTranscriptCandidates,studyFootage,studyDirectionOptions,studyDirectionTarget,structureTestRecords,localAtlas,structureTests,albums,articleMake,articleVisual,carousel,carouselMake,conceptWork,connectedFolders,createStudyCollection,draftCall,execution,exports,extraction,firstFlow,guardCarouselOutput,guidance,ingestion,library,magazine,magazineRead,materialAlbums,materialFolder,originalRead,passageRevisions,recordings,requests,researchAction,researchAnswers,researchEnabled,researchInput,researchMaterial,sharedArticles,sourceSessions,stampSourceSession,store,studyAI,studyBindings,studyDerivedFindings,studyDraftChecks,studyQuoteLinks,studyDrafts,studyHumanDirection,studyMediaUsage,studyOriginals,studyOutputExports,studyOutputs,studyOwnedPhotoBindings,studyPhotos,studyResearchChoices,studyVideoBriefs,studyShare,consentDesk,terminal,transcriptTools,writingTemplates,magazineWorking,sourcedParagraphs,magazineMechanicalChecks,magazineLibraryPhotos,magazineOutputExports} = services;
+    const {captureStudySources,stopStudySources,listStudySources,nativeCarouselMake,voiceCorrections,sourceLineChecks,studyLanguage,sourceLanguage,sourceTranscript,localTranscriptCandidates,studyFootage,studyDirectionOptions,studyDirectionTarget,structureTestRecords,localAtlas,structureTests,albums,articleMake,articleVisual,carousel,carouselMake,conceptWork,connectedFolders,createStudyCollection,draftCall,execution,exports,extraction,firstFlow,guardCarouselOutput,guidance,ingestion,library,magazine,magazineRead,materialAlbums,materialFolder,originalRead,passageRevisions,recordings,subjectIntake,requests,researchAction,researchAnswers,researchEnabled,researchInput,researchMaterial,sharedArticles,sourceSessions,stampSourceSession,store,studyAI,studyBindings,studyDerivedFindings,studyDraftChecks,studyQuoteLinks,studyDrafts,studyHumanDirection,studyMediaUsage,studyOriginals,studyOutputExports,studyOutputs,studyOwnedPhotoBindings,studyPhotos,studyResearchChoices,studyVideoBriefs,studyShare,consentDesk,terminal,transcriptTools,writingTemplates,magazineWorking,sourcedParagraphs,magazineMechanicalChecks,magazineLibraryPhotos,magazineOutputExports} = services;
     // The one publish check (consent desk): refuses with the reason while anyone on the piece is unanswered.
     const holdPublish=(scopes,what)=>consentDesk.assertNotHeld(scopes,what);
     // The older single-project export routes belong to the workspace's own project.
@@ -377,11 +389,15 @@ export function createRouteMap(services) {
       '/api/sources/import': { POST: async input => {
         if (!Array.isArray(input.urls || []) || !Array.isArray(input.files || []) || (input.urls?.length || 0) + (input.files?.length || 0) > 100) throw new StateError('Import up to 100 files or URLs.');
         const albumLinks=(input.urls || []).filter(isICloudAlbum);
-        const result=await library.import({...input,urls:(input.urls || []).filter(url=>!isICloudAlbum(url))});
+        const {subject,...rest}=input,home=await subjectIntake.place(subject);
+        if(home&&(input.rootId!=='library'||input.folder))throw new StateError('Files for a subject go to its own folder. Leave the folder out.',400);
+        const result=await library.import({...rest,...(home?{folder:home.folder}:{}),urls:(input.urls || []).filter(url=>!isICloudAlbum(url))});
         for(const link of albumLinks) {try {const imported=await albums.import(link);result.receipts.push(...imported.receipts);}catch(error){result.receipts.push({ok:false,url:link,error:error.message});}}
-        for (const receipt of result.receipts) if (receipt.ok && receipt.source) { try { await recordings.retain(receipt.source); } catch (error) { receipt.recordingError = error.message; } }
+        // A recording starts its transcript and a document is read, without being asked; with a subject, the file is also one of its sources.
+        for (const receipt of result.receipts) if (receipt.ok && receipt.source) await subjectIntake.after(receipt, home);
         return result;
       } },
+      '/api/sources/read-document': { POST: input => subjectIntake.readAgain(input) },
       '/api/icloud-albums': { GET: () => albums.list() },
       '/api/sources/rename': { POST: input => library.rename(input) },
       '/api/sources/reconnect/preview': {POST:input=>library.reconnectPreview(input)},
@@ -462,6 +478,7 @@ export function createRouteMap(services) {
       '/api/study-ai/finish': {POST:input=>studyAICall('finish',input)},
       '/api/voice-corrections': {GET:()=>voiceCorrections.list({status:url.searchParams.get('status')||undefined,parentStudyId:url.searchParams.get('parentStudyId')||undefined})},
       '/api/voice-corrections/export': {GET:()=>voiceCorrections.export()},
+      '/api/voice-corrections/rewrites': {GET:()=>draftCall(()=>voiceCorrections.rewrites({bindingId:url.searchParams.get('bindingId'),parentStudyId:url.searchParams.get('parentStudyId')})),POST:input=>draftCall(()=>voiceCorrections.settle(input))},
       '/api/voice-corrections/decide': {POST:input=>voiceCorrections.decide(input)},
       '/api/voice-corrections/sent': {POST:input=>voiceCorrections.sent(input)},
       '/api/study/direction-options': {GET:()=>draftCall(async()=>{if([...url.searchParams.keys()].sort().join(',')!=='bindingId,parentStudyId')throw new StateError('Choose an exact native Direction subject.',400);const scope=Object.fromEntries(url.searchParams),options=await studyDirectionOptions(scope),proof=await studyDirectionTarget({...scope,target:{kind:'subject'}});return {...options,canDecide:currentActor()?.actor==='human:adrian'||proof.canStandInReview,standIn:proof.canStandInReview};})},
@@ -527,6 +544,7 @@ export function createRouteMap(services) {
       '/api/study/structure-tests': {GET:()=>draftCall(()=>{if(!structureTests)throw new StateError('Structure-test copies are unavailable.',503);if([...url.searchParams.keys()].join(',')!=='parentStudyId')throw new StateError('Use one exact structure-test identity.',400);return structureTests.read({parentStudyId:url.searchParams.get('parentStudyId')});}),POST:input=>draftCall(()=>{if(!structureTests)throw new StateError('Structure-test copies are unavailable.',503);if([...url.searchParams].length)throw new StateError('Use the exact structure-test copy command without a query.',400);return structureTests.create(input);})},
       '/api/study-draft/catalog': {GET:()=>draftCall(()=>{if([...url.searchParams.keys()].some(key=>url.searchParams.getAll(key).length!==1))throw new StateError('Use one catalog purpose.',400);return studyDrafts.catalog(Object.fromEntries(url.searchParams));})},
       '/api/study-draft/quote-link': {GET:()=>draftCall(()=>studyQuoteLinks.list(Object.fromEntries(url.searchParams))),POST:input=>draftCall(()=>studyQuoteLinks.create(input))},
+      '/api/study-draft/quote-link/places': {GET:()=>draftCall(()=>studyQuoteLinks.places(Object.fromEntries(url.searchParams)))},
       '/api/study-draft/quote-link/source': {GET:()=>draftCall(()=>studyQuoteLinks.source(Object.fromEntries(url.searchParams)))},
       '/api/study-draft/read': {GET:()=>draftCall(()=>studyDrafts.read({bindingId:url.searchParams.get('bindingId'),parentStudyId:url.searchParams.get('parentStudyId')}))},
       '/api/study-draft/create-collection': {POST:input=>draftCall(()=>createStudyCollection(input))},
@@ -543,6 +561,7 @@ export function createRouteMap(services) {
       '/api/study-draft/inspect': {GET:()=>draftCall(()=>studyDrafts.inspect({bindingId:url.searchParams.get('bindingId'),parentStudyId:url.searchParams.get('parentStudyId'),operationId:url.searchParams.get('operationId')})),POST:input=>draftCall(()=>studyDrafts.inspect(input))},
       '/api/study-draft/recover': {POST:input=>draftCall(()=>studyDrafts.recover(input))},
       '/api/study-draft/check': {GET:()=>draftCall(()=>{const keys=['bindingId','parentStudyId','checkId','targetKind','outputId'];if([...url.searchParams.keys()].some(k=>!keys.includes(k)||url.searchParams.getAll(k).length!==1))throw new StateError('Select one exact saved Check target.',400);return studyDraftChecks.read(Object.fromEntries(url.searchParams));}),POST:input=>draftCall(()=>studyDraftChecks.run(input))},
+      '/api/study-draft/check/keep': {POST:input=>draftCall(()=>studyDraftChecks.keep(input))},
 
       '/api/source-sessions': {GET:()=>{if(!sourceSessions)throw new StateError('Kept conversation editing is not connected in this workspace.',503);return sourceSessions.list();}},
       '/api/study/language/requests': {GET:()=>languageCall(studyLanguage,'requests',languageScope())},
@@ -656,6 +675,17 @@ Object.assign(BODY, PHONE_PICKUP_BODY);
 for (const key of SUBJECT_PLACES_HUMAN_ONLY) HUMAN_ONLY.add(key);
 Object.assign(UNDO, SUBJECT_PLACES_UNDO);
 Object.assign(BODY, SUBJECT_PLACES_BODY);
+// The lines he keeps as he reads (runtime/commands/subject-lines.mjs): assistants read them; keeping and letting go is his.
+for (const key of SUBJECT_LINES_HUMAN_ONLY) HUMAN_ONLY.add(key);
+Object.assign(BODY, SUBJECT_LINES_BODY);
+// The facts looked up for a subject (runtime/commands/subject-facts.mjs): assistants read them; starting one and answering is his.
+for (const key of SUBJECT_FACTS_HUMAN_ONLY) HUMAN_ONLY.add(key);
+Object.assign(BODY, SUBJECT_FACTS_BODY);
+// Whether a piece is out (runtime/commands/subject-out.mjs): only he says so.
+for (const key of SUBJECT_OUT_HUMAN_ONLY) HUMAN_ONLY.add(key);
+Object.assign(BODY, SUBJECT_OUT_BODY);
+for (const key of INSTAGRAM_KEPT_HUMAN_ONLY) HUMAN_ONLY.add(key);
+Object.assign(BODY, INSTAGRAM_KEPT_BODY);
 // Research topics and groups (runtime/commands/research-topics.mjs): assistants read, file and propose; his line and his decisions are his.
 for (const key of RESEARCH_TOPICS_HUMAN_ONLY) HUMAN_ONLY.add(key);
 for (const key of RESEARCH_TOPICS_READ_ONLY) CUSTOM_READ_ONLY.add(key);

@@ -149,10 +149,11 @@ const flat=text=>String(text??'').replace(/\s*[\r\n]+\s*/g,' ');
    return `<a href="${esc(href)}"${here?' aria-current="page"':''} title="${esc(names.get(f.key))}">${esc(names.get(f.key))}</a>`;
   };
   const seg=MODES.map(([m,label])=>m===at?`<span aria-current="true">${label}</span>`:`<a href="${esc(v2.href(m+'/:id',{id},{piece:piece||undefined}))}">${label}</a>`).join('');
-  // One line on a computer and two fixed lines on a phone, in every state: the way back (named after the subject), the
-  // piece tabs, the Write | Read | Check segment, then `right` (the status place and the tools), which never wraps.
+  // One line on a computer and two fixed lines on a phone, in every state: the way back (the arrow and the subject's
+  // name; "Back to" is said in its label and title), the piece tabs, the Write | Read | Check segment, then `right`
+  // (the status in its one place, then the tools by name), which never wraps.
   return `<div class="wr-bar" data-wr-bar>
-    <a class="wr-back" href="${esc(v2.href('subject/:id',{id}))}" aria-label="Back to the subject" title="${esc(name?'Back to '+name:'Back to the subject')}">${icon('back')}<span>${esc(name?'Back to '+name:'Back to the subject')}</span></a>
+    <a class="wr-back" href="${esc(v2.href('subject/:id',{id}))}" aria-label="${esc(name?'Back to '+name:'Back to the subject')}" title="${esc(name?'Back to '+name:'Back to the subject')}">${icon('back')}<span>${esc(name||'The subject')}</span></a>
     <nav class="wr-tabs" aria-label="Pieces of this subject">${forms.map(formTab).join('')}<a href="${esc(v2.href('subject/:id',{id}))}" aria-label="Add a piece on the subject page" title="Add a form on the subject page">${icon('plus')}</a></nav>
     <span class="wr-sep" aria-hidden="true"></span>
     <div class="wr-seg" role="group" aria-label="Write, Read or Check">${seg}</div>
@@ -200,7 +201,7 @@ const flat=text=>String(text??'').replace(/\s*[\r\n]+\s*/g,' ');
   const id=ctx.params.id,human=v2.isHuman();
   const st={standing:null,form:null,forms:[],bindingId:null,piece:null,missing:false,base:null,rows:[],edits:new Map(),added:[],
    starting:false,creating:false,making:false,startSaid:false,saving:false,again:false,running:null,refreshWanted:false,saveSeq:0,sent:[],retryMs:8000,baseWords:new Map(),reading:new Map(),savedAt:null,problem:'',stopped:false,conflict:null,props:[],dropped:0,sources:null,
-   src:root.matchMedia&&root.matchMedia('(min-width:1101px)').matches,focus:false,ops:new Set(),human,
+   src:false,focus:false,ops:new Set(),human,
    plain:false,fail:null,trying:false,back:null,ask:null,saves:new Map(),composing:false,paintWanted:false,kept:[]};
   const clk={timer:null,startTimer:null,propTimer:null,presenceTimer:null,presenceSeq:0,presenceOk:true,presenceSent:'',gone:false};
   const session=uuid().slice(0,8);
@@ -212,7 +213,7 @@ const flat=text=>String(text??'').replace(/\s*[\r\n]+\s*/g,' ');
 
   // ---------- the other files: the paragraphs and saving, the suggestions and notes ----------
   const W={st,clk,page,ctx,id,human,session,$,scope,dirty,say,mine,lib:{esc,icon,own,uuid,clock,savedLabel,AUTOSAVE_MS,rowsOf,minimalDiff,buildOps,flat,proposalView,bar,tabNames}};
-  Object.assign(W,v2.shared['write-page'](W),v2.shared['write-margin'](W),v2.shared['write-versions'](W));
+  Object.assign(W,v2.shared['write-page'](W),v2.shared['write-margin'](W),v2.shared['write-versions'](W),v2.shared['write-words'](W),v2.shared['write-ask']?.(W));W.plainOnly=()=>!PLAINTEXT_ONLY();st.src=W.sourcesRemembered();
   const decide=(...a)=>W.decide(...a);
   const enter=(...a)=>W.enter(...a);
   const fit=(...a)=>W.fit(...a);
@@ -226,6 +227,7 @@ const flat=text=>String(text??'').replace(/\s*[\r\n]+\s*/g,' ');
   const onInput=(...a)=>W.onInput(...a);
   const paintNotes=(...a)=>W.paintNotes(...a);
   const paintSaved=(...a)=>W.paintSaved(...a);
+  const paintSources=(...a)=>W.paintSources(...a);
   const paintText=(...a)=>W.paintText(...a);
   const reading=(...a)=>W.reading(...a);
   const save=(...a)=>W.save(...a);
@@ -270,7 +272,7 @@ const flat=text=>String(text??'').replace(/\s*[\r\n]+\s*/g,' ');
   const tool=(wr,ic,label,extra='')=>`<button type="button" class="${CQ} v2-ghost wr-tool" data-wr="${wr}" aria-label="${label}" title="${label}"${extra}>${own(ic)}<span>${label}</span></button>`;
   function shell(){
    const right=`<span class="wr-status" data-wr-status><span class="wr-st-ic" data-wr-st-ic aria-hidden="true"></span><span class="wr-saved" data-wr-saved role="status"></span><span class="wr-saved-s" data-wr-saved-s aria-hidden="true"></span><button type="button" class="${CQ} v2-ghost wr-retry" data-wr="retry" hidden>Try again</button><button type="button" class="${CQ} v2-ghost wr-retry" data-wr="putback" hidden aria-label="Put back the words Undo took back" title="Put back the words Undo took back">Put back</button></span>
-    <span class="wr-tools">${tool('undo','undo','Undo')}${tool('versions','history','Versions',' aria-pressed="false"')}${tool('src','book','Sources',` aria-pressed="${st.src}"`)}${tool('focus','focus','Focus')}</span>`;
+    <span class="wr-tools">${st.human?tool('ask','note','Ask'):''}${tool('undo','undo','Undo')}${tool('versions','history','Versions',' aria-pressed="false"')}${tool('src','book','Sources',` aria-pressed="${st.src}"`)}${tool('focus','focus','Focus')}</span>`;
    page.classList.add('wr-w');
    page.innerHTML=bar({id,forms:st.forms,form:st.form,piece:st.piece,mode:'write',right,title:st.standing?.title||''})+`
    <div class="wr-work" data-src="${st.src?'open':'closed'}">
@@ -283,39 +285,22 @@ const flat=text=>String(text??'').replace(/\s*[\r\n]+\s*/g,' ');
      ${st.starting&&!st.human?'<p class="wr-dim" role="status">No Article has been started for this subject. Adrian starts it by writing the first words.</p>':''}
      <div class="wr-text" data-wr-text></div>
      <div class="wr-loose" data-wr-loose></div>
-     <section class="wr-todo" aria-label="Still to write"><p class="wr-label">Still to write</p>${v2.ui.notBuilt('The list of parts still to write.',{advanced:{subject:id,piece:st.piece||undefined,section:'write'}})}</section>
     </div></article>
    </div>
-   <nav class="wr-pphone" aria-label="Writing">${tool('undo','undo','Undo')}${tool('versions','history','Versions',' aria-pressed="false"')}${tool('src','book','Sources',` aria-pressed="${st.src}"`)}</nav>`;
+   <nav class="wr-pphone" aria-label="Writing">${st.human?tool('ask','note','Ask'):''}${tool('undo','undo','Undo')}${tool('versions','history','Versions',' aria-pressed="false"')}${tool('src','book','Sources',` aria-pressed="${st.src}"`)}</nav>`;
    // Focus keeps the bar with only the way out, the status and nothing else.
    $('.wr-bar')?.insertAdjacentHTML('afterbegin',`<button type="button" class="${CQ} v2-ghost wr-leave" data-wr="unfocus">${icon('back')}<span>Leave focus</span></button>`);
-   const out=$('.wr-todo .v2-out');if(out)out.setAttribute('data-wr-advanced','');
    paintSources();paintText();paintSaved();
-  }
-
-  function paintSources(){
-   const box=$('[data-wr-src]');if(!box)return;
-   const list=(st.sources||[]).map(s=>`<li>${own(s.icon)}<span><b>${esc(s.title)}</b><small>${esc(s.kind)}</small></span></li>`).join('');
-   const body=st.sources===null?'<p class="wr-dim" role="status">Reading the sources</p>':list?`<ul class="wr-src-l">${list}</ul>`:'<p class="wr-dim">No material is attached to this subject yet.</p>';
-   box.innerHTML=`<div class="wr-src-h"><h2>Sources</h2><span>${st.sources?esc(st.sources.length)+', one list':''}</span><button type="button" class="${CI} v2-ghost v2-icon-btn" data-wr="src" aria-label="Close sources">${icon('close')}</button></div>${body}
-    <div class="wr-play">${v2.ui.notBuilt('Playing a recording and reading its transcript beside the page.',{advanced:{subject:id,section:'source'}})}</div>`;
-  }
-  const kindOf=s=>{const k=String(s.kind||s.role||'').toLowerCase();return /record|audio|voice/.test(k)?['Recording','mic']:/note/.test(k)?['Your note','note']:/photo|image/.test(k)?['Photograph','photo']:/link|web/.test(k)?['Link','link']:['Source','note'];};
-  async function loadSources(){
-   try{
-    const r=await v2.call('study-ai.read',scope());if(ctx.signal.aborted)return;
-    st.sources=(r.sourceCatalog||[]).filter(s=>!/^author-page:/.test(String(s.id))&&s.title&&s.id!=='collection-initial-edition'&&!s.missing).map(s=>{const [kind,icon]=kindOf(s);return {title:String(s.title),kind,icon};});
-   }catch{st.sources=[];}
-   paintSources();
   }
 
   // ---------- events ----------
   function onClick(e){
    const b=e.target.closest('[data-wr],[data-act]');if(!b||!page.contains(b))return;
    const wr=b.dataset.wr,act=b.dataset.act;
-   if(wr==='src'){st.src=!st.src;const w=$('.wr-work');w.dataset.src=st.src?'open':'closed';page.querySelectorAll('[data-wr="src"]').forEach(x=>x.setAttribute('aria-pressed',String(st.src)));if(st.src&&st.sources===null)loadSources();return;}
+   if(wr==='src')return void W.toggleSources(b);
    if(wr==='focus'||wr==='unfocus'){setFocus(wr==='focus');return;}
    if(wr==='versions'){void versionsSheet();return;}
+   if(wr==='ask')return void W.pressAsk();
    if(wr==='undo')return void W.undoLast();
    if(wr==='undo-yes')return void W.yesAsk();
    if(wr==='undo-no')return void W.noAsk();
@@ -421,21 +406,21 @@ const flat=text=>String(text??'').replace(/\s*[\r\n]+\s*/g,' ');
     void W.sendAsides();void W.loadAsides();
     if(restored&&dirty()&&newer)noticeNewer(read);
     else if(restored&&dirty()){say('Your unsaved words from earlier are back.','info');schedule(600);}
-    presence(true);loadProps();W.loadKept();if(st.src)loadSources();
+    presence(true);loadProps();W.loadKept();if(st.src)void W.loadSources();
     // Words are saved but the Article was never made (a reload or a closed tab between the two): make it now.
     if(st.starting&&st.human&&!dirty()&&!st.conflict&&st.rows.some(r=>r.words.trim()))void startArticle();
     void W.offerNext();for(const ms of [3000,12000])clk['offer'+ms]=setTimeout(()=>void W.offerNext(),ms);
    }catch(error){if(ctx.signal.aborted)return;plain(error.message||'This piece could not be opened.');}
   }
-  function shell0(text){shell();$('[data-wr-text]').innerHTML=`<p class="wr-dim" role="status">${esc(text)}</p>`;$('.wr-todo')?.remove();}
+  function shell0(text){shell();$('[data-wr-text]').innerHTML=`<p class="wr-dim" role="status">${esc(text)}</p>`;}
   function leave(){
-   clk.gone=true;clearTimeout(clk.timer);clearTimeout(clk.startTimer);clearTimeout(clk.propTimer);clearInterval(clk.presenceTimer);clearTimeout(clk.offer3000);clearTimeout(clk.offer12000);
+   clk.gone=true;st.placing=false;W.leaveWords();clearTimeout(clk.timer);clearTimeout(clk.startTimer);clearTimeout(clk.propTimer);clearInterval(clk.presenceTimer);clearTimeout(clk.offer3000);clearTimeout(clk.offer12000);
    doc.removeEventListener('visibilitychange',onHide);root.removeEventListener('pagehide',onUnload);root.removeEventListener('resize',onResize);
    if(st.human&&dirty()&&!st.conflict&&st.bindingId&&!st.stopped){try{void save({quiet:true,hold:null});}catch{/* kept on this device */}}
    void W.settled().then(()=>W.letAllGo());// his key stays his until the last save is answered
    if(clk.presenceOk&&clk.presenceSent==='true'){clk.presenceSent='';v2.call('presence.post',{stage:'Write',scope:{kind:'draft',id:st.bindingId},dirty:false,sequence:++clk.presenceSeq,session,leaving:true}).catch(()=>{});}
   }
-  Object.assign(W,{locate,adv,readDraft,sameRevision,presence,shell,paintSources,kindOf,loadSources,onClick,setFocus,onKey,onFocusOut,onHide,onUnload,onResize,plain,ready,shell0,leave});// what the other files reach in this one
+  Object.assign(W,{locate,adv,readDraft,sameRevision,presence,shell,onClick,setFocus,onKey,onFocusOut,onHide,onUnload,onResize,plain,ready,shell0,leave});// what the other files reach in this one
   return {ready:ready(),leave,state:st};
  }
  // ====================================================================================================================
@@ -593,7 +578,6 @@ const flat=text=>String(text??'').replace(/\s*[\r\n]+\s*/g,' ');
   function shell(){
    const names=tabNames(st.forms);
    const right=`<span class="wr-saved" data-wr-saved></span>
-    <button type="button" class="${CQ} v2-ghost" data-wr="ask" aria-label="Ask">${icon('ask')}<span>Ask</span></button>
     <button type="button" class="${CQ} v2-ghost" data-wr="focus" aria-label="Focus">${own('focus')}<span>Focus</span></button>`;
    page.innerHTML=bar({id,forms:st.forms,form:st.form,piece:st.piece,mode:'write',right,title:st.standing?.title||''})+`
    <div class="wr-focusbar" hidden><span>${esc(st.standing?.title||'')} / ${esc(names.get(st.form?.key)||'Article')}</span><button type="button" class="${CQ} v2-ghost" data-wr="unfocus">Leave focus</button></div>
@@ -963,7 +947,6 @@ const flat=text=>String(text??'').replace(/\s*[\r\n]+\s*/g,' ');
    const b=e.target.closest('[data-wr],[data-act]');if(!b||!page.contains(b))return;
    const wr=b.dataset.wr,act=b.dataset.act;
    if(wr==='focus'||wr==='unfocus'){setFocus(wr==='focus');return;}
-   if(wr==='ask'){v2.ui.sheet({title:'Ask',body:v2.ui.notBuilt('Asking about this piece from here.',{advanced:{subject:id,piece:story.pieceId,section:'write'}})});return;}
    if(act==='accept'||act==='reject')return void decide(act,b.dataset.id);
    const edit=b.dataset.k?st.edits.get(b.dataset.k):null;
    if(act==='copy'&&edit){

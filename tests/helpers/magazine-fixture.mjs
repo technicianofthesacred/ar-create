@@ -211,8 +211,18 @@ stage: words
 A village opens its kiln.
 `;
 
+/** Makes one folder directly inside SCRATCH. Another test file's watcher removes SCRATCH whenever it is empty, which can
+    happen between making SCRATCH and making the folder in it; once the folder is there SCRATCH is not empty and stays. */
+export function scratchFolder(name, {mkdir = fs.mkdirSync} = {}) {
+  const dir = path.join(SCRATCH, name);
+  for (let left = 20; ; left--) {
+    try { mkdir(dir, {recursive: true}); return dir; }
+    catch (error) { if (error.code !== 'ENOENT' || !left) throw error; }
+  }
+}
+
 export function buildMagazineFixture({foreignLock = null, extra = {}} = {}) {
-  const dir = path.join(SCRATCH, randomUUID());
+  const dir = scratchFolder(randomUUID());
   const vault = path.join(dir, 'vault', 'Brands', 'Teajia', 'Magazine');
   const files = path.join(dir, 'files');
   const drop = path.join(files, 'Drop'), phoneDrop = path.join(dir, 'icloud', 'Teajia Drop');
