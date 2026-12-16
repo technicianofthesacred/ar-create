@@ -2,6 +2,8 @@
 
 Read [AGENTS.md](../AGENTS.md) first: it says which CLI to run, where code may be edited, and how to drive the browser as an agent. Before resuming a task, read [CURRENT](status/CURRENT.md) and [TODO](../TODO.md); [November releases](status/RELEASES-2026-11.md) records what each recent release contained and where its proof lives. Intent lives in [product/PRODUCT.md](product/PRODUCT.md); capabilities and revision evidence are in [status/CURRENT.md](status/CURRENT.md).
 
+[Where things live](STRUCTURE.md) maps the repository's folders and naming.
+
 ## The product in one view
 
 **Library** holds every source and personal note once, with a permanent identity. **Collections** are reusable inquiries over Library sources: questions, evidence, evolving understanding. **Pieces** are independently edited expressions (article, carousel, script, post, shared note). **Projects** optionally connect Collections and Pieces. Twelve **sections** are entrances to that work, never gates. Groups: Gather (01-02), Develop (03-04), Make (05-09), Deliver (10-12).

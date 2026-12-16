@@ -36,4 +36,4 @@ Read the [section brief index](docs/product/sections/README.md) before changing 
 
 Repository history was extracted only from the reviewed i64 `apps/ar-create` subtree. See [repository provenance and preservation](docs/history/REPOSITORY-PROVENANCE.md) and [i64 host integration](docs/I64-INTEGRATION.md). Private data/configuration remain outside Git. The installed runtime/data have moved to the separately verified permanent home; source/history extraction did not migrate originals.
 
-Use the [developer workspace index](docs/WORKSPACE.md) to find code, the twelve briefs, synthetic examples, host/config boundaries and external ownership receipts.
+[Where things live](docs/STRUCTURE.md) maps every top folder and says where a new file goes. Use the [developer workspace index](docs/WORKSPACE.md) to find code, the twelve briefs, synthetic examples, host/config boundaries and external ownership receipts.
