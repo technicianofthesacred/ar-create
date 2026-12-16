@@ -524,6 +524,7 @@ export async function createServer({ dataDir = path.join(root, 'data'), i64osDir
       if(await handleStanding(request,response,subjectStanding))return;
       if(await (await import('./services/subject-places.mjs')).handleSubjectPlaces(request,response,{dataDir,checkWrite:()=>checkWrite(request,server)}))return;
       if(await (await import('./services/subject-lines.mjs')).handleSubjectLines(request,response,{dataDir,recordings,events,checkWrite:()=>checkWrite(request,server)}))return;
+      if(await (await import('./services/story-page.mjs')).handleStoryPage(request,response,{dataDir,recordings,events,checkWrite:()=>checkWrite(request,server)}))return;
       if(await handleSubjectOut(request,response,{out:subjectOut,checkWrite:()=>checkWrite(request,server)}))return;
       if(await (await import('./services/subject-facts.mjs')).handleSubjectFacts(request,response,{dataDir,quotes:studyQuoteLinks,library,atlas:localAtlas,execution:nativeAIExecution??execution,events,checkWrite:()=>checkWrite(request,server)}))return;
       if(await (await import('./services/research-topics-http.mjs')).handleResearchTopics(request,response,{dataDir,library,inquiries:inquiryInterface,drafts:studyDrafts,bindings:studyBindings,membership:projectMembership,researchAnswers,findings:studyDerivedFindings,consent:consentDesk,atlas:localAtlas,events,checkWrite:()=>checkWrite(request,server)}))return;

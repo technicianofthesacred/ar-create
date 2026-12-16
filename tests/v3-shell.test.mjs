@@ -13,8 +13,8 @@ import {createServer} from '../runtime/server.mjs';
 const require=createRequire(new URL('../runtime/package.json',import.meta.url)),{JSDOM,VirtualConsole}=require('jsdom');
 const repo=path.resolve(import.meta.dirname,'..'),v3dir=path.join(repo,'public/v3'),v2dir=path.join(repo,'public/v2');
 const read=file=>fs.readFileSync(path.join(repo,file),'utf8');
-const SCREENS=['home','subject','slides','carousel','looks','research','write','read','check'];
-const ROUTES={home:'',needs:'needs-you','subject':'subject/:id',slides:'slides/:id',carousel:'carousel/:id',looks:'looks',research:'research','research-group':'research/group/:id','research-topic':'research/topic/:id',write:'write/:id',read:'read/:id',check:'check/:id'};
+const SCREENS=['home','subject','story','slides','carousel','looks','research','write','read','check'];
+const ROUTES={home:'',needs:'needs-you','subject':'subject/:id',story:'story/:id',slides:'slides/:id',carousel:'carousel/:id',looks:'looks',research:'research','research-group':'research/group/:id','research-topic':'research/topic/:id',write:'write/:id',read:'read/:id',check:'check/:id'};
 const scriptsOf=html=>[...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map(m=>m[1]);
 const stylesOf=html=>[...html.matchAll(/<link rel="stylesheet" href="([^"]+)">/g)].map(m=>m[1]);
 const fileOf=(src,dir)=>src.startsWith('/')?path.join(repo,'public',src):path.join(dir,src);
@@ -69,7 +69,7 @@ after(async()=>{if(world)await world.close();});
 // Screens version three has built are its own files (screens/<name>.js); every other screen is version two's file as it is.
 // Research's list is version three's; a group and a topic keep version two's look, so its sheet stays beside the new one.
 const KEEPS_V2_STYLES={research:['/v2/screens/research.css']};
-const OWN={home:['screens/needs-you.js','screens/home-start.js','screens/home.js'],research:['screens/research.js'],looks:['screens/looks.js'],slides:['screens/slides.js'],carousel:['screens/carousel.js'],write:['screens/write-page.js','screens/write-margin.js','screens/write-words.js','screens/write-ask.js','screens/write-versions.js','screens/write.js'],read:['screens/read.js'],check:['screens/check-words.js','screens/check.js'],
+const OWN={story:['screens/story.js'],home:['screens/needs-you.js','screens/home-start.js','screens/home.js'],research:['screens/research.js'],looks:['screens/looks.js'],slides:['screens/slides.js'],carousel:['screens/carousel.js'],write:['screens/write-page.js','screens/write-margin.js','screens/write-words.js','screens/write-ask.js','screens/write-versions.js','screens/write.js'],read:['screens/read.js'],check:['screens/check-words.js','screens/check.js'],
  // The subject is version two's page with version three's own parts: the one column it opens on, which of its steps is the one that needs him, the page a transcript is read on, and the lines he keeps there.
  subject:['screens/subject-transcript.js','screens/subject-kept.js','screens/subject-facts.js','screens/subject-out.js','screens/subject-lessons.js','screens/subject-steps.js','screens/subject-intake.js','screens/subject-photos.js','/v2/screens/subject.js']};
 const OWN_STYLES={research:['/v2/screens/research.css','screens/research.css','screens/research-topic.css'],home:['screens/home.css','screens/home-start.css','screens/needs-you.css'],subject:['/v2/screens/subject.css','screens/subject-intake.css','screens/subject-transcript.css','screens/subject-kept.css','screens/subject-facts.css','screens/subject-out.css','screens/subject-lessons.css']};

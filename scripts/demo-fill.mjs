@@ -16,6 +16,7 @@
 import crypto from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {assertInventedDemo, seedInstagramDemo, PLAN_TITLE} from './demo-instagram.mjs';
+import {seedStoryPage} from './demo-story.mjs';
 
 /** Stage numbers. 7 (published) is not reachable in the demo: there is no Magazine folder to publish into. */
 export const STATES = ['Nothing yet', 'Recording and notes only', 'Research with findings', 'Direction written', 'Article half written, one suggestion waiting', 'Article finished', 'Carousel plan', 'Published'];
@@ -324,6 +325,8 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
  try {
   const result = await fillDemo(undefined, {large: process.argv.includes('--large'), log: m => process.stderr.write(m + '\n')});
   const {rows, ...summary} = result.readBack;
+  // The living page of "Straw over the rows", at its first moment, when the demo holds its two invented recordings (npm run demo).
+  try { await seedStoryPage(result.origin); } catch (e) { process.stderr.write('The living page was not filled: ' + e.message + '\n'); }
   console.log(JSON.stringify({subjects: result.subjects, unreached: result.unreached, ...summary}, null, 1));
   console.log('Open: ' + result.origin + '/document-study/index.html');
  } catch (e) { console.error(e.message); process.exitCode = 1; }
