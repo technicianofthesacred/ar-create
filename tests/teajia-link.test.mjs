@@ -45,7 +45,7 @@ test('his words kept in a Claude thread land whole in the Library, and Teajia is
  assert.equal(result.state,'checked');assert.equal(result.kept,1);assert.equal(result.taken,1);
  const [[id,file]]=[...f.local.files];
  assert.equal(file.folder,'Kept from Claude/2026-12');
- assert.match(file.name,/^2026-12-16 The Gushu Red tastes like the forest after\.md$/);
+ assert.match(file.name,/^The Gushu Red tastes like the forest after\.md$/);
  const note=file.bytes.toString('utf8');
  assert.ok(note.includes(words.words),'his words exactly as kept');
  assert.match(note,/about: "tea: Gushu Red; person: Max"/);

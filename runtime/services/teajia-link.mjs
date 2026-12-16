@@ -85,10 +85,9 @@ export function keptNote(kept) {
   return lines.join('\n').trimEnd() + '\n';
 }
 const safeName = (value) => normalise(value).replace(/[\\/:*?"<>|#^[\]]/g, '').slice(0, 60).trim();
-export function keptName(kept, at) {
-  const day = String(kept.saidAt && Number.isFinite(Date.parse(kept.saidAt)) ? kept.saidAt : at).slice(0, 10);
-  const first = safeName(kept.words.split(/\s+/).slice(0, 8).join(' ')) || safeName(kept.about[0]?.name || '') || kept.kind;
-  return `${day} ${first}`;
+/** His own first words lead the title; the Library already shows the date beside it. */
+export function keptName(kept) {
+  return safeName(kept.words.split(/\s+/).slice(0, 8).join(' ')) || safeName(kept.about[0]?.name || '') || kept.kind;
 }
 
 /** A Teajia connector call: JSON-RPC tools/call over HTTPS. Answers the tool's own object, or throws its words. */
@@ -192,7 +191,7 @@ export function createTeajiaLink({ dataDir, readKey, local, fetcher = globalThis
   /** Files one kept thing into the Library, whole. Answers the Library receipt. */
   async function file(kept) {
     const folder = `${KEPT_FOLDER}/${String(kept.saidAt && Number.isFinite(Date.parse(kept.saidAt)) ? kept.saidAt : iso(now())).slice(0, 7)}`;
-    const name = keptName(kept, iso(now()));
+    const name = keptName(kept);
     if (kept.kind === 'photo' && kept.media) {
       let response;
       try { response = await fetcher(kept.media, { redirect: 'follow', signal: AbortSignal.timeout(60_000) }); } catch { fail('The photo could not be fetched.', 502); }
