@@ -103,8 +103,6 @@
  async function route(){
   if(!screens.length)return;
   const {parts,query}=parse(),found=match(parts);
-  // The screen that is open may take a new address of its own without being drawn again (Back closing what it opened over itself).
-  if(found&&active?.screen===found.screen&&active.ctx.path===parts.join('/')&&typeof active.ctx.address==='function'&&safe(()=>active.ctx.address(query),false))return;
   if(found)return show(found.screen,found.params,query,parts);
   // An unknown route goes Home; replacing the address fires hashchange, which routes again.
   if(root.location.hash!=='#/'){root.location.replace('#/');return;}

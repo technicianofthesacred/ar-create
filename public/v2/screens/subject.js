@@ -513,7 +513,9 @@
   ctx.address=query=>{
    if(!gathering()||!st.standing||!st.placed||query.read||query.form&&!(st.standing.forms||[]).some(f=>f.key===query.form))return false;
    const step=query.step&&query.step!=='have'?query.step:null;
-   if(step&&!current().steps.some(x=>x.id===step))return false;
+   // A step with a page of its own is left to the first paint, which sends him there.
+   const form=(st.standing.forms||[]).find(f=>f.key===(query.form||st.form))||current().form,asked=step&&(form?.steps||current().steps).find(x=>x.id===step);
+   if(step&&(!asked||stepHref(asked,form)||form?.kind==='instagram'&&rec('planRecords')===undefined))return false;
    still(()=>{
     if(!query.over&&overlay())overlay().querySelector('.subj-tr-back')?.click();
     if(query.form&&query.form!==st.form){st.form=query.form;paintNow();}

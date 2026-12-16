@@ -425,3 +425,5 @@ dialog.v2-sheet .wr-asides .wr-pr{margin:0;font:400 var(--size-body)/var(--lh-pa
 .wr-w .wr-op-own .wr-row-btns{margin-top:var(--s1)}
 /* four tools along the foot of a phone: the words alone, whole */
 .wr-w .wr-pphone button svg{display:none}
+/* On a phone: the way to the kept lines stands clear of the empty page under it. */
+.wr [data-wr-kept]{margin-bottom:16px}
