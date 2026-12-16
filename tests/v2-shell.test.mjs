@@ -451,3 +451,22 @@ test('Find shows each Library snippet from a whole word, without a stray quote o
  assert.equal(small[0],'is quiet at dawn. The leaf is ready.','the cut word is dropped');
  assert.equal(small[1],'teapot for guests". Speaker: slowly','a stray quote and dash are trimmed at the ends');
 });
+
+test('the app\'s own files carry a validator: an unchanged file is a 304 with no body, and text is sent compressed when asked',async t=>{
+ const f=await server(t),route=f.url+'/ui/kit/app-parts.css';
+ const first=await fetch(route,{headers:{'accept-encoding':'gzip'}});const text=await first.text();
+ assert.equal(first.status,200);assert.equal(first.headers.get('cache-control'),'no-cache','a release is still seen at once');
+ assert.equal(first.headers.get('content-encoding'),'gzip');assert.match(text,/--focus-ring/,'the browser unpacks it to the same file');
+ const etag=first.headers.get('etag');assert.match(etag,/^"[\w-]+"$/);
+ const again=await fetch(route,{headers:{'if-none-match':etag}});assert.equal(again.status,304);assert.equal(await again.text(),'');
+ const plain=await fetch(route,{headers:{'accept-encoding':'identity'}});assert.equal(plain.headers.get('content-encoding'),null);assert.equal(await plain.text(),text);
+});
+
+test('two reads of the same thing at the same moment share one request, and each gets its own copy',async()=>{
+ const C=clientModule(),sent=[];
+ const c=C.createClient({search:'',storage:null,fetchImpl:async u=>{sent.push(u);await new Promise(r=>setTimeout(r,5));return {ok:true,status:200,text:async()=>JSON.stringify(u.includes('capabilities')?{commands:[{name:'r',method:'GET',route:'/api/r',readOnly:true}]}:{list:[1]})};}});
+ const [a,b]=await Promise.all([c.call('r',{}),c.call('r',{})]);
+ assert.equal(sent.filter(u=>u.endsWith('/api/r')).length,1);
+ a.list.push(2);assert.deepEqual(b.list,[1],'changing one copy leaves the other alone');
+ await c.call('r',{});assert.equal(sent.filter(u=>u.endsWith('/api/r')).length,2,'a later read asks again');
+});

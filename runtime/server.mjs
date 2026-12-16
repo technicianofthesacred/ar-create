@@ -1,3 +1,5 @@
+import {createHash} from 'node:crypto';
+import {gzipSync} from 'node:zlib';
 import {sharedSimmerServices} from './services/simmer-board.mjs';
 import {sharedInstagramStudio} from './services/instagram-studio.mjs';
 import {sharedNeedsYou} from './services/needs-you.mjs';
@@ -184,6 +186,24 @@ function gitSha(repoRoot) {
 function checkWrite(request, server) {
   checkWriteOrigin(request, server);
   requireWriteActor();
+}
+// The app's own files are sent with a validator and, for text, compressed. Cache-Control stays no-cache, so the browser
+// still asks every time and a release is seen at once; a file that did not change costs a 304 with no body instead of
+// the whole file again. Compressed copies are kept by content hash, so each file is compressed once per release.
+const gzipped=new Map();
+function sendStatic(request,response,file){
+  const etag='"'+createHash('sha1').update(file.contents).digest('base64url')+'"';
+  const headers={'Content-Type':file.type,'Cache-Control':'no-cache','ETag':etag,'Vary':'Accept-Encoding'};
+  if(String(request.headers['if-none-match']||'').split(',').some(tag=>tag.trim()===etag)){response.writeHead(304,headers);return response.end();}
+  let body=file.contents;
+  if(/^(text\/|application\/(json|javascript))/.test(file.type)&&body.length>1024&&/\bgzip\b/.test(String(request.headers['accept-encoding']||''))){
+    let packed=gzipped.get(etag);
+    if(!packed){packed=gzipSync(body,{level:6});if(gzipped.size>400)gzipped.clear();gzipped.set(etag,packed);}
+    body=packed;headers['Content-Encoding']='gzip';
+  }
+  headers['Content-Length']=body.length;
+  response.writeHead(200,headers);
+  response.end(request.method==='HEAD'?undefined:body);
 }
 async function staticFile(publicDir, pathname) {
   const segments = pathname.split('/').filter(Boolean);
@@ -815,8 +835,7 @@ export async function createServer({ dataDir = path.join(root, 'data'), i64osDir
       // (/document-study/index.html and its deep links) is served exactly as before. The query is kept.
       if(pathname==='/'||pathname==='/v3'||pathname==='/v2'){const search=new URL(request.url||'/','http://local.invalid').search;response.writeHead(302,{Location:(pathname==='/v2'?'/v2/index.html':'/v3/index.html')+search,'Cache-Control':'no-cache'});return response.end();}
       let file;try{file=await staticFile(path.resolve(publicDir),pathname);}catch(error){if((error.status!==404&&error.code!=='ENOENT')||!/^\/(assets|ig-assets)\//.test(pathname))throw error;file=await staticFile(path.join(root,'public'),pathname);}
-      response.writeHead(200, { 'Content-Type': file.type, 'Content-Length': file.contents.length, 'Cache-Control': 'no-cache' });
-      response.end(request.method === 'HEAD' ? undefined : file.contents);
+      sendStatic(request,response,file);
   }
   activityHealth=await activity.reconcile();
   const server = http.createServer(async (request, response) => {

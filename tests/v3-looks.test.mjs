@@ -88,7 +88,7 @@ test('the looks are plain-text tabs with their colour dot, and New look is a qui
 test('the brand sheet: one paper for the logo and files, Posts to, then a paper for each part with its title',async()=>{
  const {doc}=await mountLooks(answersOf());
  const parts=[...doc.querySelectorAll('.l3-lk [data-lk-part]')].map(p=>p.dataset.lkPart);
- assert.deepEqual(parts,['identity','accounts','colour','type','assets','rules','templates','used']);
+ assert.deepEqual(parts,['identity','accounts','colour','type','assets','rules','templates','used','source']);
  assert.deepEqual([...doc.querySelectorAll('.l3-lk section.l3-item h2')].map(h=>h.textContent),['Posts to','Colour','Type','Logo, marks and graphics','Rules Claude follows','Slide templates']);
  const id=doc.querySelector('[data-lk-part="identity"]');
  assert.equal(id.querySelectorAll('.l3-logo').length,2,'the logo on dark and on light');
@@ -105,7 +105,7 @@ test('the brand sheet: one paper for the logo and files, Posts to, then a paper 
  assert.match(spec[1].getAttribute('style'),/EB Garamond/);assert.equal(spec[2].textContent,'TEAJIA');
  const assets=doc.querySelector('[data-lk-part="assets"]');
  assert.equal(assets.querySelectorAll('.l3-assets li').length,2);assert.equal(assets.querySelector('.l3-seal').textContent,'佳');
- assert.match(doc.querySelector('.l3-note').textContent,/^Shipped with the app\. Saving a change keeps your own copy in your home, and that copy wins\. An invented look\.$/);
+ assert.match(doc.querySelector('[data-lk-part="source"]').textContent,/^Shipped with the app\. Saving a change keeps your own copy in your home, and that copy wins\. An invented look\.$/);
  assert.doesNotMatch(doc.body.textContent,/not built|Change it by talking|Open the folder|Tell it more|What Claude knows you like|carries this tint/);
  assert.equal(doc.querySelectorAll('[data-lk="talk"],[data-lk="folder"],[data-lk="tell"]').length,0);
 });

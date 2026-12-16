@@ -2,7 +2,8 @@
    same commands (looks, look, look.assets, look.asset.add, accounts, account.save, instagram.templates,
    instagram.plans, look.import, look.save) and the same parts, drawn as a brand sheet in the app's own hand. The looks
    are plain-text tabs with their colour dot and "New look" is a quiet button at the end of that line; on the left one
-   paper holds the logo on dark and on light and the look's four files, then "Posts to"; on the right each part is its
+   paper holds the logo on dark and on light and the look's four files, then "Posts to" (the note on where the look is
+   kept sits at the foot of the wide right column, not in the narrow left one); on the right each part is its
    own paper with a 14 title (Colour, Type, Logo marks and graphics, Rules Claude follows, Slide templates). The brand's
    own colours and faces are the only decoration. The three buttons that only answered "not built yet" (Change it by
    talking, Open the folder, Tell it more) are not drawn until they do something, and with them the empty part "What
@@ -201,9 +202,9 @@
    function lookHTML(){
     const r=rec.roles;
     if(!r)return '<section class="l3-item l3-pad l3-empty"><h2 class="l3-title">'+esc(lookName(rec.id))+'</h2><p>Nothing is set for this look yet: no colours, type or logo.</p><button type="button" class="ar-primary" data-lk="import">Import a look from a DESIGN.md</button></section>';
-    return '<div class="l3-lk"><div class="l3-stack"><section class="l3-item l3-pad" data-lk-part="identity"><div class="l3-logos">'+logoBox(r,'dark')+logoBox(r,'light')+'</div>'+filesHTML()+'</section>'+accountsHTML()
-     +'<p class="l3-quiet l3-note">'+(rec.source==='home'?'Your copy, kept in your home. It wins over any copy shipped with the app.':'Shipped with the app. Saving a change keeps your own copy in your home, and that copy wins.')+(rec.description?' '+esc(rec.description):'')+'</p></div>'
-     +'<div class="l3-stack">'+colourHTML(r)+typeHTML(r)+assetHTML()+rulesHTML()+templatesHTML()+usedHTML()+'</div></div>';
+    return '<div class="l3-lk"><div class="l3-stack"><section class="l3-item l3-pad" data-lk-part="identity"><div class="l3-logos">'+logoBox(r,'dark')+logoBox(r,'light')+'</div>'+filesHTML()+'</section>'+accountsHTML()+'</div>'
+     +'<div class="l3-stack">'+colourHTML(r)+typeHTML(r)+assetHTML()+rulesHTML()+templatesHTML()+usedHTML()
+     +'<p class="l3-quiet l3-note" data-lk-part="source">'+(rec.source==='home'?'Your copy, kept in your home. It wins over any copy shipped with the app.':'Shipped with the app. Saving a change keeps your own copy in your home, and that copy wins.')+(rec.description?' '+esc(rec.description):'')+'</p></div></div>';
    }
 
    /* ---------- the import ---------- */
