@@ -54,6 +54,7 @@ The installed private editor uses port 8841. Candidate startup refuses that port
 | One command registry, CLI and MCP for agents | `runtime/commands.mjs`, `agents/cli/ar-create.mjs`, `agents/mcp/server.mjs`, `agents/lib/` |
 | Actor, events, presence, leases, journal | `runtime/services/actor.mjs`, `events.mjs`, `presence.mjs`, `leases.mjs`, `journal.mjs` |
 | Recorded releases of the installed app | `scripts/release.mjs` (computes the file list itself); `scripts/refresh-manifest.mjs` is a read-only viewer. See Releasing in [START](START.md#releasing) |
+| A second copy of the home's saved work, and restore | `scripts/backup.mjs`; see [BACKUP](BACKUP.md) |
 | Synthetic inputs and focused checks | `fixtures/`, `scripts/demo.mjs`, `tests/` |
 
 Paths in this table are relative to this repository root. Edit maintained source, then rebuild generated correspondence, codecs and browser template wrappers with `npm run build`. Generated outputs are ignored; editing them directly loses work on rebuild.
