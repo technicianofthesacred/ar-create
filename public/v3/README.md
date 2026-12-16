@@ -46,6 +46,18 @@ shared name `v2.shared.write` that Read and Check use for their piece bar and fo
 version three's Write, in its look, so all three tabs share one bar (Read and Check pass the subject's name; without it
 the bar takes it from the page title the frame holds). Version two's files are not changed.
 
+**The living page** (`story/:id`, `#/story/<subject>`) is version three's own: `screens/story.js` and `story.css`, a new
+address that replaces nothing. One wide page read from top to bottom: the subject and the line it is about; the one thing
+now, across the full width with the accent edge; the story so far as a reading page in Lora; what it has become; and one
+bar fixed at the foot, Speak. An assistant turns the page and he answers it (`runtime/services/story-page.mjs`,
+`skills/ar-create-story/SKILL.md`). Speak records in the bar, sends the recording to the subject through `v2.upload` (so
+its transcript starts by itself), then notes it as his answer; a press on a lettered panel records the choice he would
+have said. Each kind of "one thing" is one function in `LAYOUT` (ask, words, covers, clips) and one block of rules, so a
+new kind is one more entry. Side by side panels are two across at most and one across on a phone: nothing is narrower
+than a sentence. The subject's page links to it with one line under its title (`subject-intake.js`, `[data-in-story]`).
+Every class is `st3-`. Tests: `tests/v3-story.test.mjs`, `tests/story-page.test.mjs`. The invented demo holds one such
+page, "Straw over the rows" (`scripts/demo-story.mjs`; run it with `spoken`, `research` or `ready` to see each moment).
+
 **Read** (`read/:id`) is version three's own: `screens/read.js` and `read.css`, listed in `index.html` in place of version
 two's two Read files. It is a copy of version two's Read (the same commands, the same keeping up with the saved words,
 the same shared name `v2.shared.read`, and it never writes) drawn as the piece will be published: paper from edge to

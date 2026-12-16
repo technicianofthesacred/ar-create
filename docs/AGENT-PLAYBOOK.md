@@ -58,6 +58,10 @@ A downloaded file is not published. Human visual review, consent answers, sendin
 
 Take a lease before authorized long-running record work and hand off on completion as AGENTS describes. Do not edit installed files, private data/backups or vault originals directly.
 
+## The living page: one thing at a time
+
+When Adrian talks about a subject and wants it to grow into a story, use the subject's living page (`#/story/<id>`) and follow `skills/ar-create-story/SKILL.md`. Learned on 16 December 2026: a board of columns and cards overwhelmed him on sight, and so did six questions at once. What works is one thing to look at, answered out loud, and a story that grows in his own words. Read what he said, turn the page once, and stop.
+
 ## 6. Improve this guide as we learn
 
 After a real usage lesson, update this file with the shortest reusable procedure or correction. Record what was verified, against which runtime/source revision and what remains untested. Replace stale advice rather than accumulating contradictory logs. Keep task-specific IDs, private text, screenshots, credentials and personal data out of this repository. Put current delivery status in CURRENT and actionable implementation work in TODO, not in a second backlog here.

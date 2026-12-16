@@ -208,7 +208,7 @@
   const {v2,page,signal,id}=deps,esc=v2.ui.esc,store=storeFor(id);
   const coss=o=>{try{return root.coss.button(o);}catch{return '';}},PRI=coss({variant:'default',size:'sm'}),SEC=coss({variant:'outline',size:'sm'}),QUIET=coss({variant:'ghost',size:'sm'});
   const el=document.createElement('div');el.className='subj-in';el.hidden=true;
-  el.innerHTML=`<h1 tabindex="-1" data-in-title></h1><p class="subj-in-sub" data-in-sub></p>
+  el.innerHTML=`<h1 tabindex="-1" data-in-title></h1><p class="subj-in-sub" data-in-sub></p><p class="subj-in-story" data-in-story hidden></p>
    <section class="subj-in-card first" data-in-card aria-labelledby="subj-in-have"><div class="subj-in-head"><h2 id="subj-in-have">What you have</h2><span data-in-tally></span></div>
     <div data-in-body></div>
     <form class="subj-in-word" data-in-form hidden><label for="subj-in-text">Paste a link, or write a note</label><textarea id="subj-in-text" rows="3" data-in-text></textarea><div class="subj-in-acts"><button type="submit" class="${PRI}">Add</button><button type="button" class="${QUIET}" data-in="unword">Cancel</button></div></form>
@@ -365,6 +365,8 @@
    rows=magazine?[]:rowsOf({items:items||[],jobs,uploads:store.uploads,keys:store.keys});
    lead=magazine||known?next():null;{const {form,steps,o}=deps.steps();weights=S.weigh(steps,form,{...o,held:lead?.kind!=='step'});}
    put($('[data-in-title]'),esc(s.title));
+   // The living page of this subject (story.js): one way in, under the title. A Magazine story has none.
+   {const way=$('[data-in-story]'),to=!magazine&&v2.shared.story?.href?.(id);way.hidden=!to;if(to&&!way.firstChild)way.innerHTML=`<a class="subj-link" href="${esc(to)}">The story so far, and the one thing now<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M6 3.5l4.5 4.5L6 12.5"/></svg></a>`;}
    put($('[data-in-sub]'),esc(magazine?keptLine()||'Nothing added yet':rows.length?contents(rows):items?'Nothing added yet':'Reading'));
    $('[data-in-card]').toggleAttribute('data-lead',!!items&&!rows.length&&!magazine&&firstIn());
    const want=magazine?'kept':rows.length?'rows':items?(firstIn()?'empty first':'empty'):'wait';
