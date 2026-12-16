@@ -30,6 +30,7 @@ export const SUGAR = Object.freeze({
   template: { list: 'templates', read: 'template', propose: 'template.propose', accept: 'template.decide', 'turn-down': 'template.decide', retire: 'template.retire' },
   account: { list: 'accounts', read: 'account', save: 'account.save' },
   phone: { status: 'phone-pickup', setup: 'phone-pickup.setup', check: 'phone-pickup.check' },
+  teajia: { status: 'teajia-link', setup: 'teajia-link.setup', check: 'teajia-link.check', kept: 'teajia-link.kept', offers: 'teajia-link.offers', offer: 'teajia-link.offer' },
   piece: { list: 'pieces.get', create: 'pieces.post', switch: 'pieces.switch' },
   magazine: { board: 'magazine.board', story: 'magazine.story', propose: 'magazine.write', status: 'magazine.status.table' },
   consent: { desk: 'consent.desk', open: 'consent.open', claim: 'consent.claims.record', link: 'consent.claims.link', flag: 'consent.claims.flag', person: 'consent.people.record', draft: 'consent.people.draft-request' },

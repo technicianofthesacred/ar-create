@@ -247,7 +247,7 @@ export async function loadTranscriptionRuntime(dataDir) {
 }
 
 /** Await createServer(), then server.listen(port, '127.0.0.1'). No external services. */
-export async function createServer({ dataDir = path.join(root, 'data'), i64osDirections, voiceHome, publicDir = path.join(root, 'public'), connections, connectionsEditable = true, extraction = null, transcriptionRuntime, ingestionOptions = null, magazineRoots, execution = createWorkspaceExecution(), nativeAIExecution, sharedArticles = false, publicationFault, articleMakeSkillRoot, studyOriginalRoots=null, studyRelocation=null, researchEnabled=true, localAtlasExportDir=null, transcriptLibrary=null, materialHostActions=null, importedSourceFactory=null, packageView=null, magazineVault: magazineVaultOptions, magazineCheckReceipts=false, release=null, retainedCarouselState, browserCarouselOrigins = [], phonePickup = null, activityFault, journalBeforeAppend } = {}) {
+export async function createServer({ dataDir = path.join(root, 'data'), i64osDirections, voiceHome, publicDir = path.join(root, 'public'), connections, connectionsEditable = true, extraction = null, transcriptionRuntime, ingestionOptions = null, magazineRoots, execution = createWorkspaceExecution(), nativeAIExecution, sharedArticles = false, publicationFault, articleMakeSkillRoot, studyOriginalRoots=null, studyRelocation=null, researchEnabled=true, localAtlasExportDir=null, transcriptLibrary=null, materialHostActions=null, importedSourceFactory=null, packageView=null, magazineVault: magazineVaultOptions, magazineCheckReceipts=false, release=null, retainedCarouselState, browserCarouselOrigins = [], phonePickup = null, teajiaLink = null, activityFault, journalBeforeAppend } = {}) {
   if(typeof magazineCheckReceipts!=='boolean')throw new TypeError('Magazine check receipt permission must be an explicit boolean.');
   // Host-selected read capability only. No request can choose a source path or
   // establish an association between an original and the current manuscript.
@@ -520,6 +520,7 @@ export async function createServer({ dataDir = path.join(root, 'data'), i64osDir
       if(await (await import('./services/words-http.mjs')).handleWords(request,response,{dataDir,events,recordings,checkWrite:()=>checkWrite(request,server)}))return;
       if(await (await import('./services/transcript-check-http.mjs')).handleTranscriptCheck(request,response,{dataDir,recordings,events,checkWrite:()=>checkWrite(request,server)}))return;
       if(await (await import('./services/phone-pickup-http.mjs')).handlePhonePickup(request,response,{dataDir,events,recordings,library,origin:()=>server.listening?'http://127.0.0.1:'+server.address().port:null,checkWrite:()=>checkWrite(request,server)}))return;
+      if(await (await import('./services/teajia-link-http.mjs')).handleTeajiaLink(request,response,{dataDir,events,library,checkWrite:()=>checkWrite(request,server),options:teajiaLink||{}}))return;
       if(await handleStanding(request,response,subjectStanding))return;
       if(await (await import('./services/subject-places.mjs')).handleSubjectPlaces(request,response,{dataDir,checkWrite:()=>checkWrite(request,server)}))return;
       if(await (await import('./services/subject-lines.mjs')).handleSubjectLines(request,response,{dataDir,recordings,events,checkWrite:()=>checkWrite(request,server)}))return;
@@ -884,6 +885,7 @@ export async function createServer({ dataDir = path.join(root, 'data'), i64osDir
     const pickupHttp=await import('./services/phone-pickup-http.mjs');
     const pickup=pickupHttp.pickupFor({dataDir,events,recordings,library,origin:()=>server.listening?'http://127.0.0.1:'+server.address().port:null,options:phonePickup||{}});
     server.on('close',()=>pickupHttp.stopPickup(dataDir));
+    server.on('close',()=>{import('./services/teajia-link-http.mjs').then(m=>m.forgetLink(dataDir),()=>{});});
     if(phonePickup?.checkOnStart===true)server.on('listening',()=>{const timer=setTimeout(()=>{pickup.checkOnStart().catch(()=>{});},5_000);server.on('close',()=>clearTimeout(timer));});
   }
   const close=server.close;

@@ -26,6 +26,8 @@ Except the Magazine check, each of these runs in a fresh worktree against `npm r
 - [ ] Measure transcript correction accuracy on one small example before adding an extra grading pass. (C03/C04, S02)
 - [x] Refresh the dependency audit and verify web article extraction with the patched Readability 0.6.0. Runtime, MCP SDK and UI kit reported zero production findings after the update. (C04/C06)
 
+- [ ] Teajia link, screen (C04/C05): show in AR Create what Claude threads kept and what was offered to Teajia, with a Check Teajia button beside Check the phone. The service, CLI and tests are built ([TEAJIA-LINK](docs/TEAJIA-LINK.md)); the screen needs Adrian's plan and visual approval.
+
 ## Needs Adrian, or its own agreed scope
 
 - [ ] Needs you on Home (C02/C05). A small heading sits above compact tiles with icons and short labels. The tiles wrap when space is tight. A tile opens the existing review directly where possible, or focuses the question that needs an answer. Check compact height and readable labels on desktop and phone in both themes.
