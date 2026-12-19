@@ -15,7 +15,7 @@ const words={kept_id:'k-http',kind:'words',words:'Tea is the reason we sat down.
 
 async function setup(t){
  const fixture=syntheticHome(),config=JSON.parse(fs.readFileSync(fixture.config,'utf8'));
- const teajia=await startTeajia({entries:[words]});
+ const teajia=await startTeajia({entries:[words],acceptsWisdomClaims:true});
  const server=await createServer({dataDir:config.dataDir,publicDir:path.join(repo,'public'),studyOriginalRoots:config.studyOriginalRoots,sharedArticles:true,researchEnabled:false,
   teajiaLink:{readKey:async()=>({key:KEY}),baseUrl:teajia.origin}});
  await new Promise(r=>server.listen(0,'127.0.0.1',r));
@@ -49,10 +49,12 @@ test('an agent keeps from Teajia into the real Library, then offers those exact 
  const source=await f.cli(['library','read'],{sourceId:record.source.id});
  assert.equal(source.exitCode,0,JSON.stringify(source.result));
  assert.ok(String(source.result.text||source.result.source?.text||JSON.stringify(source.result)).includes('Tea is the reason we sat down.'));
- const offered=await f.cli(['teajia','offer'],{operationId:randomUUID(),kind:'article',sourceId:record.source.id,title:'Why we stayed',blocks:[{type:'paragraph',text:'Tea is the reason we sat down.'},{type:'quote',text:'The talk was the reason we stayed.'}]});
+ const wisdomClaimUses = [{ block_index: 0, claim_id: 'menghai-county:mengsong-naka', rev_used: 2, use_kind: 'prose' }];
+ const offered=await f.cli(['teajia','offer'],{operationId:randomUUID(),kind:'article',sourceId:record.source.id,title:'Why we stayed',wisdomClaimUses,blocks:[{type:'paragraph',text:'Tea is the reason we sat down.'},{type:'quote',text:'The talk was the reason we stayed.'}]});
  assert.equal(offered.exitCode,0,JSON.stringify(offered.result));
  assert.equal(offered.result.phase,'offered');
  const sent=f.teajia.seen.confirms.find(c=>c.name==='create_article_draft').args;
+ assert.deepEqual(sent.wisdom_claim_uses, wisdomClaimUses);
  assert.equal(sent.ar_source_id,record.source.id);assert.equal(sent.ar_source_hash,record.source.hash);
  const refused=await f.cli(['teajia','offer'],{operationId:randomUUID(),kind:'article',sourceId:record.source.id,title:'x',blocks:[{type:'paragraph',text:'Words he never said.'}]});
  assert.notEqual(refused.exitCode,0);assert.match(JSON.stringify(refused.result),/not in his words/);
