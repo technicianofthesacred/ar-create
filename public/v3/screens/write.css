@@ -16,7 +16,8 @@ html:has(.v2-page.wr){--wr-band:var(--v3-band)}
 .wr .wr-bar{position:sticky;top:var(--v2-top);z-index:20;display:flex;align-items:center;flex-wrap:nowrap;gap:12px;height:var(--bar);padding:0 28px;background:var(--wr-band,var(--bg));border-bottom:1px solid var(--edge-strong);min-width:0;overflow:hidden}
 .wr .wr-back{display:inline-flex;align-items:center;gap:6px;height:32px;min-width:0;max-width:260px;flex:none;padding:0 8px 0 0;font:600 var(--size-ui)/var(--lh-solid) var(--font-ui);color:var(--fg-main);white-space:nowrap}
 .wr .wr-back span{min-width:0;overflow:hidden;text-overflow:ellipsis}
-.wr .wr-back .v2-ic{width:16px;height:16px}
+.wr .wr-back .v2-ic{width:var(--icon);height:var(--icon);flex:none}
+.wr .wr-back-short{display:none}
 .wr .wr-tabs,.wr .wr-seg{display:flex;flex-wrap:nowrap;align-self:stretch;align-items:stretch;flex:none;min-width:0}
 .wr .wr-tabs a,.wr .wr-seg>*{position:relative;display:flex;align-items:center;gap:6px;padding:0 10px;font:600 var(--size-ui)/var(--lh-solid) var(--font-ui);color:var(--fg-muted);white-space:nowrap}
 .wr .wr-tabs a{max-width:200px;overflow:hidden;text-overflow:ellipsis}
@@ -164,12 +165,13 @@ html:has(.v2-page.wr){--wr-band:var(--v3-band)}
  @layer v2-controls{.wr .wr-tools button.v2-ghost{width:32px!important;padding:0!important}}
 }
 @media (max-width:1100px){
- .wr .wr-back{max-width:150px}
+ .wr .wr-back{flex:none;max-width:none}
  .wr .wr-status .wr-saved{display:none}
  .wr .wr-status .wr-saved-s{display:inline}
 }
-@media (max-width:1000px){.wr .wr-back{max-width:120px}}
 @media (max-width:1100px){
+ .wr .wr-back-full{display:none}
+ .wr .wr-back-short{display:inline}
  .wr .wr-sheet{grid-template-columns:minmax(0,700px)}
  .wr .wr-sheet>.wr-text{grid-column:1}
  .wr .wr-margin{margin:-6px 0 22px}
@@ -307,6 +309,10 @@ body:has(.wr-w.wr-focus) .v3-band{display:none}
  .wr-w .wr-pphone span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
  .wr-w .wr-pphone .v2-ic{width:16px;height:16px}
 }
+@layer ar-master{
+ .wr-w [data-wr-status] > button[hidden]{display:none!important}
+ @media (max-width:320px){.wr-w .wr-pphone{--pad-control:var(--s1)}}
+}
 @media (prefers-reduced-motion:reduce){.wr .wr-spin{animation:none}}
 /* ====================================================================================================================
    Two versions of one paragraph, and words a closed tab kept on this device (design/2026-11-write #conflict, #recovered).
@@ -378,6 +384,8 @@ dialog.v2-sheet .wr-asides .wr-pr{margin:0;font:400 var(--size-body)/var(--lh-pa
 .wr-source-dots{text-decoration:underline dotted;text-decoration-thickness:1px;text-underline-offset:5px;text-decoration-color:color-mix(in srgb,var(--fg-main) 55%,transparent)}
 .wr-source-dots-below,.wr-source-dots:has(:is(.kept,u)),:is(.kept,u) .wr-source-dots{text-underline-offset:8px}
 .wr-quote-source{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;line-height:var(--lh-page)}
+[data-wr-source-result] .wr-quote-source{font-family:var(--font-words)}
+[data-wr-source-result] mark{background:var(--sel);color:var(--ink);text-decoration:underline;text-decoration-color:var(--warm)}
 @layer v2-controls{
  .wr .wr-question-nav button,.wr .wr-question-choices button{white-space:normal!important;height:auto!important;min-height:40px!important}
  .wr .wr-question-nav button[aria-pressed=true],.wr .wr-question-choices button[aria-pressed=true]{background:var(--v2-sec)!important;color:var(--fg-main)!important}

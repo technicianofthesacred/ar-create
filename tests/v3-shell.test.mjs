@@ -117,7 +117,7 @@ test('the router inside the frame: each route opens from its address, unknown ad
 test('"Version two" opens the same place in version two, keeping the subject, the piece and the section',async()=>{
  const {w,doc}=await page({url:'http://local.test/v3/index.html#/subject/s1'});
  const two=()=>doc.querySelector('a[data-v3-two]');
- assert.equal(two().textContent,'Version two');
+ assert.equal(two().getAttribute('aria-label'),'Version two');
  assert.equal(two().getAttribute('href'),'/v2/index.html#/subject/s1');
  await goHash(w,'#/write/s1?piece=o1');assert.equal(two().getAttribute('href'),'/v2/index.html#/write/s1?piece=o1');
  await goHash(w,'#/check/s1?piece=o1');assert.equal(two().getAttribute('href'),'/v2/index.html#/check/s1?piece=o1');

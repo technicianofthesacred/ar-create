@@ -295,3 +295,25 @@ test('after the last source is stopped a stale receipt says No source to check a
   assert.equal((await step({...passed, status: 'checked'}, {...base, addedSources: {hash: 'h', records: [], stopped: [{sourceId: 's'}]}})).check.noSource, false);
  } finally {fs.rmSync(dir, {recursive: true, force: true});}
 });
+
+test('only a single known subject can read its verified tea record; invalid and withdrawn entries have no link',async t=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'standing-tea-'));
+ t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+ const map=path.join(dir,'tea-records.json'),entry=crypto.randomUUID();
+ const subjects=['invented-a','invented-b'].map(parentStudyId=>({parentStudyId,title:'Same title',bindingId:crypto.randomUUID()}));
+ const standing=createSubjectStanding({dataDir:dir,teaRecordsFile:map,drafts:{
+  catalog:async()=>({collections:subjects,outputBindings:[],drafts:[]}),
+ }});
+ t.after(()=>standing.stop());
+ const read=id=>standing.one({parentStudyId:id});
+ fs.writeFileSync(map,JSON.stringify({'invented-a':entry}));
+ assert.equal((await read('invented-a')).teaRecordId,entry);
+ assert.equal((await read('invented-b')).teaRecordId,undefined);
+ assert.equal(JSON.stringify(await standing.all()).includes(entry),false);
+ for(const text of ['{',JSON.stringify({'invented-a':'https://example.invalid'}),'{}']){
+  fs.writeFileSync(map,text);
+  assert.equal((await read('invented-a')).teaRecordId,undefined);
+ }
+ fs.unlinkSync(map);
+ assert.equal((await read('invented-a')).teaRecordId,undefined);
+});

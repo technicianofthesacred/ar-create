@@ -102,8 +102,9 @@
  const go=(route,params,query)=>{root.location.hash=href(route,params,query);};
  const main=()=>doc.getElementById('v2-main');
 
- function leave(){
+ function leave(next){
   if(!active)return;const {screen:s,ctx}=active;active=null;
+  ctx.next=next;
   ctx.controller.abort();for(const off of ctx.offs.splice(0))try{off();}catch{}
   try{s.unmount?.(main(),ctx);}catch(error){console.error('Version three: the '+s.id+' screen could not close cleanly.',error);}
  }
@@ -116,7 +117,7 @@
   const home=match([]);if(home)return show(home.screen,home.params,query,[]);
  }
  async function show(s,params,query,parts){
-  leave();
+  leave({id:s.id,params,query});
   const el=main(),controller=new AbortController(),offs=[];
   const ctx={id:s.id,params,query,path:parts.join('/'),el,signal:controller.signal,controller,offs,advancedTarget:null,
    on:(filter,fn)=>{const off=live.on(filter,fn);offs.push(off);return off;},
@@ -155,7 +156,7 @@
  <a class="v3-wide v3-needs ${coss({variant:'ghost',size:'sm'})}" data-v2-needs href="#/needs-you" hidden><i aria-hidden="true"></i><span>Needs you · <b data-v2-needs-count>0</b></span></a>
  <button type="button" class="v3-wide ${coss({variant:'ghost',size:'sm'})}" data-v2-capture>${icon('plus')}<span>Capture</span></button>
  <button type="button" class="${coss({variant:'ghost',size:'icon-sm'})}" data-v2-theme aria-label="Switch theme">${icon('sun')}</button>
- <a class="v3-other ${coss({variant:'ghost',size:'sm'})}" data-v3-two href="${esc(versionTwo())}" title="The same place in version two">Version two</a>
+ <a class="v3-other ${coss({variant:'ghost',size:'sm'})}" data-v3-two href="${esc(versionTwo())}" aria-label="Version two" title="The same place in version two">Version two</a>
  <a class="v3-other ${coss({variant:'ghost',size:'sm'})}" data-v2-advanced href="${esc(advanced())}" title="The same place in the existing workspace">Advanced</a>
 </header>
 <div id="v2-app" class="v3-app">
@@ -175,7 +176,10 @@
   const place=placeOf();
   for(const a of doc.querySelectorAll('[data-v3-place]')){if(a.dataset.v3Place===place)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');}
   const ctx=active?.ctx;
-  const target=ctx?.advancedTarget||(active?.screen.route.startsWith('subject/')&&ctx?.params.id?{subject:ctx.params.id}:{});
+  const requested=ctx?.id==='write'&&ctx.params.id
+   ?{subject:ctx.params.id,piece:ctx.query.piece,section:'write'}
+   :active?.screen.route.startsWith('subject/')&&ctx?.params.id?{subject:ctx.params.id}:{};
+  const target=ctx?.advancedTarget||requested;
   const adv=doc.querySelector('[data-v2-advanced]');if(adv)adv.href=advanced(target);
   const two=doc.querySelector('[data-v3-two]');if(two)two.href=versionTwo();
   doc.title=(ctx?.title?ctx.title+' · ':'')+'AR Create';
@@ -249,31 +253,80 @@
   if(i>0&&/[\p{L}\p{N}]/u.test(c[i-1]))t=t.replace(/^\S*\s*/,'');
   t=t.replace(/\s+/g,' ').replace(/^[\s"'“”‘’.,;:\-–)\]]+/,'').replace(/[\s,;:\-–(\[]+$/,'');
   return t.length>n?t.slice(0,n-1).trimEnd()+'…':t;};
- function openFind(){
+ let pointerFindPosition=null;
+ function findWritingPosition(){
+  const writing=active?.ctx.id==='write'?active.ctx:null;
+  if(!writing)return null;
+  const top=root.scrollY,left=root.scrollX;
+  const edge=writing.el.querySelector('.wr-bar')?.getBoundingClientRect().bottom||0;
+  const row=[...writing.el.querySelectorAll('[data-wr-text] [data-row]')].find(node=>node.getBoundingClientRect().bottom>edge);
+  const passage=row&&{id:row.dataset.row,top:row.getBoundingClientRect().top};
+  const editor=doc.activeElement?.closest?.('[data-ed]');
+  const selection=doc.getSelection?.(),range=selection?.rangeCount?selection.getRangeAt(0):null;
+  const direction=editor?.selectionDirection||(range&&!range.collapsed&&range.startContainer===selection.focusNode
+   &&range.startOffset===selection.focusOffset?'backward':'forward');
+  const exact=editor&&writing.el.contains(editor)&&typeof editor.setSelectionRange==='function'
+   ?{id:editor.dataset.ed,words:editor.value,start:editor.selectionStart,end:editor.selectionEnd,direction}:null;
+  return ()=>{
+   if(active?.ctx!==writing||findSheet)return;
+   const editor=exact&&writing.el.querySelector('[data-ed="'+CSS.escape(exact.id)+'"]');
+   if(editor&&editor.value===exact.words&&!editor.readOnly&&editor.getAttribute('contenteditable')!=='false'){
+    editor.focus({preventScroll:true});
+    editor.setSelectionRange(exact.start,exact.end,exact.direction);
+   }
+   const current=passage&&writing.el.querySelector('[data-row="'+CSS.escape(passage.id)+'"]');
+   const y=current?root.scrollY+current.getBoundingClientRect().top-passage.top:top;
+   root.scrollTo(left,y);
+  };
+ }
+ function openFind(restore=findWritingPosition()){
   if(findSheet?.el?.isConnected){findSheet.el.querySelector('[name=q]')?.focus();return findSheet;}
   const body=doc.createElement('div');
   body.innerHTML=`<form class="v2-find" role="search"><div class="v2-find-box">${icon('search')}<input name="q" type="search" autocomplete="off" maxlength="256" aria-label="Find a subject, or words in the Library" placeholder="A subject, or words in the Library"><button class="pri ${coss({variant:'default',size:'sm'})}" type="submit">Find</button></div><p class="v2-find-note">Finds subjects by their names and the exact words in your Library. It cannot answer questions yet.</p><div class="v2-find-out" data-v2-find-out aria-live="polite"></div></form>`;
-  const sheet=P.sheet({title:'Find',body,onClose:()=>{findSheet=null;}});sheet.el.dataset.v2Find='';findSheet=sheet;
-  const form=body.querySelector('form'),out=body.querySelector('[data-v2-find-out]'),input=form.elements.q;let run=0,subjects=null;
+  const sheet=P.sheet({title:'Find',body,onClose:()=>{
+   findSheet=null;
+   if(restore)queueMicrotask(restore);
+  }});sheet.el.dataset.v2Find='';findSheet=sheet;
+  const form=body.querySelector('form'),out=body.querySelector('[data-v2-find-out]'),input=form.elements.q;
+  let run=0,subjectWork=null;
+  const readSubjects=()=>subjectWork||(subjectWork=client.call('subjects.standing',{}).then(r=>
+   (Array.isArray(r?.subjects)?r.subjects:[]).filter(x=>x&&typeof x.id==='string'&&x.id&&!x.archived)
+  ).catch(error=>{subjectWork=null;throw error;}));
   body.addEventListener('click',e=>{if(e.target.closest('a'))sheet.close();});
+  input.addEventListener('input',()=>{run++;out.replaceChildren();});
   form.addEventListener('submit',async e=>{
-   e.preventDefault();const query=input.value.trim();if(!query)return;const mine=++run;
-   out.innerHTML='<p class="v2-find-meta">Looking…</p>';
-   const [subjectsRead,wordsRead]=await Promise.allSettled([
-    subjects?Promise.resolve(subjects):client.call('subjects.standing',{}).then(r=>subjects=(r?.subjects||[]).filter(x=>x&&typeof x.id==='string'&&x.id&&!x.archived)),
-    client.call('concept.sources.search',{query})]);
-   if(mine!==run||!out.isConnected)return;
-   const want=plain(query),named=subjectsRead.status==='fulfilled'?subjectsRead.value.filter(x=>plain(x.title||'').includes(want)).slice(0,8):[];
-   const seen=new Set(),items=wordsRead.status==='fulfilled'?(wordsRead.value?.results||[]).filter(r=>r&&r.sourceId&&!seen.has(r.sourceId)&&seen.add(r.sourceId)).slice(0,8):[];
-   const parts=[];
-   if(named.length)parts.push(`<section><h3>Subjects</h3><ul data-v2-find-subject>${named.map(x=>`<li><a href="${esc(href('subject/:id',{id:x.id}))}">${esc(String(x.title||'').trim()||'Untitled subject')}</a></li>`).join('')}</ul></section>`);
-   if(items.length)parts.push(`<section><h3>In the Library</h3><ul data-v2-find-item>${items.map(r=>`<li><a href="${esc(advanced({section:'library'}))}"><b>${esc(r.title||'Untitled')}</b>${snippet(r)?`<small>${esc(snippet(r))}</small>`:''}</a></li>`).join('')}</ul><p class="v2-find-meta">Opens the Library in Advanced.${wordsRead.value?.truncated?' More of the Library was not looked through.':''}</p></section>`);
-   if(wordsRead.status==='rejected')parts.push(`<p class="v2-find-meta" data-tone="bad">The app could not search the Library. ${esc(wordsRead.reason?.message||'')}</p>`);
-   if(subjectsRead.status==='rejected')parts.push(`<p class="v2-find-meta" data-tone="bad">The app could not read your subjects. ${esc(subjectsRead.reason?.message||'')}</p>`);
-   if(!named.length&&!items.length&&wordsRead.status==='fulfilled'&&subjectsRead.status==='fulfilled')parts.push(`<p class="v2-find-meta">Nothing found for "${esc(query)}".</p>`);
-   out.innerHTML=parts.join('');
+   e.preventDefault();
+   const query=input.value.trim();
+   if(!query)return;
+   const mine=++run,want=plain(query);
+   out.innerHTML='<div></div><div></div><p class="v2-find-meta">Looking…</p>';
+   const [subjects,library,loading]=out.children;
+   const current=()=>mine===run&&out.isConnected;
+   // Render each result group in its own node so a slower lookup cannot move focus in the first group.
+   const draw=(slot,request,render,failure)=>request.then(value=>{
+    const html=render(value);
+    if(current())slot.innerHTML=html;
+    return Boolean(html);
+   },error=>{
+    if(current())slot.innerHTML=`<p class="v2-find-meta" data-tone="bad">${failure} ${esc(error?.message||'')}</p>`;
+    return true;
+   });
+   const visible=await Promise.all([
+    draw(subjects,readSubjects(),list=>{
+     const named=list.filter(x=>plain(x.title||'').includes(want)).slice(0,8);
+     return named.length?`<section><h3>Subjects</h3><ul data-v2-find-subject>${named.map(x=>`<li><a href="${esc(href('subject/:id',{id:x.id}))}">${esc(String(x.title||'').trim()||'Untitled subject')}</a></li>`).join('')}</ul></section>`:'';
+    },'The app could not read your subjects.'),
+    draw(library,client.call('concept.sources.search',{query}),result=>{
+     const seen=new Set();
+     const items=(Array.isArray(result?.results)?result.results:[]).filter(r=>r&&r.sourceId&&!seen.has(r.sourceId)&&seen.add(r.sourceId)).slice(0,8);
+     return items.length?`<section><h3>In the Library</h3><ul data-v2-find-item>${items.map(r=>`<li><a href="${esc(advanced({section:'library'}))}"><b>${esc(r.title||'Untitled')}</b>${snippet(r)?`<small>${esc(snippet(r))}</small>`:''}</a></li>`).join('')}</ul><p class="v2-find-meta">Opens the Library in Advanced.${result.truncated?' More of the Library was not looked through.':''}</p></section>`:'';
+    },'The app could not search the Library.'),
+   ]);
+   if(!current())return;
+   if(visible.some(Boolean))loading.remove();
+   else loading.textContent=`Nothing found for "${query}".`;
   });
-  input.focus();
+  input.focus({preventScroll:true});
   return sheet;
  }
 
@@ -293,12 +346,21 @@
  let startedAt=0;
  function start(){
   if(started)return;started=true;startedAt=Date.now();
+  // The route owns the viewport. Native history restoration can scroll the departing screen
+  // before hashchange, just as Write is about to remember its position.
+  if('scrollRestoration' in root.history)root.history.scrollRestoration='manual';
   const host=doc.getElementById('v3-frame')||doc.body;host.innerHTML=frameMarkup();
   applyTheme();
+  host.addEventListener('pointerdown',e=>{
+   pointerFindPosition=e.target.closest('[data-v2-ask]')?findWritingPosition():null;
+  });
+  host.addEventListener('pointercancel',()=>{pointerFindPosition=null;});
   host.addEventListener('click',e=>{
+   const restore=e.detail&&pointerFindPosition||undefined;
+   pointerFindPosition=null;
    if(e.target.closest('[data-v2-theme]'))return toggleTheme();
    if(e.target.closest('[data-v2-capture]'))return captureHere();
-   if(e.target.closest('[data-v2-ask]'))return openFind();
+   if(e.target.closest('[data-v2-ask]'))return openFind(restore);
    if(e.target.closest('[data-v2-desk-more]'))return deskSheet();
    if(e.target.closest('[data-v2-skip]')){e.preventDefault();main()?.focus();}
   });

@@ -112,6 +112,48 @@
 }
 
 @layer graphite-controls {
+ @media(max-width:600px), (min-width:801px) and (max-width:960px){
+  #workspace>#combined-piece-frame.cp-top{
+   display:flex !important;
+   flex-wrap:wrap;
+   align-items:center;
+   gap:var(--s1) !important;
+  }
+  #workspace>#combined-piece-frame.cp-top>.cp-tool{order:0;flex:none;}
+  #workspace>#combined-piece-frame.cp-top>.cp-subject{
+   order:0;
+   flex:1 1 max-content !important;
+   min-width:0;
+   overflow:hidden;
+   text-overflow:ellipsis;
+   white-space:nowrap;
+  }
+  #workspace>#combined-piece-frame.cp-top>span.cp-saved{order:0;flex:none;}
+  #workspace>#combined-piece-frame.cp-top>.cp-tabs{
+   order:1 !important;
+   flex:0 1 auto !important;
+   min-width:0;
+   max-width:100% !important;
+   flex-wrap:wrap !important;
+   justify-content:start !important;
+   contain:none !important;
+  }
+  #workspace>#combined-piece-frame.cp-top>:is(.cp-modes,.cp-checks,button.cp-saved,.cp-main-tool,.cp-more,.cp-status){
+   order:2 !important;
+   flex:none !important;
+  }
+  #workspace>#combined-piece-frame.cp-top :is(.cp-tabs button,.cp-modes button,.cp-checks button,.cp-main-tool,.cp-more){
+   min-width:var(--h-touch);
+   padding-inline:var(--s1) !important;
+   white-space:nowrap !important;
+   overflow-wrap:normal;
+  }
+  #workspace>#combined-piece-frame.cp-top .cp-tabs button{flex:none;}
+  #workspace>#combined-piece-frame.cp-top>.cp-status{flex-basis:100% !important;}
+ }
+}
+
+@layer graphite-controls {
  /* A verified piece frame owns its modes; never resurrect the global fallback. */
  body.combined-piece-on #c3-tabstrip.wbf-top>.combined-piece-switch{display:none !important;}
 }
