@@ -1,6 +1,6 @@
 # The idea board: AR Create's landing home (plan, 19 December 2026)
 
-Status: **design agreed in direction, not built.** Adrian chose to resume this work in Codex. Everything decided so far
+Status: **design agreed in direction, not built.** Start page for Codex: `design/2026-12-idea-board/HANDOFF.md` (his words, renders, first step); this page is the plan of record. Adrian chose to resume this work in Codex. Everything decided so far
 is on this page; the pictures and mockups are in `design/2026-12-idea-board/`. Branch: `claude/project-thread-6ie6rf`.
 
 ## What Adrian asked for
@@ -92,8 +92,8 @@ as its own vault. The existing vault and i64 OS stay untouched until it proves i
 copies and agents are read-only there; the i64 OS vault router already stamps front matter (one writer only); Atelier
 expects Git; it is early.
 Open: one vocabulary must win (i64 OS temples/rooms/pillars, AR Create subjects/pieces, Atelier types); the ontology
-above is proposed as the shared list. A read-only trial of Atelier on the i64 OS directions folder was offered and not
-yet run.
+above is proposed as the shared list. First step, before the knowledge folder: a read-only trial of Atelier on a copy of the i64 OS directions
+folder (see HANDOFF.md). Not yet run.
 
 ## Decisions made in the thread (not contested yet)
 

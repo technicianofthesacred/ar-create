@@ -40,11 +40,18 @@ He asked how Atelier fits as a foundation under everything, alongside i64os.
 - Two catches: (1) AR Create's own records are private JSON in the home, never in git, so Atelier cannot see them without a declared export; (2) three vocabularies would name the same things (i64os temples, rooms, pillars; AR Create subjects and pieces; Atelier types), and one has to win.
 - Worth borrowing whatever is decided: named links on every idea (part of a series, grew from a recording, became a carousel) so the canvas lines are real; an audience field that blocks export, extending the consent desk; bounded context for agents.
 
-## Decided: option A, the read-only trial (next step)
+## Decided: option A, a separate knowledge folder first
 
-Run Atelier read-only on the i64os directions folder (`i64os/substrate/directions/`, git and markdown, each file already lists `related_directions`). Change nothing in the repo: copy the folder to a temp directory, add `kg:` headers there, then `atelier workspace status`, `graph` and `project`. Report the graph it builds and whether its checks catch a real broken link or contradiction. About 30 minutes.
+On the decision card Adrian chose option A: Atelier starts on a separate Git knowledge folder that AR Create writes ideas,
+links and sources into as Markdown with `kg:` headers. The vault and i64os stay untouched until it proves itself. The
+full ontology (types, links, the `ideas.graph` read, zoom levels, actions) and the build order are in
+`docs/plans/2026-12-19-idea-board.md`, which is the plan of record.
 
-After that, map the idea board's types and links onto AR Create's existing records (subject, Library source, kept line, piece, research topic) as one page, before building anything.
+First step, safe and read-only: run Atelier on the i64os directions folder (`i64os/substrate/directions/`, git and
+markdown, each file already lists `related_directions`). Change nothing in that repo: copy the folder to a temp
+directory, add `kg:` headers there, then `atelier workspace status`, `graph` and `project`. Report the graph it builds
+and whether its checks catch a real broken link or contradiction. About 30 minutes. Then build the knowledge folder
+export and the graph read, in the plan's order.
 
 ## Rules for whoever continues
 
