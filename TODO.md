@@ -12,6 +12,10 @@ Reconciled 10 November 2026; installed release refreshed 13 November 2026 (versi
 
 - [ ] Finish the approved 19 November writing-opening and Magazine formatting installation through its existing publisher, then measure and verify the real article. The candidate avoids full capture validation for navigation and restores existing manuscript formatting in v3 Write and Read. See [repair evidence](docs/status/WRITING-OPENING-2026-11-19.md).
 
+## In progress: the idea board (resume here)
+
+The idea board is becoming AR Create's first screen: an infinite canvas of Adrian's tea and art ideas, linked to the voice notes, transcripts, photos, clips and pieces that feed them. Direction, ontology and the Atelier decision were settled on 19 December 2026; nothing on screen is built yet. **Any agent continuing it starts at [the handoff](design/2026-12-idea-board/HANDOFF.md)**, then [the plan of record](docs/plans/2026-12-19-idea-board.md) and the 19 December entry in [THINKING](THINKING.md). First step: the read-only Atelier trial in the handoff; then the build order in the plan, with Adrian's plan and visual approvals as usual.
+
 ## Agent work, ready to pick up
 
 Except the Magazine check, each of these runs in a fresh worktree against `npm run demo` without asking. Check the result by eye in the demo and include screenshots in the report. The Magazine check reads real records through the installed CLI: take a lease on any record you write.
