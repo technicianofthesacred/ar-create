@@ -1,0 +1,28 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="base.css"><link rel="stylesheet" href="canvas.css"><script src="data.js"></script><style>
+.dim{position:absolute;inset:0;background:rgba(241,238,230,.75);z-index:2;backdrop-filter:blur(3px)}
+.ghost{position:absolute;width:200px;height:130px;border-radius:12px;background-size:cover;opacity:.6;z-index:1}
+.sheet{position:absolute;left:120px;right:120px;top:84px;bottom:40px;z-index:4;background:var(--paper);border:1px solid var(--hair);border-radius:20px;box-shadow:0 30px 80px rgba(40,36,20,.18);display:grid;grid-template-columns:1.1fr 1fr;gap:40px;padding:34px}
+.photos{display:grid;grid-template-columns:2fr 1fr;grid-template-rows:1fr 1fr 110px;gap:10px}.photos div{border-radius:10px;background-size:cover}.photos div:first-child{grid-row:span 2}
+.photos .strip{grid-column:span 2;display:flex;gap:8px}.photos .strip i{flex:1;border-radius:8px;background-size:cover}
+.k{font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--tea);font-weight:600}
+h1{font:500 46px/1.05 Lora,serif;margin:10px 0 4px}.ang{font:italic 19px Lora,serif;color:var(--quiet)}
+.said{border-left:3px solid var(--tea);padding:4px 0 4px 16px;margin:20px 0;font:18px/1.5 Lora,serif}.said small{display:block;font:12px 'Plus Jakarta Sans';color:var(--faint);margin-top:4px}
+.h{font:600 12px 'Plus Jakarta Sans';letter-spacing:.1em;text-transform:uppercase;color:var(--quiet);margin:18px 0 8px}
+.lk{display:flex;gap:8px;flex-wrap:wrap}.lk span{font-size:12.5px;border:1px solid var(--hair);border-radius:8px;padding:6px 10px;background:#faf8f2;display:flex;gap:6px;align-items:center}.lk span i{width:8px;height:8px;border-radius:50%;background:var(--tea)}
+.make{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.make span{border:1px solid var(--edge);border-radius:12px;padding:12px;font-size:13px}.make span b{font:500 16px Lora,serif;display:block}.make span.p{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.dec{display:flex;gap:10px;margin-top:20px}.dec .pill{height:38px;padding:0 18px;font-size:14px}
+.close{position:absolute;right:20px;top:16px;font-size:13px;color:var(--quiet)}
+</style></head><body><script>document.write(band())</script>
+<div class="cv">
+<div class="ghost" style="left:60px;top:200px;background-image:url(img/water.jpg)"></div><div class="ghost" style="left:1200px;top:600px;background-image:url(img/social.jpg)"></div><div class="ghost" style="left:1180px;top:180px;background-image:url(img/deer.jpg)"></div>
+<div class="dim"></div>
+<div class="tools"><div class="lens"><span class="on">Canvas</span><span>Lanes</span><span>Journey</span></div><span class="crumb">All ideas › Tea › <b>Macau tea awards</b></span><div class="say">Say more about this idea<span class="mic"></span></div></div>
+<div class="sheet"><span class="close">Zoom back out ⤢</span>
+<div class="photos"><div style="background-image:url(img/hall.jpg)"></div><div style="background-image:url(img/liquor.jpg)"></div><div style="background-image:url(img/social.jpg)"></div><div class="strip"><i style="background-image:url(img/cake.jpg)"></i><i style="background-image:url(img/leaf.jpg)"></i><i style="background-image:url(img/cup.jpg)"></i><i style="background-image:url(img/ember.jpg)"></i><i style="background:#e9e4d8;display:grid;place-items:center;font-size:12px;color:var(--quiet);font-style:normal">+ 7</i></div></div>
+<div><span class="k">Tea · waiting for you</span><h1>Macau tea awards</h1><p class="ang">My night at the first awards</p>
+<p class="said">The room went quiet when they poured the winner.<small>Your voice note, 19 Dec, at 0:42 · read the whole transcript</small></p>
+<div class="h">Linked on the canvas</div><div class="lk"><span><i></i>Social or meditative tea</span><span><i></i>Old versus new tea</span><span><i style="background:var(--art)"></i>The deer in the wheel</span><span>+ Link to…</span></div>
+<div class="h">Feeding it</div><div class="lk"><span>2 voice notes</span><span>2 transcripts</span><span>14 photos</span><span>3 clips</span><span>1 conversation</span></div>
+<div class="h">Make it into</div><div class="make"><span class="p"><b>Article</b>for Teajia</span><span><b>Carousel</b>from 14 photos</span><span><b>Video</b>from 3 clips</span><span><b>Art piece</b></span></div>
+<div class="dec"><span class="pill on">Keep it</span><span class="pill">Not now</span><span class="pill">Let it go</span></div></div></div>
+</div></body></html>
