@@ -30,6 +30,7 @@ Except the Magazine check, each of these runs in a fresh worktree against `npm r
 - [ ] Measure transcript correction accuracy on one small example before adding an extra grading pass. (C03/C04, S02)
 - [x] Refresh the dependency audit and verify web article extraction with the patched Readability 0.6.0. Runtime, MCP SDK and UI kit reported zero production findings after the update. (C04/C06)
 
+- [ ] Bring the old tests beside the code into the suite. About a hundred `*.test.mjs` files under `public/document-study/` and `runtime/` never run, because `npm test` and CI read only `tests/*.test.mjs`. On 16 December 2026, 1,057 of their 1,074 checks passed and 16 failed in 9 files. Fix or retire each failing check, then add the files to the suite (or move them into `tests/`). See [Where things live](docs/STRUCTURE.md#tests-beside-the-code).
 - [ ] Teajia link, screen (C04/C05): show in AR Create what Claude threads kept and what was offered to Teajia, with a Check Teajia button beside Check the phone. The service, CLI and tests are built ([TEAJIA-LINK](docs/TEAJIA-LINK.md)); the screen needs Adrian's plan and visual approval.
 
 ## Needs Adrian, or its own agreed scope

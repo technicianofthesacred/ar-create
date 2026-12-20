@@ -18,9 +18,9 @@ function fakeLibrary(){
  };
 }
 
-async function setup(t,{entries,key=KEY,keepDoor,acceptsArFields}={}){
+async function setup(t,{entries,key=KEY,keepDoor,acceptsArFields,acceptsWisdomClaims}={}){
  const dir=fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(),'ar-teajia-')));
- const teajia=await startTeajia({entries,keepDoor,acceptsArFields});
+ const teajia=await startTeajia({entries,keepDoor,acceptsArFields,acceptsWisdomClaims});
  const local=fakeLibrary();
  const link=createTeajiaLink({dataDir:dir,readKey:async()=>({key}),local,baseUrl:teajia.origin,now:()=>Date.parse('2026-12-16T05:00:00Z')});
  t.after(async()=>{await teajia.close();fs.rmSync(dir,{recursive:true,force:true});});
@@ -167,4 +167,32 @@ test('his words on a tea go to his own tasting journal there, only if they are h
  assert.equal(done.teajia.journal_entry_id,'j-3');
  const sent=f.teajia.seen.confirms.find(c=>c.name==='offer_tea_note').args;
  assert.equal(sent.product_id,'p-7');assert.equal(sent.ar_source_id,id);
+});
+
+test('a reviewed article offers claim references without sending the unselected source text', async t => {
+  const f = await setup(t, { acceptsWisdomClaims: true });
+  const text = 'One reviewed sentence.';
+  const privateLine = 'This other sentence stays in the private Library.';
+  const source = await f.local.importFile({ name: 'Source.md', bytes: Buffer.from(text + '\n' + privateLine) });
+  const citation = { block_index: 0, claim_id: 'menghai-county:mengsong-naka', rev_used: 2, use_kind: 'prose' };
+  const offer = { operationId: randomUUID(), kind: 'article', sourceId: source.id, title: 'Mengsong', blocks: [{ type: 'paragraph', text }] };
+  await assert.rejects(f.link.offer({ ...offer, wisdomClaimUses: [{ ...citation, quote: privateLine }] }), /unexpected field/i);
+  await assert.rejects(f.link.offer({ ...offer, wisdomClaimUses: [{ ...citation, block_index: 1 }] }), /existing body block/i);
+  assert.equal(f.teajia.seen.calls.length, 0);
+  assert.equal((await f.link.offer({ ...offer, wisdomClaimUses: [citation] })).phase, 'offered');
+  const sent = f.teajia.seen.confirms.find(call => call.name === 'create_article_draft').args;
+  assert.deepEqual(sent.wisdom_claim_uses, [citation]);
+  assert.deepEqual(sent.body, offer.blocks);
+  assert.equal(JSON.stringify(sent).includes(privateLine), false);
+});
+
+test('a connector without claim support refuses the cited offer before creating a draft', async t => {
+  const f = await setup(t);
+  const text = 'One reviewed sentence.';
+  const source = await f.local.importFile({ name: 'Source.md', bytes: Buffer.from(text) });
+  const offer = { operationId: randomUUID(), kind: 'article', sourceId: source.id, title: 'Mengsong', blocks: [{ type: 'paragraph', text }] };
+  await assert.rejects(f.link.offer({ ...offer, wisdomClaimUses: [{ block_index: 0, claim_id: 'menghai-county:mengsong-naka', rev_used: 2, use_kind: 'prose' }] }), /cannot receive Wisdom claim references/i);
+  assert.equal(f.teajia.seen.calls.length, 0);
+  assert.equal((await f.link.offer(offer)).phase, 'offered');
+  assert.equal('wisdom_claim_uses' in f.teajia.seen.confirms[0].args, false);
 });
