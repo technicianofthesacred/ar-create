@@ -6,7 +6,7 @@ import vm from 'node:vm';
 import {createRequire} from 'node:module';
 import {syntheticHome} from '../scripts/demo.mjs';
 import {createServer} from '../runtime/server.mjs';
-import {fillDemo} from '../scripts/demo-fill.mjs';
+import {writingArticle} from './helpers/writing-article.mjs';
 
 // Version two's Write: the pure steps that turn his words into the operations study-draft.save takes, the screen in a
 // page, and the same commands against the real in-process server (a save with the revision he read, a stale save, an
@@ -344,19 +344,15 @@ after(async()=>{if(world)await world.catch(()=>{});await closeWorld?.();});
 const until=async(check,ms=20000)=>{const end=Date.now()+ms;for(;;){const v=await check();if(v)return v;if(Date.now()>end)throw new Error("timed out");await settle(25);}};
 const getJSON=async(base,p)=>(await fetch(base+p)).json();
 const seededSubjects=new Map();
-async function subjectOf(base,slug){
- if(!seededSubjects.has(slug))seededSubjects.set(slug,fillDemo(base,{
-  only:[slug],fetch:(url,options)=>fetch(url,{...options,signal:AbortSignal.timeout(20000)}),
- }));
- await seededSubjects.get(slug);
- const st=await getJSON(base,'/api/subject/standing?parentStudyId=demo-'+slug);
- return {id:'demo-'+slug,binding:st.facts.bindingId,piece:st.forms.find(f=>f.kind==='article').id,title:st.title};
+function subjectOf(base,slug){
+ if(!seededSubjects.has(slug))seededSubjects.set(slug,writingArticle(base,slug));
+ return seededSubjects.get(slug);
 }
 const draftOf=(base,sub)=>getJSON(base,`/api/study-draft/read?bindingId=${sub.binding}&parentStudyId=${sub.id}`);
 const wordsOf=d=>d.projection.filter(r=>r.safe!==false||r.words).map(r=>r.words);
 
 /** The real page on the real server. slowSave holds the save's answer back so he can keep typing while it is in flight. */
-async function livePage(base,sub,{search='',slowSave=0,beforeSave=null,delay=null,seed=null}={}){
+async function livePage(base,sub,{search='',slowSave=0,beforeSave=null,afterSave=null,delay=null,seed=null}={}){
  const html=read('public/v2/index.html');
  const dom=new JSDOM(html.replace(/<script[^>]*><\/script>/g,''),{url:base+'/v2/index.html'+search+'#/write/'+sub.id+'?piece='+sub.piece,runScripts:'outside-only',pretendToBeVisual:true});
  const w=dom.window,calls=[],sources=[];windows.push(w);
@@ -370,6 +366,7 @@ async function livePage(base,sub,{search='',slowSave=0,beforeSave=null,delay=nul
   if(beforeSave&&isSave)await beforeSave();// held back before it reaches the server
   const r=await fetch(base+u.pathname+u.search,{method,headers:{...options.headers,...(method!=='GET'?{Origin:base}:{})},body:options.body});
   const text=await r.text();entry.status=r.status;
+  if(afterSave&&isSave)await afterSave();
   if(slowSave&&isSave)await settle(slowSave);// the server has it; the answer is held back
   const extra=delay?delay(u.pathname,method):0;if(extra)await settle(extra);
   entry.answered=Date.now();
@@ -528,12 +525,16 @@ const longRows=doc=>[...doc.querySelectorAll('textarea.wr-ed')].filter(t=>t.valu
 
 test('real server: reload while a new paragraph is being saved keeps every word, once, with no refused save',{timeout:120000},async()=>{
  const {base}=await theWorld(),sub=await subjectOf(base,'shade-and-patience');
- const a=await livePage(base,sub,{slowSave:3000});
+ const {promise:saveResponse,resolve:release}=Promise.withResolvers();
+ const a=await livePage(base,sub,{afterSave:()=>saveResponse});
  const tail=[...a.doc.querySelectorAll('textarea.wr-ed')].at(-1),first='A closing paragraph written for the reload test';
- type(a.w,tail,first);blur(a.w,tail);await savedOnServer(a);// the server has it; the answer is on its way
- type(a.w,tail,first+', and these words were typed during that save');
- assert.ok(key(a.w,sub.binding)?.sent?.length,'what is in flight is kept with his words');
- const b=await reload(a,base,sub);
+ let b;
+ try{
+  type(a.w,tail,first);blur(a.w,tail);await savedOnServer(a);// the server has it; the answer is still held
+  type(a.w,tail,first+', and these words were typed during that save');
+  assert.ok(key(a.w,sub.binding)?.sent?.length,'what is in flight is kept with his words');
+  b=await reload(a,base,sub);
+ }finally{release();}
  const server=await agree(b,base,sub);
  assert.equal(server.filter(x=>x.startsWith(first)).length,1,'once, not twice');
  assert.equal(server.at(-1),first+', and these words were typed during that save');

@@ -17,7 +17,7 @@ import vm from 'node:vm';
 import {createRequire} from 'node:module';
 import {syntheticHome} from '../scripts/demo.mjs';
 import {createServer} from '../runtime/server.mjs';
-import {fillDemo} from '../scripts/demo-fill.mjs';
+import {writingArticle} from './helpers/writing-article.mjs';
 
 const require=createRequire(new URL('../runtime/package.json',import.meta.url)),{JSDOM}=require('jsdom');
 const repo=path.resolve(import.meta.dirname,'..');
@@ -51,13 +51,9 @@ function theWorld(){
 after(async()=>{for(const w of windows)try{w.close();}catch{}if(world)await world.catch(()=>{});await closeWorld?.();});
 const getJSON=async(base,p,headers={})=>(await fetch(base+p,{headers})).json();
 const seededSubjects=new Map();
-async function subjectOf(base,slug){
- if(!seededSubjects.has(slug))seededSubjects.set(slug,fillDemo(base,{
-  only:[slug],fetch:(url,options)=>fetch(url,{...options,signal:AbortSignal.timeout(20000)}),
- }));
- await seededSubjects.get(slug);
- const st=await getJSON(base,'/api/subject/standing?parentStudyId=demo-'+slug);
- return {id:'demo-'+slug,binding:st.facts.bindingId,piece:st.forms.find(f=>f.kind==='article').id};
+function subjectOf(base,slug){
+ if(!seededSubjects.has(slug))seededSubjects.set(slug,writingArticle(base,slug));
+ return seededSubjects.get(slug);
 }
 const draftOf=(base,sub)=>getJSON(base,`/api/study-draft/read?bindingId=${sub.binding}&parentStudyId=${sub.id}`);
 const wordsOf=d=>d.projection.filter(r=>r.safe!==false||r.words).map(r=>r.words);
