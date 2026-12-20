@@ -1,0 +1,25 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="base.css"><script src="data.js"></script><style>
+main{padding:32px 40px}
+.hd{display:flex;align-items:center;gap:24px;margin-bottom:24px}.hd h1{font:500 30px Lora,serif}.hd .say{margin-left:auto;width:460px}
+.lanes{display:grid;grid-template-columns:repeat(4,1fr);gap:18px}
+.lane{background:rgba(255,255,255,.45);border-radius:14px;padding:14px;min-height:820px}
+.lane h2{font:600 13px 'Plus Jakarta Sans';letter-spacing:.08em;text-transform:uppercase;color:var(--quiet);display:flex;justify-content:space-between;margin:4px 6px 14px}
+.c{background:var(--paper);border-radius:10px;border:1px solid var(--hair);margin-bottom:12px;overflow:hidden;border-left:4px solid var(--tea)}
+.c.art{border-left-color:var(--art)}.c .ph{height:86px}.c .b{padding:12px 14px}
+.c b{font:500 17px Lora,serif}.c p{font-size:12.5px;color:var(--quiet);margin-top:3px}.c .l{display:flex;gap:8px;font-size:11px;color:var(--faint);margin-top:8px}
+.c .fm{display:flex;gap:6px;margin-top:10px}.c .fm span{font-size:11px;border-radius:6px;padding:3px 8px;background:var(--tea-soft);color:var(--tea)}
+.strand{border:1px dashed var(--tea);border-radius:12px;padding:8px;margin-bottom:12px}.strand small{display:block;font-size:11.5px;color:var(--tea);margin:2px 4px 8px;font-weight:600}
+.strand .c{margin-bottom:6px}.strand .c .ph{display:none}
+.ghost{border:2px dashed var(--edge);border-radius:10px;height:120px;display:grid;place-items:center;color:var(--faint);font-size:13px}
+.drag{transform:rotate(-2.5deg) translate(30px,-10px);box-shadow:0 20px 40px rgba(0,0,0,.18)}
+.w{font-size:11px;color:var(--accent);font-weight:600;display:flex;gap:6px;align-items:center;margin-bottom:6px}
+</style></head><body><script>document.write(band())</script><main>
+<div class="hd"><h1>Ideas in motion</h1><span class="pill on">Tea and Art</span><span class="pill">Tea</span><span class="pill">Art</span><div class="say">Say an idea<span class="mic"></span></div></div>
+<div class="lanes"><div class="lane" id="l0"><h2>Idea <span>7</span></h2></div><div class="lane" id="l1"><h2>Drafting <span>1</span></h2></div><div class="lane" id="l2"><h2>Made <span>1</span></h2></div><div class="lane" id="l3"><h2>Posted <span>1</span></h2></div></div>
+</main><script>
+const fm={Drafting:['Article'],Made:['Video','Carousel'],Posted:['Article','Carousel']};
+const c=(i,x='')=>`<div class="c ${i.s} ${x}"><div class="ph" style="background-image:${img(i.img)}"></div><div class="b">${i.wait?'<div class="w"><i class="dot" style="background:var(--accent)"></i>Waiting for you</div>':''}<b>${i.series?i.part+'. ':''}${i.t}</b><p>${i.a}</p><div class="l">${links(i)}</div>${fm[i.st]?'<div class="fm">'+fm[i.st].map(f=>'<span>'+f+'</span>').join('')+'</div>':''}</div></div>`;
+const L=['Idea','Drafting','Made','Posted'];
+const solo=IDEAS.filter(i=>!i.series);
+L.forEach((s,k)=>{let h=solo.filter(i=>i.st===s&&i.t!=='Storage and palates').map(i=>c(i)).join('');if(k==0)h+='<div class="strand"><small>Water series · 4 parts move together</small>'+IDEAS.filter(i=>i.series).map(i=>c(i)).join('')+'</div>';if(k==1)h+=c(IDEAS[1],'drag')+'<div class="ghost">Drop to start drafting</div>';document.querySelector('#l'+k).insertAdjacentHTML('beforeend',h)});
+</script></body></html>

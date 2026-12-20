@@ -1,0 +1,28 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="base.css"><script src="data.js"></script><style>
+body{background:#d9d2c3 url() }
+.wall{position:relative;height:1000px;background:radial-gradient(ellipse at 30% 20%,#e6dfcf,#cfc6b3 70%);overflow:hidden}
+.wall:before{content:'';position:absolute;inset:0;background-image:repeating-linear-gradient(0deg,rgba(0,0,0,.015) 0 2px,transparent 2px 5px),repeating-linear-gradient(90deg,rgba(0,0,0,.015) 0 2px,transparent 2px 6px)}
+.hd{position:absolute;left:56px;top:40px}.hd h1{font:500 40px Lora,serif}.hd p{color:#5a5246;margin-top:6px}
+.hd .say{width:460px;margin-top:18px;background:#fffdf7}
+.pin{position:absolute;width:212px;background:#fffdf6;padding:10px 10px 16px;box-shadow:0 10px 22px rgba(60,45,20,.22),0 1px 2px rgba(0,0,0,.1)}
+.pin .ph{height:150px}.pin b{font:500 19px/1.2 Lora,serif;display:block;margin-top:12px}.pin p{font:italic 14px Lora,serif;color:#6a6154;margin-top:4px}
+.pin .l{display:flex;gap:8px;font-size:11px;color:#9a9182;margin-top:8px}
+.pin:after{content:'';position:absolute;top:-8px;left:50%;width:16px;height:16px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#e46a4a,#8f2a16);box-shadow:0 3px 4px rgba(0,0,0,.3)}
+.pin.art:after{background:radial-gradient(circle at 35% 35%,#f1c46a,#9b6a18)}
+.note{position:absolute;width:200px;padding:16px;background:#f6e9a8;font:16px/1.35 Lora,serif;color:#4a4228;box-shadow:0 8px 16px rgba(60,45,20,.18)}
+.tag{position:absolute;font:600 13px 'Plus Jakarta Sans';letter-spacing:.14em;text-transform:uppercase;color:#6a604e}
+svg{position:absolute;inset:0}
+.seal{position:absolute;top:18px;right:18px;background:#7a5a30;color:#fff;font-size:11px;border-radius:999px;padding:3px 9px}
+</style></head><body><script>document.write(band())</script>
+<div class="wall"><svg width="1440" height="1000"><g stroke="#a3322a" stroke-width="1.5" fill="none" opacity=".75"><path d="M586 268 C640 300 700 290 816 256"/><path d="M816 256 C880 290 930 290 1046 268"/><path d="M1046 268 C1100 290 1160 280 1276 260"/><path d="M875 612 C 870 500 840 400 816 256"/><path d="M635 598 C 760 480 960 420 1046 268"/><path d="M155 602 C 400 520 900 560 1320 652"/></g></svg>
+<div class="hd"><h1>The studio wall</h1><p>Ten ideas pinned. Red thread marks what belongs together.</p><div class="say">Pin an idea, typed or spoken<span class="mic"></span></div></div>
+<span class="tag" style="left:480px;top:226px">Water, in four parts</span>
+<span class="tag" style="left:70px;top:566px">Tea</span>
+<span class="tag" style="left:1230px;top:620px">Art</span>
+<div id="pins"></div>
+<div class="note" style="left:1150px;top:40px;transform:rotate(3deg)">“Before the leaf, there is the water.” <small style="display:block;font:12px 'Plus Jakarta Sans';color:#7a6f45;margin-top:8px">Voice note, 19 Dec, 0:42</small></div>
+</div><script>
+const P=[[480,262,-2],[710,250,2],[940,262,-1.5],[1170,254,1.5],[50,600,-3],[290,610,2],[530,596,-1],[770,612,2.5],[1010,600,-2],[1215,650,2.5]];
+const order=[3,4,5,6,0,1,2,7,8,9];
+document.querySelector('#pins').innerHTML=order.map((k,n)=>{const i=IDEAS[k],[x,y,r]=P[n];return `<div class="pin ${i.s}" style="left:${x}px;top:${y}px;transform:rotate(${r}deg)">${i.wait?'<span class="seal">Waiting</span>':''}<div class="ph" style="background-image:${img(i.img)}"></div><b>${i.series?i.part+'. ':''}${i.t}</b><p>${i.a}</p><div class="l">${links(i)}</div></div>`}).join('');
+</script></body></html>

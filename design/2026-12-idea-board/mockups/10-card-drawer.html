@@ -1,0 +1,27 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="base.css"><script src="data.js"></script><style>
+body{background:#e9e4d8}
+main{padding:40px 64px;display:grid;grid-template-columns:330px 1fr;gap:48px}
+.side h1{font:500 36px Lora,serif}.side p{color:var(--quiet);margin:8px 0 22px;line-height:1.5}.side .say{margin-bottom:28px}
+.tabs{display:grid;gap:8px}.tab{display:flex;justify-content:space-between;padding:12px 16px;border-radius:10px;font-size:14px;background:rgba(255,255,255,.4)}.tab.on{background:var(--paper);box-shadow:0 2px 6px rgba(0,0,0,.05);font-weight:600}
+.drawer{position:relative}
+.dw{background:linear-gradient(#c9b79a,#b8a382);border-radius:16px;padding:26px 26px 0;box-shadow:inset 0 2px 0 rgba(255,255,255,.4),0 30px 50px rgba(80,60,30,.2)}
+.stack{position:relative;height:350px}
+.card{position:absolute;left:0;right:0;height:80px;background:#fbf8ef;border-radius:8px 8px 0 0;box-shadow:0 -2px 6px rgba(60,40,10,.12);padding:14px 20px;background-image:repeating-linear-gradient(transparent 0 31px,#d9e3ea 31px 32px);background-position:0 46px}
+.card .tb{position:absolute;top:10px;height:22px;padding:0 12px;border-radius:999px;font-size:12px;display:flex;align-items:center;font-weight:600;color:#fff}
+.card b{font:500 20px Lora,serif}.card small{color:var(--quiet);margin-left:10px}
+.front{position:relative;background:#fffdf6;border-radius:12px;padding:30px 34px;margin-top:-30px;box-shadow:0 18px 40px rgba(60,40,10,.18);display:grid;grid-template-columns:1fr 300px;gap:30px;background-image:repeating-linear-gradient(transparent 0 33px,#dde6ec 33px 34px);background-position:0 92px}
+.front h2{font:500 38px Lora,serif;line-height:1.1}.front .a{font:italic 19px Lora,serif;color:var(--quiet);margin:6px 0 20px}
+.front .q{font:19px/34px Lora,serif}.front .q small{display:block;font:12px 'Plus Jakarta Sans';color:var(--faint)}
+.front .ph{height:200px;border-radius:6px;background-size:cover;transform:rotate(2deg);box-shadow:0 8px 18px rgba(0,0,0,.15);border:6px solid #fff}
+.front .ph2{height:120px;border-radius:6px;background-size:cover;transform:rotate(-3deg) translate(-20px,-14px);box-shadow:0 8px 18px rgba(0,0,0,.15);border:6px solid #fff;width:180px}
+.front .bt{display:flex;gap:8px;margin-top:20px}.front .bt span{border:1px solid var(--edge);border-radius:999px;padding:7px 14px;font-size:13px;background:#fff}.front .bt span.p{background:var(--ink);color:#fff;border-color:var(--ink)}
+.stamp{position:absolute;right:370px;top:30px;background:#fffdf6;border:2px solid var(--accent);color:var(--accent);border-radius:6px;padding:4px 10px;font:700 12px 'Plus Jakarta Sans';letter-spacing:.12em;transform:rotate(6deg);text-transform:uppercase}
+</style></head><body><script>document.write(band())</script><main>
+<div class="side"><h1>The idea drawer</h1><p>Every idea is a card. Pull one forward to work on it; the rest wait behind, filed by stream and stage.</p><div class="say">Write a new card<span class="mic"></span></div>
+<div class="tabs"><span class="tab on">All cards <span>10</span></span><span class="tab">Tea <span>9</span></span><span class="tab">Art <span>1</span></span><span class="tab">Waiting for you <span>3</span></span><span class="tab">Water series <span>4</span></span><span class="tab">Drafting <span>1</span></span><span class="tab">Made and posted <span>2</span></span></div></div>
+<div class="drawer"><div class="dw"><div class="stack" id="st"></div></div>
+<div class="front"><span class="stamp">Waiting for you</span><div><h2>Macau tea awards</h2><p class="a">My night at the first awards</p><div class="q">The room went quiet when they poured the winner.<small>Voice note, 19 Dec, 0:42</small>Two voice notes, fourteen photographs and three clips are filed with this card.</div><div class="bt"><span class="p">Keep</span><span>Start an article</span><span>Carousel</span><span>Video</span></div></div><div><div class="ph" style="background-image:url(img/hall.jpg)"></div><div class="ph2" style="background-image:url(img/liquor.jpg)"></div></div></div></div>
+</main><script>
+const cards=IDEAS.slice(1);
+document.getElementById('st').innerHTML=cards.map((i,k)=>`<div class="card" style="top:${k*36}px"><span class="tb" style="right:20px;background:${i.s=='tea'?'var(--tea)':'var(--art)'}">${i.series?'Water '+i.part:i.st}</span><b>${i.t}</b><small>${i.a}</small></div>`).join('');
+</script></body></html>
