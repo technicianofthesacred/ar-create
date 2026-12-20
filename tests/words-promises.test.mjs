@@ -107,14 +107,13 @@ const FRONTS=[
 ];
 
 /** The real page of one front on the real server. dev shares a store and locks with other tabs; down cuts the connection. */
-async function livePage(front,base,sub,{search='',dev=null,owner='tab',seed=null,tabName='',session=null}={}){
+async function livePage(front,base,sub,{search='',dev=null,owner='tab',tabName='',session=null}={}){
  const html=read(`public/${front.dir}/index.html`);
  const dom=new JSDOM(html.replace(/<script[^>]*><\/script>/g,''),{url:base+`/${front.dir}/index.html`+search+'#/write/'+sub.id+'?piece='+sub.piece,runScripts:'outside-only',pretendToBeVisual:true});
  const w=dom.window,calls=[];windows.push(w);
  w.name=tabName;
  if(session)for(const [k,v] of Object.entries(session))w.sessionStorage.setItem(k,v);
  if(dev){Object.defineProperty(w,'localStorage',{configurable:true,get:()=>dev.storage});Object.defineProperty(w.navigator,'locks',{configurable:true,get:()=>dev.locks(owner)});}
- if(seed)for(const [k,v] of Object.entries(seed))w.localStorage.setItem(k,v);
  w.EventSource=class{addEventListener(){}close(){}};
  w.CSS={escape:v=>String(v).replace(/["\\]/g,'\\$&')};
  w.HTMLDialogElement.prototype.showModal||=function(){this.setAttribute('open','');};w.HTMLDialogElement.prototype.close||=function(){this.removeAttribute('open');};
@@ -145,7 +144,8 @@ for(const front of FRONTS){
 
 test(`${front.name}: unsaved words survive a failed save, a crash and a reload, and are then saved once`,{timeout:120000},async()=>{
  const {base}=await theWorld(),sub=await subjectOf(base,front.dir==='v2'?'straw-over-the-rows':'the-first-cup');
- const a=await livePage(front,base,sub);
+ const dev=device(),owner='recovering tab';
+ const a=await livePage(front,base,sub,{dev,owner});
  const t=longRow(a),words=t.value+' Kept through a crash.';
  a.w.__fail=true;type(a.w,t,words);blur(a.w,t);
  await until(()=>a.calls.some(c=>c.path==='/api/study-draft/save'&&c.status===500),20000,'a failed save');
@@ -153,13 +153,10 @@ test(`${front.name}: unsaved words survive a failed save, a crash and a reload, 
  assert.ok(Object.values(kept).some(r=>keptWords(r).includes(words)),'a failed save keeps his words on this device');
  assert.equal(wordsOf(await draftOf(base,sub)).includes(words),false,'and nothing reached the app');
  a.w.__down=true;// the app goes away and the tab dies with it
- const copy=storage=>Object.fromEntries(Array.from({length:storage.length},(_,i)=>{
-  const key=storage.key(i);
-  return [key,storage.getItem(key)];
- }));
- const seed=copy(a.w.localStorage),tabName=a.w.name,session=copy(a.w.sessionStorage);
+ const tabName=a.w.name,session=Object.fromEntries(Object.entries(a.w.sessionStorage));
+ dev.crash(owner);
  a.w.close();
- const b=await livePage(front,base,sub,{seed,tabName,session});
+ const b=await livePage(front,base,sub,{dev,owner,tabName,session});
  assert.ok(front.eds(b.doc).some(e=>e.value===words),'after the reload his words are back on the page');
  await quiet(b.doc);
  const server=wordsOf(await draftOf(base,sub));
