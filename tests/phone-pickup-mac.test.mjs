@@ -15,7 +15,7 @@ import {fakeTranscriber} from './helpers/fake-transcriber.mjs';
 
 const headers={'X-AR-Actor':'human:adrian','X-AR-Client':'ui','Content-Type':'application/json'};
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
-async function until(fn,what,ms=20000){for(const end=Date.now()+ms;Date.now()<end;await wait(100)){const v=await fn();if(v)return v;}throw Error('Never: '+what);}
+async function until(fn,what,ms=20000){for(const end=performance.now()+ms;performance.now()<end;await wait(100)){const v=await fn();if(v)return v;}throw Error('Never: '+what);}
 
 async function mac(t,{segments=[{id:randomUUID()}],readKey=async()=>({key:KEY,source:'environment'}),...more}={}){
  const fixture=syntheticHome(),config=JSON.parse(fs.readFileSync(fixture.config,'utf8')),home=path.dirname(fixture.config);
@@ -52,9 +52,24 @@ test('a Mac restarted while it listens goes on from there: the recording is neve
 });
 
 test('a key store that never answers holds nothing up: the state says so, and a check says nothing was asked',{timeout:30000},async t=>{
- let asked=0;const readKey=createKeyReader({env:{},waitMs:600,run:()=>{asked++;return new Promise(()=>{});}}),f=await mac(t,{readKey,statusWaitMs:150}),began=Date.now();
- const status=await f.read();assert.ok(Date.now()-began<2500);assert.equal(status.state,'key-slow');assert.match(status.message,/has not answered yet/);assert.doesNotMatch(status.message,/Needs a pickup key/,'not the same as having none');
+ let asked=0;const readKey=createKeyReader({env:{},waitMs:600,run:()=>{asked++;return new Promise(()=>{});}}),f=await mac(t,{readKey,statusWaitMs:150}),began=performance.now();
+ const status=await f.read();assert.ok(performance.now()-began<2500);assert.equal(status.state,'key-slow');assert.match(status.message,/has not answered yet/);assert.doesNotMatch(status.message,/Needs a pickup key/,'not the same as having none');
  const checked=await f.check();assert.equal(checked.state,'key-slow');assert.match(checked.message,/Nothing was asked of the phone/);assert.equal(f.site.seen.lists,0);assert.equal(asked,1,'one read, shared by everyone who waits');
+});
+
+test('the default key lookup deadline reports no answer after exactly 15 seconds', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const readKey = createKeyReader({ env: {}, run: () => new Promise(() => {}) });
+  let outcome;
+  readKey().then(result => { outcome = result; });
+
+  t.mock.timers.tick(14_999);
+  await new Promise(setImmediate);
+  assert.equal(outcome, undefined);
+
+  t.mock.timers.tick(1);
+  await new Promise(setImmediate);
+  assert.deepEqual(outcome, { key: null, source: null, slow: true });
 });
 
 test('the real key program is stopped when it hangs, and no key is told apart from no answer',{timeout:40000},async t=>{
@@ -63,6 +78,6 @@ test('the real key program is stopped when it hangs, and no key is told apart fr
  assert.deepEqual(await createKeyReader({env:{},run:async()=>{throw Error('no');}})(),{key:null,source:null});
  const program=path.join(dir,'stuck'),said=path.join(dir,'pid'),before=process.env.INFISICAL_BIN;fs.writeFileSync(program,`#!/bin/sh\ntrap "" TERM\necho $$ > "${said}"\nwhile :; do sleep 1; done\n`,{mode:0o755});
  process.env.INFISICAL_BIN=program;t.after(()=>{if(before===undefined)delete process.env.INFISICAL_BIN;else process.env.INFISICAL_BIN=before;});
- const began=Date.now();assert.deepEqual(await createKeyReader({env:{}})(),{key:null,source:null,slow:true});assert.ok(Date.now()-began<17000);
+ assert.deepEqual(await createKeyReader({env:{}})(),{key:null,source:null,slow:true});
  const pid=Number(fs.readFileSync(said,'utf8'));await until(()=>{try{process.kill(pid,0);return false;}catch{return true;}},'the hung program is gone',5000);
 });
