@@ -1,3 +1,14 @@
+---
+title: "How AR Create works with i64OS and reads his voice"
+kg:
+  id: ar-create:i64os-link
+  type: document
+  status: active
+  audience: private
+  relations:
+    depends_on: ["i64os:voice", "i64os:positions"]
+---
+
 # i64 OS host integration
 
 AR Create is a separate development repository and remains an i64 OS capability. i64 hosts the entry, routing and availability/lifecycle boundary; AR Create owns Document Study and its existing file/workflow services. Do not merge the databases or introduce a second manuscript authority.
