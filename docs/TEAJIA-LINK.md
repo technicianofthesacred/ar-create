@@ -1,3 +1,14 @@
+---
+title: "How AR Create keeps things from Teajia and offers pieces back"
+kg:
+  id: ar-create:teajia-link
+  type: document
+  status: active
+  audience: private
+  relations:
+    depends_on: ["teajia:ar-create-link"]
+---
+
 # The Teajia link: AR Create keeps, Teajia shows
 
 Adrian, 16 December 2026: AR Create keeps and shapes everything he shares (his words from Claude threads and voice, photos, films, links); Teajia shows the finished pieces. "This actually needs to connect to AR Create. AR Create's role is to do this and to be interconnected." The Teajia side is written in Teajia's `docs/agents/AR-CREATE-CONTENT-MACHINE.md`.

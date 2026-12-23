@@ -91,6 +91,10 @@ sources as Markdown with Atelier headers into a new Git folder; Atelier builds t
 as its own vault. The existing vault and i64 OS stay untouched until it proves itself. Reasons: the vault holds his only
 copies and agents are read-only there; the i64 OS vault router already stamps front matter (one writer only); Atelier
 expects Git; it is early.
+Names (his ask of 23 December: one consistent way across all his projects): every record in the knowledge folder is named
+`ar-create:<type>:<id>`, never renamed, with `depends_on` and `supersedes` as the links the shared check follows. The rules are in
+[Adrian-Website, tools/connections](https://github.com/adroart/Adrian-Website/blob/v2/tools/connections/README.md); `connections.json` here joins this
+project to it. Pin Atelier to the version named there.
 Open: one vocabulary must win (i64 OS temples/rooms/pillars, AR Create subjects/pieces, Atelier types); the ontology
 above is proposed as the shared list. First step, before the knowledge folder: a read-only trial of Atelier on a copy of the i64 OS directions
 folder (see HANDOFF.md). Not yet run.

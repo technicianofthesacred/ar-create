@@ -1,0 +1,5 @@
+{
+  "project": "ar-create",
+  "neighbours": ["teajia", "art", "mandala", "i64os"],
+  "pages": ["docs/*.md"]
+}
