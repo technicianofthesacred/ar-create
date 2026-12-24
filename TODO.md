@@ -12,9 +12,14 @@ Reconciled 10 November 2026; installed release refreshed 13 November 2026 (versi
 
 - [ ] Finish the approved 19 November writing-opening and Magazine formatting installation through its existing publisher, then measure and verify the real article. The candidate avoids full capture validation for navigation and restores existing manuscript formatting in v3 Write and Read. See [repair evidence](docs/status/WRITING-OPENING-2026-11-19.md).
 
-## In progress: the idea board (resume here)
+## In progress: the idea board
 
-The idea board is becoming AR Create's first screen: an infinite canvas of Adrian's tea and art ideas, linked to the voice notes, transcripts, photos, clips and pieces that feed them. Direction, ontology and the Atelier decision were settled on 19 December 2026; nothing on screen is built yet. **Any agent continuing it starts at [the handoff](design/2026-12-idea-board/HANDOFF.md)**, then [the plan of record](docs/plans/2026-12-19-idea-board.md) and the 19 December entry in [THINKING](THINKING.md). First step: the read-only Atelier trial in the handoff; then the build order in the plan, with Adrian's plan and visual approvals as usual.
+The Ideas board is AR Create's first screen, and the old Home is Desk. Adrian approved the look on 24 December 2026. What is built and what is not: [the plan of record](docs/plans/2026-12-19-idea-board.md); earlier decisions: [the handoff](design/2026-12-idea-board/HANDOFF.md) and [THINKING](THINKING.md).
+
+- [ ] After the release reaches the Mac: give the ten ideas already there their series, what they become, photos and places, add Just Leaf and Water (made) and Porcelain and Tea (posted), and retire the separate ideas document.
+- [ ] An idea opens to its own page: talk, write and record conversations there, with videos, conversations and photos he already has that fit found beside it, each with Add or Not this, or dropping in by themselves when he turns that on (his ask, 24 December 2026). Drawn; waits for Adrian's yes to the picture.
+- [ ] Show what feeds each idea on the canvas (voice notes, transcripts, clips and pieces), then the zoomed-in view and Journey. Each needs Adrian's visual approval.
+- [ ] The read-only Atelier trial in the handoff, before any knowledge folder.
 
 ## Agent work, ready to pick up
 

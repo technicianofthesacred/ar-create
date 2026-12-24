@@ -1,0 +1,140 @@
+/* Version three: Ideas, the first screen, in the look Adrian approved on 24 December 2026: a canvas of cards over four
+   lanes, an open idea beside them, and tabs over one list on a phone. Every rule starts with .v3-ideas. Buttons, tabs
+   and fields take the app's master classes (public/ui/tokens.css); colours, sizes and corners are its tokens. */
+
+.v3-ideas{position:relative;display:flex;flex-direction:column;height:calc(100dvh - var(--v3-top));min-height:480px;overflow:hidden;background:var(--surface-page);color:var(--fg-main);font:400 var(--size-ui)/var(--lh-snug) var(--font-ui)}
+.v3-ideas [hidden]{display:none!important}
+.v3-ideas a{color:inherit;text-decoration:none}
+.v3-ideas :focus-visible{outline:2px solid var(--edge-ink);outline-offset:1px}
+.v3-ideas .i3-quiet{margin:0;color:var(--fg-muted);font-size:var(--size-detail)}
+
+/* ---------- the head: the name, what is shown, one place to say or type ---------- */
+.v3-ideas .i3-head{display:flex;align-items:center;gap:20px;flex:none;padding:12px 28px 10px}
+.v3-ideas .i3-head h1{margin:0 6px 0 0;font:600 var(--t-display)/var(--lh-tight) var(--font-ui)}
+.v3-ideas .i3-filters,.v3-ideas .i3-filters>div{display:flex;align-items:center}
+.v3-ideas .i3-filters{gap:20px}
+.v3-ideas .i3-say{margin-left:auto;flex:0 1 360px;min-width:200px}
+.v3-ideas .i3-field{display:flex;align-items:center;gap:4px;padding:0 2px 0 12px;--ctl-h:36px}
+.v3-ideas .i3-field button{--ctl-h:30px}
+.v3-ideas .i3-note{padding:0 28px 8px}
+@layer v2-controls{
+ .v3-ideas .i3-field input{flex:1 1 0!important;box-sizing:border-box!important;min-width:0!important;width:100%!important;height:100%!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important;color:var(--fg-main)!important;font:400 var(--size-ui)/1 var(--font-ui)!important;outline:0!important}
+ .v3-ideas .i3-field input::placeholder{color:var(--fg-muted);opacity:1}
+}
+.v3-ideas .i3-field:focus-within{outline:2px solid var(--edge-ink);outline-offset:1px}
+
+/* ---------- the canvas ---------- */
+.v3-ideas .i3-body{display:flex;flex-direction:column;flex:1 1 0;min-height:0}
+.v3-ideas .i3-canvas{position:relative;flex:1 1 0;min-height:0;overflow:hidden;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+.v3-ideas.i3-dragging,.v3-ideas.i3-dragging *{cursor:grabbing!important}
+.v3-ideas .i3-world{position:absolute;left:0;top:0;width:0;height:0;transform-origin:0 0}
+.v3-ideas .i3-lines{position:absolute;left:0;top:0;width:1px;height:1px;overflow:visible;pointer-events:none}
+.v3-ideas .i3-lines path{fill:none;stroke:var(--edge-strong);stroke-width:1.5}
+.v3-ideas .i3-lines .soft{stroke-dasharray:4 4}
+.v3-ideas .i3-lines .live{stroke:var(--fg-main)}
+.v3-ideas .i3-card{position:absolute;box-sizing:border-box;display:block;width:220px;padding-bottom:10px;border:1px solid var(--edge);border-radius:var(--r-control);background:var(--surface-card);cursor:pointer}
+.v3-ideas .i3-card:hover,.v3-ideas .i3-row:hover{border-color:var(--edge-strong)}
+.v3-ideas .i3-card.part{position:static;width:auto}
+.v3-ideas .i3-card b,.v3-ideas .i3-card small{display:block;padding:0 12px;overflow-wrap:anywhere}
+.v3-ideas b{font-weight:600}
+.v3-ideas small{color:var(--fg-muted);font-size:var(--size-caption)}
+.v3-ideas .i3-card small{margin-top:2px}
+.v3-ideas .i3-ph{display:block;height:120px;margin-bottom:9px;overflow:hidden;border-radius:5px 5px 0 0;background:var(--surface-panel)}
+.v3-ideas .i3-ph.low{height:104px}
+.v3-ideas .i3-ph img{display:block;width:100%;height:100%;object-fit:cover}
+.v3-ideas .i3-ph.none{display:grid;place-items:center;height:96px;border-bottom:1px dashed var(--edge-strong);background:none;color:var(--fg-muted);font-size:var(--size-caption);text-align:center}
+.v3-ideas .i3-ph.none.low{height:103px}
+.v3-ideas .i3-series{position:absolute;box-sizing:border-box;padding:10px 12px 12px;border:1px solid var(--edge-strong);border-radius:var(--r-surface);background:var(--surface-page);cursor:pointer}
+.v3-ideas .i3-series>span:first-child{font-weight:600;color:var(--fg-soft)}
+.v3-ideas .i3-series>div{display:grid;grid-template-columns:repeat(auto-fill,180px);gap:10px;margin-top:8px}
+.v3-ideas .on{border-color:var(--edge-ink)!important}
+.v3-ideas .fresh{border-color:var(--edge-ink)}
+.v3-ideas .i3-over{outline:2px solid var(--edge-ink);outline-offset:-1px}
+/* The point a line is drawn from; it shows on the card under the pointer. */
+.v3-ideas .i3-dot{position:absolute;left:50%;bottom:-12px;width:24px;height:24px;margin-left:-12px;opacity:0;cursor:crosshair}
+.v3-ideas .i3-dot::after{content:"";position:absolute;inset:7px;border:1.5px solid var(--edge-ink);border-radius:var(--r-round);background:var(--surface-card)}
+.v3-ideas [data-i3-key]:hover>.i3-dot,.v3-ideas .i3-dot:hover{opacity:1}
+.v3-ideas .i3-lifted{opacity:.35}
+.v3-ideas .i3-ghost{position:fixed!important;left:0!important;top:0!important;z-index:60;pointer-events:none;box-shadow:var(--shadow-pop)}
+.v3-ideas .i3-ghost .i3-dot{display:none}
+.v3-ideas .i3-zoom{position:absolute;right:12px;bottom:12px;display:flex;border:1px solid var(--edge);border-radius:var(--r-control);background:var(--surface-card);cursor:default}
+.v3-ideas .i3-none{position:absolute;left:40px;top:40px;width:320px;margin:0;color:var(--fg-muted)}
+.v3-ideas .i3-empty{display:grid;place-content:center;justify-items:center;gap:12px;flex:1}
+.v3-ideas .i3-empty p{margin:0}
+
+/* ---------- the lanes ---------- */
+.v3-ideas .i3-lanes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));flex:none;height:252px;border-top:1px solid var(--edge-strong);background:var(--surface-panel)}
+.v3-ideas .i3-lane{display:flex;flex-direction:column;min-width:0;min-height:0;padding:12px 20px 6px;border-left:1px solid var(--edge)}
+.v3-ideas .i3-lane:first-child{border-left:0;padding-left:28px}
+.v3-ideas .i3-lane:last-child{padding-right:28px}
+.v3-ideas .i3-lane h2{display:flex;justify-content:space-between;margin:0 0 9px;font:600 var(--size-ui)/var(--lh-snug) var(--font-ui)}
+.v3-ideas .i3-lane h2 i{font-style:normal;font-weight:400;color:var(--fg-muted);font-variant-numeric:tabular-nums}
+.v3-ideas .i3-rows{display:grid;align-content:start;gap:6px;min-height:0}
+.v3-ideas .open .i3-rows{overflow:auto;scrollbar-width:thin}
+.v3-ideas .i3-row{display:flex;align-items:center;gap:12px;box-sizing:border-box;height:50px;min-width:0;border:1px solid var(--edge);border-radius:var(--r-control);overflow:hidden;background:var(--surface-card);user-select:none;-webkit-user-select:none;touch-action:pan-y}
+.v3-ideas .i3-row>span:last-child{min-width:0;padding-right:10px}
+.v3-ideas .i3-row b,.v3-ideas .i3-row small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.v3-ideas .i3-ph.thumb{flex:none;width:64px;height:100%;margin:0;border-radius:0}
+.v3-ideas .i3-ph.none.thumb{border:0;border-right:1px dashed var(--edge-strong)}
+.v3-ideas .i3-more{align-self:flex-start;margin:2px 0 0 -10px;flex:none;--ctl-h:28px}
+@media (max-height:760px){.v3-ideas .i3-lanes{height:196px}.v3-ideas .i3-lane .i3-row:nth-child(n+3){display:none}.v3-ideas .i3-lane.open .i3-row{display:flex}}
+
+/* ---------- the open idea ---------- */
+.v3-ideas .i3-panel{position:absolute;z-index:20;top:0;right:0;bottom:0;box-sizing:border-box;width:380px;padding:10px 20px 24px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;border-left:1px solid var(--edge-strong);background:var(--surface-card)}
+.v3-ideas .i3-panel>header{display:flex;align-items:center;justify-content:space-between;margin-right:-8px}
+.v3-ideas .i3-panel .i3-ph.big{height:200px;margin:8px 0 0;border-radius:var(--r-control)}
+.v3-ideas .i3-ph.big.none{border:1px dashed var(--edge-strong)}
+.v3-ideas .i3-strip{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.v3-ideas .i3-thumb img{display:block;width:100%;height:100%;object-fit:cover}
+@layer v2-controls{.v3-ideas .i3-thumb{width:64px!important;height:48px!important;min-height:0!important;padding:0!important;border:0!important;border-radius:var(--r-control)!important;overflow:hidden!important;background:var(--surface-panel)!important}}
+.v3-ideas .i3-acts,.v3-ideas .i3-panel footer{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.v3-ideas .i3-file{cursor:pointer}
+.v3-ideas .i3-file input{position:absolute;width:1px;height:1px;opacity:0}
+.v3-ideas .i3-file:focus-within{outline:2px solid var(--edge-ink);outline-offset:1px}
+.v3-ideas .i3-f{display:block;margin-top:16px;min-width:0}
+.v3-ideas .i3-f>span:first-child{display:block;margin-bottom:6px;color:var(--fg-muted);font-size:var(--size-detail)}
+.v3-ideas .i3-f textarea{box-sizing:border-box;display:block;width:100%;margin:0;padding:8px 10px;border:1px solid var(--edge-strong);border-radius:var(--r-control);background:var(--surface-page);color:var(--fg-main);font:400 var(--size-ui)/var(--lh-ui) var(--font-ui);resize:none;field-sizing:content}
+.v3-ideas .i3-f textarea[data-i3-text="name"]{font-weight:600}
+.v3-ideas .i3-f select{width:100%}
+.v3-ideas .i3-f small{display:block;margin-top:6px}
+.v3-ideas .i3-chips{display:flex;flex-wrap:wrap;gap:6px}
+@layer ar-master{.v3-ideas .i3-chips .ar-chip{height:var(--ctl-h)!important;min-height:var(--ctl-h)!important;padding:0 var(--pad-control)!important}
+ .v3-ideas .i3-chips .ar-chip[aria-pressed="true"]{border-color:var(--ink)!important;background:var(--fill-strong)!important}
+ .v3-ideas .i3-chips .ar-chip[aria-pressed="false"]{color:var(--dim)!important}}
+.v3-ideas .i3-ser{display:grid;grid-template-columns:minmax(0,1fr) 72px;gap:8px}
+.v3-ideas .i3-ser input{box-sizing:border-box;width:100%;min-width:0}
+.v3-ideas audio{display:block;width:100%;height:40px;margin-top:12px}
+.v3-ideas .i3-links{list-style:none;margin:0 0 8px;padding:0}
+.v3-ideas .i3-links li{display:flex;flex-wrap:wrap;align-items:center;border-bottom:1px solid var(--edge)}
+.v3-ideas .i3-links a{flex:1 1 0;min-width:0;padding:8px 0;overflow-wrap:anywhere}
+.v3-ideas .i3-links a:hover{text-decoration:underline}
+.v3-ideas .i3-links small{flex:1 0 100%;margin:0 0 8px}
+.v3-ideas .i3-panel footer{margin-top:24px;padding-top:16px;border-top:1px solid var(--edge)}
+
+/* ---------- a narrow computer window ---------- */
+@media (max-width:1100px){.v3-ideas .i3-head{gap:10px;padding:12px 20px 10px}.v3-ideas .i3-note{padding:0 20px 8px}.v3-ideas .i3-filters{gap:8px}.v3-ideas .i3-lane{padding-left:12px;padding-right:12px}.v3-ideas .i3-lane:first-child{padding-left:20px}}
+
+/* ---------- a phone: one lane at a time, one list, an idea fills the screen ---------- */
+@media (max-width:850px){
+ .v3-ideas{display:block;height:auto;min-height:0;overflow:visible;padding:0 16px calc(var(--v3-phone) + 32px)}
+ .v3-ideas .i3-head{flex-wrap:wrap;gap:4px 12px;padding:14px 0 0}
+ .v3-ideas .i3-head h1{flex:1 0 100%;margin:0}
+ .v3-ideas .i3-say{order:1;flex:1 0 100%;margin:4px 0}
+ .v3-ideas .i3-field{--ctl-h:var(--h-touch)}
+ .v3-ideas .i3-field button{--ctl-h:var(--h-touch)}
+ .v3-ideas .i3-filters{order:2;flex-wrap:wrap;gap:0 16px;margin-left:-10px}
+ .v3-ideas .i3-note{padding:4px 0}
+ .v3-ideas .i3-stages{display:flex;margin:4px -10px 12px;border-bottom:1px solid var(--edge-strong)}
+ .v3-ideas .i3-stages small{font-variant-numeric:tabular-nums}
+ .v3-ideas .i3-list{display:grid;gap:8px}
+ .v3-ideas .i3-item{display:flex;align-items:center;gap:12px;min-height:84px;border:1px solid var(--edge);border-radius:var(--r-control);overflow:hidden;background:var(--surface-card)}
+ .v3-ideas .i3-item>span:last-child{min-width:0;padding:10px 12px 10px 0}
+ .v3-ideas .i3-item b{display:block;overflow-wrap:anywhere}
+ .v3-ideas .i3-ph.side{flex:none;align-self:stretch;width:112px;height:auto;min-height:84px;margin:0;border-radius:0;position:relative}
+ .v3-ideas .i3-ph.side img{position:absolute;inset:0}
+ .v3-ideas .i3-ph.none.side{border:0;border-right:1px dashed var(--edge-strong)}
+ .v3-ideas .i3-set{display:grid;gap:8px;padding:12px;border:1px solid var(--edge-strong);border-radius:var(--r-surface)}
+ .v3-ideas .i3-set h2{margin:0;font:600 var(--size-ui)/var(--lh-snug) var(--font-ui);color:var(--fg-soft)}
+ .v3-ideas .i3-panel{position:fixed;z-index:34;top:var(--v3-top);left:0;width:auto;bottom:calc(var(--v3-phone) + env(safe-area-inset-bottom,0px));padding:6px 16px 24px;border-left:0;--ctl-h:var(--h-touch)}
+ .v3-ideas .i3-panel .i3-ph.big{height:56vw;max-height:320px}
+}

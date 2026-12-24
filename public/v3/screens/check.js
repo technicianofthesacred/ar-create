@@ -646,7 +646,7 @@
 
   // ---------- opening ----------
   function plain(text,{link=true,home=false}={}){
-   page.innerHTML=`<div class="ck3-none"><p role="status">${esc(text)}</p><p class="ck3-row">${home?`<a class="${B}" href="${esc(v2.href(''))}">${icon('back')}Home</a>`:`<a class="${B}" href="${esc(v2.href('subject/:id',{id}))}">${icon('back')}Back to the subject</a>`}${link?`<a class="${B}" href="${esc(adv('check'))}">Open in Advanced${icon('out')}</a>`:''}</p></div>`;
+   page.innerHTML=`<div class="ck3-none"><p role="status">${esc(text)}</p><p class="ck3-row">${home?`<a class="${B}" href="${esc(v2.href('desk'))}">${icon('back')}Desk</a>`:`<a class="${B}" href="${esc(v2.href('subject/:id',{id}))}">${icon('back')}Back to the subject</a>`}${link?`<a class="${B}" href="${esc(adv('check'))}">Open in Advanced${icon('out')}</a>`:''}</p></div>`;
   }
   async function ready(){
    try{

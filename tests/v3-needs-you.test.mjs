@@ -118,7 +118,7 @@ test('as Adrian: each question is a piece of paper with its subject as a link an
  assert.equal(root.querySelector('h1').textContent,'Needs you');
  assert.equal(root.querySelector('[data-needs-count]').textContent,'3 questions only you can answer');
  assert.equal(root.querySelector('[data-needs-dot]').hidden,false);
- assert.equal(root.querySelector('.n3-back').getAttribute('href'),'#/');
+ assert.equal(root.querySelector('.n3-back').getAttribute('href'),'#/desk');
  assert.equal(doc.querySelectorAll('.n3-ask.n3-now').length,1,'only the first one waiting has the accent border');
  assert.ok(doc.querySelector('.n3-ask').classList.contains('n3-now'));
  const by=text=>[...doc.querySelectorAll('.n3-ask')].find(x=>x.textContent.includes(text));
@@ -186,12 +186,12 @@ test('"Answer later" only closes the question for now: nothing is sent, it stays
  await until(()=>doc.querySelectorAll('.n3-ask').length===3,'all three again');
 });
 
-test('when nothing waits the page says "Nothing needs you." and offers "Back to Home"',{timeout:60000},async t=>{
+test('when nothing waits the page says "Nothing needs you." and offers "Back to the Desk"',{timeout:60000},async t=>{
  const f=await server(t);
  const {doc}=await page({base:f.url,fetchImpl:pageFetch(f.url)});
  const empty=await until(()=>doc.querySelector('.n3-empty'),'the empty page');
  assert.equal(empty.querySelector('p').textContent,'Nothing needs you.');
- assert.equal(empty.querySelector('a').textContent,'Back to Home');assert.equal(empty.querySelector('a').getAttribute('href'),'#/');
+ assert.equal(empty.querySelector('a').textContent,'Back to the Desk');assert.equal(empty.querySelector('a').getAttribute('href'),'#/desk');
  assert.equal(doc.querySelector('[data-needs-count]').textContent,'');assert.equal(doc.querySelector('[data-needs-dot]').hidden,true);
  assert.equal(doc.querySelector('[data-needs-foot]').textContent,'');
 });
