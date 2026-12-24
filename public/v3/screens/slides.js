@@ -77,7 +77,7 @@
   return names;
  }
  /** A page that has no Carousel to show: what is the matter in one title and a quiet line, and one real way on. */
- function nonePage(root,ctx,{title,lines=[],href='#/',label='Back to Home',more=''}){
+ function nonePage(root,ctx,{title,lines=[],href='#/desk',label='Back to the Desk',more=''}){
   root.classList.add('s3');
   root.innerHTML='<div class="s3-none" data-s3-none><h1 tabindex="-1">'+esc(title)+'</h1>'+[].concat(lines).map(l=>'<p>'+esc(l)+'</p>').join('')
    +'<p class="s3-none-go"><a class="ar-secondary" href="'+esc(href)+'">'+esc(label)+'</a>'+more+'</p></div>';
@@ -96,7 +96,7 @@
   const subjectId=String(ctx.query?.subject||''),pieceId=ctx.params.id;
   let sel=0,gone=false,watch=null,reloadTimer=null,stand=null,out=null,slides=[],docs=[],report=null,eye=false,drawn=false;
   ctx.signal.addEventListener('abort',()=>{gone=true;watch?.disconnect();clearTimeout(reloadTimer);});
-  const subjectHref=()=>subjectId?v2.href('subject/:id',{id:subjectId},stand?.forms?.some(f=>f.key==='out:'+pieceId)?{form:'out:'+pieceId}:{}):'#/';
+  const subjectHref=()=>subjectId?v2.href('subject/:id',{id:subjectId},stand?.forms?.some(f=>f.key==='out:'+pieceId)?{form:'out:'+pieceId}:{}):'#/desk';
   const advanced=()=>v2.advanced({subject:subjectId,piece:pieceId,section:'arrange'});
   const noWay=(title,lines)=>nonePage(root,ctx,{title,lines,...(subjectId&&stand?{href:subjectHref(),label:'Back to '+(stand.title||'the subject')}:{})});
   if(!subjectId)return nonePage(root,ctx,NO_CAROUSEL);
@@ -456,7 +456,7 @@
     const acctBtn=x=>'<button type="button" data-sl="account" data-id="'+esc(x.id)+'" aria-pressed="'+(a?.id===x.id)+'">'+esc(x.name)+'</button>';
     const posts=accts.length?accts.map(acctBtn).join(''):a?.name?'<button type="button" aria-pressed="true">'+esc(a.name)+'</button>':'<span class="sl-one">No account posts this look yet</span>';
     // Back and Done return to the form and step he left: the Carousel form at The slides step (the studio is opened from there).
-        const formKey='ig:'+plan.id,back=plan.subject?v2.href('subject/:id',{id:plan.subject},{form:formKey,step:'slides'}):'#/';
+        const formKey='ig:'+plan.id,back=plan.subject?v2.href('subject/:id',{id:plan.subject},{form:formKey,step:'slides'}):'#/desk';
     return '<div class="sl-bar"><a class="sl-back" href="'+esc(back)+'" aria-label="Back to the subject">'+ic('back')+'<span>Back to the subject</span></a><h1 class="sl-t">Carousel</h1><span class="sl-n">'+fl+' slide'+(fl>1?'s':'')+(need>=0?' · slide '+(need+1)+' needs a photograph':'')+'</span><span class="sl-sp"></span>'
      +'<div class="sl-seg sl-looks" role="group" aria-label="Look">'+pills+'</div><div class="sl-seg sl-acct" role="group" aria-label="Posts to"><em>Posts to</em>'+posts+'</div>'
      +'<button type="button" data-sl="mix" title="Give each slide a different layout that suits it">Mix the layouts</button><a class="sl-done" href="'+esc(back)+'">Done</a></div>'

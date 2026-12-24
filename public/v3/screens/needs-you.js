@@ -180,7 +180,7 @@
  /* ======================= the screen ======================= */
  v2.screen({id:'needs',title:'Needs you',route:'needs-you',
   render:()=>`<div class="v2-page v3-ny n3-page" data-needs-page>
- <a class="${CQ} n3-ghost n3-back" href="${esc(v2.href())}">${icon('back')}Home</a>
+ <a class="${CQ} n3-ghost n3-back" href="${esc(v2.href('desk'))}">${icon('back')}Desk</a>
  <div class="n3-head"><i class="n3-dot" data-needs-dot aria-hidden="true" hidden></i><h1 class="n3-title" tabindex="-1">Needs you</h1><span class="n3-quiet" data-needs-count></span></div>
  <div data-needs-fail hidden></div>
  <div data-needs-list><p class="n3-quiet" role="status">Reading what needs you…</p></div>
@@ -198,7 +198,7 @@
     root.querySelector('[data-needs-dot]').hidden=!n;
     fail.hidden=!failed;
     fail.innerHTML=failed?`<div class="n3-empty"><p role="status">The list could not be read.</p><button type="button" class="${CB} n3-btn" data-ask-retry>Try again</button></div>`:'';
-    if(!any&&!failed&&read)slot.innerHTML=`<div class="n3-empty"><p>Nothing needs you.</p><a class="${CB} n3-btn" href="${esc(v2.href())}">Back to Home</a></div>`;
+    if(!any&&!failed&&read)slot.innerHTML=`<div class="n3-empty"><p>Nothing needs you.</p><a class="${CB} n3-btn" href="${esc(v2.href('desk'))}">Back to the Desk</a></div>`;
     const carrying=[carryingOn(leases),steer?`${plural(steer,'question')} will take ${steer===1?'its':'their'} default unless you choose.`:''].filter(Boolean).join(' ');
     // Nothing changes until he answers, unless one of them has a default with a time on it: then the line above says so.
     const yours=!any?'':human?`<p class="n3-quiet">Only you answer these.${steer?'':' Nothing changes until you do.'}</p>`:`<p class="n3-quiet n3-reason">${REASON}</p>`;

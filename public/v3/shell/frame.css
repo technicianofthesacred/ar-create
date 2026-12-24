@@ -65,7 +65,7 @@ a.v3-other{font-weight:600}
 .v3-skip{position:absolute;left:8px;top:-60px;z-index:80;padding:8px 12px;border-radius:6px;background:var(--surface-card);color:var(--fg-main);font:600 var(--size-ui)/var(--lh-solid) var(--font-ui);text-decoration:none}
 .v3-skip:focus{top:8px}
 
-/* ---------- the phone bar: four quiet places, part of the band ---------- */
+/* ---------- the phone bar: five quiet places, part of the band ---------- */
 .v3-phone{display:none}
 
 /* ---------- narrower ---------- */
@@ -75,8 +75,8 @@ a.v3-other{font-weight:600}
 @media (max-width:850px){
  .v3-band{padding:0 12px}
  .v3-places,.v3-desk,.v3-wide{display:none!important}
- .v3-phone{position:fixed;left:0;right:0;bottom:0;z-index:35;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;align-items:center;height:calc(var(--v3-phone) + env(safe-area-inset-bottom,0px));padding:0 8px env(safe-area-inset-bottom,0px);background:var(--v3-band);border-top:1px solid var(--v3-edge)}
- /* Each place is the quiet kind, 44 tall for the thumb: the icon over its name, so four fit at 390. */
+ .v3-phone{position:fixed;left:0;right:0;bottom:0;z-index:35;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;align-items:center;height:calc(var(--v3-phone) + env(safe-area-inset-bottom,0px));padding:0 8px env(safe-area-inset-bottom,0px);background:var(--v3-band);border-top:1px solid var(--v3-edge)}
+ /* Each place is the quiet kind, 44 tall for the thumb: the icon over its name, so five fit at 390. */
  .v3-pq{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;height:44px;min-width:0;border-radius:6px;font:600 var(--size-button)/16px var(--font-ui);color:var(--fg-muted);text-decoration:none}
  .v3-pq:hover{background:var(--v3-fill);color:var(--fg-main)}
  .v3-pq[aria-current]{background:var(--v3-fill);color:var(--fg-main)}

@@ -44,7 +44,7 @@
    try{
     [plan,L]=await Promise.all([v2.call('instagram.plan.get',{id}),import('/lib/carousel-from-lines.js')]);if(gone())return;
     [lines,pics]=await Promise.all([v2.call('instagram.kept-lines',{id}).then(r=>r.lines),v2.call('instagram.pictures.get',{id}).then(r=>r.saved)]);if(gone())return;
-   }catch(error){if(!gone())page.innerHTML=`<p role="alert">${esc(error?.message||'This Carousel could not be opened.')}</p><p>${link(v2.href(''),'Home',SEC)}</p>`;return;}
+   }catch(error){if(!gone())page.innerHTML=`<p role="alert">${esc(error?.message||'This Carousel could not be opened.')}</p><p>${link(v2.href('desk'),'Desk',SEC)}</p>`;return;}
    ctx.setTitle(plan.title||'Carousel');take(plan);draw();
   }
   const back=()=>plan.subject?`<a class="car-back" href="${esc(v2.href('subject/:id',{id:plan.subject}))}">Back to ${esc(plan.title||'the subject')}</a>`:'';

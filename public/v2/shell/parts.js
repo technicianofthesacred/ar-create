@@ -11,6 +11,7 @@
  const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  // Line icons, drawn for version two. 24 by 24, stroke only, so they take the text colour.
  const PATHS={
+  idea:'M12 3a6 6 0 0 0-3.500 10.900V16h7v-2.100A6 6 0 0 0 12 3zM9.500 20h5',
   home:'M4 11l8-7 8 7v9H4zM10 20v-6h4v6',search:'M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14zM16 16l4 4',plus:'M12 5v14M5 12h14',
   sun:'M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4',
   moon:'M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z',ask:'M5 5h14v10H10l-5 4z',back:'M15 5l-7 7 7 7',chev:'M9 6l6 6-6 6',right:'M5 12h14M13 6l6 6-6 6',

@@ -1,6 +1,11 @@
 # The idea board: AR Create's landing home (plan, 19 December 2026)
 
-Status: **design agreed in direction, not built.** Start page for Codex: `design/2026-12-idea-board/HANDOFF.md` (his words, renders, first step); this page is the plan of record. Adrian chose to resume this work in Codex. Everything decided so far
+Status: **the first screen is built (24 December 2026).** Adrian saw the board drawn with his real ideas and said "Yes, please do
+build it like in the picture, it looks great." It holds the canvas, the four stages, one open idea, lines between ideas, photos,
+what each becomes, saying an idea, and ideas told to Claude. Still to build: the graph of what feeds each idea (step 1 below),
+the zoomed-in view, Journey, and the Atelier folder. How the screen works: [version three's README](../../public/v3/README.md).
+
+First start page: `design/2026-12-idea-board/HANDOFF.md` (his words, renders, first step); this page is the plan of record. Adrian chose to resume this work in Codex. Everything decided so far
 is on this page; the pictures and mockups are in `design/2026-12-idea-board/`. Branch: `claude/project-thread-6ie6rf`.
 
 ## What Adrian asked for

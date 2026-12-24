@@ -31,7 +31,7 @@ async function theWorld(){
 after(async()=>{if(theShared)await theShared.close();});
 
 /** Version three's page in a DOM. fetchImpl answers its requests; EventSource is a stand-in the test can speak through. */
-async function page({base,fetchImpl,hash='#/',storage={}}){
+async function page({base,fetchImpl,hash='#/desk',storage={}}){
  const html=read('public/v3/index.html'),errors=[],virtualConsole=new VirtualConsole();
  virtualConsole.on('error',(...a)=>errors.push(a.map(String).join(' ')));virtualConsole.on('jsdomError',e=>errors.push(String(e?.message||e)));
  const dom=new JSDOM(html.replace(/<script[^>]*><\/script>/g,''),{url:base+'/v3/index.html'+hash,runScripts:'outside-only',pretendToBeVisual:true,virtualConsole});
@@ -74,7 +74,7 @@ test('the route is claimed by version three\'s Home only, and index.html no long
  assert.ok(!styles.includes('/v2/screens/home.css'));
  assert.equal(scripts.filter(s=>/home\.js$/.test(s)).length,1);
  for(const f of ['home.js','home.css'])assert.ok(fs.existsSync(path.join(v3dir,'screens',f)),f);
- assert.match(read('public/v3/screens/home.js'),/v2\.screen\(\{id:'home',title:'Home',route:''/);
+ assert.match(read('public/v3/screens/home.js'),/v2\.screen\(\{id:'home',title:'Desk',route:'desk'/);
  assert.ok(fs.existsSync(path.join(repo,'public/v2/screens/home.js')),'version two still has its own Home');
 });
 
@@ -111,7 +111,7 @@ test('Home runs in version three\'s frame against the real server: the same sect
  await until(()=>doc.querySelector('.v3-home[data-home] [data-home-groups] .h3-row'),'Home to draw');
  const home=doc.querySelector('.v3-home');
  assert.equal(w.v2.screens().filter(s=>s.id==='home').length,1);
- assert.equal(home.querySelector('h1').textContent,'Home');
+ assert.equal(home.querySelector('h1').textContent,'Desk');
  assert.equal(home.querySelector('[data-home-needs]').hidden,true,'an empty queue takes no space');
  assert.ok(home.querySelector('header [data-home-new]'),'New subject');
  assert.equal(home.querySelector('header [data-home-new]').textContent.trim(),'New subject');
@@ -206,7 +206,7 @@ test('a subject opens while five-second Needs you and assistant activity reads a
  row.click();
  await until(()=>doc.querySelector('.subj-in:not([hidden]) [data-in-title]')?.textContent==='Invented river','the open subject',2000);
  assert.deepEqual([...pending].sort(),[...slow].sort(),'both reads are still pending when the subject opens');
- w.v2.go('');
+ w.v2.go('desk');
  await until(()=>doc.querySelector('.h3-needs .n3-ask')&&doc.querySelector('.h3-row[data-id="inv-river"] .h3-held'),'the question and assistant activity');
  assert.equal(doc.querySelector('[data-v2-needs-count]').textContent,'1');
  assert.equal(calls.filter(route=>route==='/api/needs-you').length,1,'the badge and Home share the same read');
@@ -364,7 +364,7 @@ test('Home writes through the commands: pin, answer, move to a folder with Undo,
 
 test('Home as an assistant shows plain cards without photographs and names the look on its dot',async t=>{
  const f=await server(t);await world(f);
- const {w,doc}=await page({base:f.url,fetchImpl:pageFetch(f.url),hash:'?reviewActor=agent:codex#/'});
+ const {w,doc}=await page({base:f.url,fetchImpl:pageFetch(f.url),hash:'?reviewActor=agent:codex#/desk'});
  await until(()=>doc.querySelector('.h3-groups .h3-row'),'the list');
  click(w,doc.querySelector('[data-view="covers"]'));
  const covers=[...doc.querySelectorAll('.h3-cover')];assert.ok(covers.length);
@@ -497,7 +497,7 @@ test('Needs you on Home as an assistant: one question at a time, in full, with e
  for(let i=1;i<=3;i++)await f.agent('/api/needs-you/raise',{band:'only-adrian',question:`Invented question ${i}?`,choices:['One','Two'],about:'Invented cups'});
  await f.agent('/api/needs-you/raise',{band:'only-adrian',question:'Review the invented notes.',about:'Invented cups',link:{label:'Open notes',href:'/document-study/index.html?section=home'}});
  const log=[],inner=pageFetch(f.url);
- const {w,doc}=await page({base:f.url,fetchImpl:async(u,o={})=>{log.push((o.method||'GET')+' '+new URL(String(u),f.url).pathname);return inner(u,o);},hash:'?reviewActor=agent:codex#/'});
+ const {w,doc}=await page({base:f.url,fetchImpl:async(u,o={})=>{log.push((o.method||'GET')+' '+new URL(String(u),f.url).pathname);return inner(u,o);},hash:'?reviewActor=agent:codex#/desk'});
  await until(()=>doc.querySelectorAll('.h3-needs .n3-ask').length===1,'one paper on Home');
  await settle(200);assert.equal(doc.querySelectorAll('.h3-needs .n3-ask').length,1,'only the first question is on Home');
  assert.ok(doc.querySelector('.h3-needs .n3-list').classList.contains('n3-three'));
