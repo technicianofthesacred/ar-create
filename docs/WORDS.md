@@ -1,3 +1,12 @@
+---
+title: "The shared word library that every transcript is checked against"
+kg:
+  id: ar-create:words
+  type: document
+  status: active
+  audience: private
+---
+
 # Shared words: one transcription process
 
 Adrian had four separate transcription setups (the phone oracle in mandalacodes, Teajia, i64os, AR Create). They are becoming one process, so that when one improves, all do. AR Create owns it because it alone has checkpointed long-audio transcription, speakers, correction receipts, a review page, the Needs you list and Simmer.
