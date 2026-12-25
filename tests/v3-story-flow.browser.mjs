@@ -49,7 +49,10 @@ await check('a new Article opens with his kept lines beside it; on a phone, wher
   await p.waitForFunction(() => /piece=/.test(location.hash), null, {timeout: 30000}); piece = new URLSearchParams(p.url().split('?').pop()).get('piece'); assert.deepEqual(errors, []); await ctx.close();
 });
 await check('after a clean check the way on is his yes, and after his yes it is saying where it went', async () => {
-  const {p, ctx, errors} = await page(`/check/${id}?piece=${piece}`); await button(p, 'Check it now').click(); await p.getByRole('link', {name: 'Answer the questions'}).click({timeout: 30000}); await step(p).waitFor(); assert.doesNotMatch(await step(p).innerText(), /Outputs/);
+  const {p, ctx, errors} = await page(`/check/${id}?piece=${piece}`); await button(p, 'Check it now').click();
+  // The Article quotes a voice he has not answered for: his yes waits, and his answer lets him on.
+  const asking = p.locator('[data-ck-asking]'); await asking.waitFor({timeout: 30000}); await p.waitForFunction(() => document.querySelector('[data-ck-on] button')?.disabled === true); await button(asking, 'No need to ask').click(); await asking.getByLabel('Why is there no need to ask?').fill('Agreed on the recording'); await button(asking, 'Keep this answer').click(); await asking.waitFor({state: 'detached'});
+  await p.getByRole('link', {name: 'Answer the questions'}).click({timeout: 30000}); await step(p).waitFor(); assert.doesNotMatch(await step(p).innerText(), /Outputs/);
   for (const n of [0, 1]) {await step(p).getByRole('button', {name: 'Yes', exact: true}).nth(n).click(); await p.waitForFunction(k => document.querySelectorAll('.subj-step.zoomed [aria-pressed=true],.subj-step.zoomed [aria-checked=true]').length > k, n);}
   await button(p, 'Yes, release this').click(); await step(p).getByText('Your yes is kept.', {exact: false}).waitFor(); await step(p).getByRole('button', {name: 'Say it is out'}).click(); await p.locator('[data-so-form]').waitFor(); assert.equal(await step(p).count(), 0, 'one thing is open at a time');
   await p.goto(`${base}/v3/index.html#/check/${id}?piece=${piece}`); await p.getByText('Next, put it out').waitFor(); assert.deepEqual(errors, []); await ctx.close();

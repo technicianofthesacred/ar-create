@@ -19,6 +19,7 @@ import {atomicWrite,ensurePrivateDirectory} from './files.mjs';
 export const SCHEMA='ar-create.consent-desk.v1';
 export const APPEARS=Object.freeze(['named','pictured','quoted']);
 export const CONSENT_STATES=Object.freeze(['not-asked','asked','yes','yes-with-changes','no']);
+const QUOTED='quoted, not asked yet',UNREAD='quotes not read';
 const ANSWERED=new Set(['yes','yes-with-changes','no']);
 const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i,HASH=/^[a-f0-9]{64}$/,PIECE=/^[A-Za-z0-9:_.-]{1,256}$/;
 const MAX_CLAIMS=400,MAX_PEOPLE=200,MAX_OPERATIONS=1000;
@@ -42,11 +43,34 @@ function scopeOf(input){
  return {parentStudyId,pieceKey};
 }
 const empty=scope=>({schema:SCHEMA,...scope,revision:0,claims:[],people:[],share:{comfort:null,accuracy:null,override:null,release:null},operations:[]});
-const content=desk=>JSON.stringify({claims:desk.claims,people:desk.people,share:desk.share});
+// `voices` is there only once he has answered for someone quoted, so a desk from before reads and hashes as it always did.
+const voicesOf=desk=>desk.voices?.length?{voices:desk.voices}:{};
+const content=desk=>JSON.stringify({claims:desk.claims,people:desk.people,share:desk.share,...voicesOf(desk)});
 const stamp=()=>{const p=provenance();return {by:p.actor,client:p.client,at:p.at};};
 // What a yes was given to: everything but the yeses themselves. A yes to one piece never makes another piece's yes look old.
-const yesBasis=desk=>digest(JSON.stringify({claims:desk.claims,people:desk.people,comfort:desk.share.comfort,accuracy:desk.share.accuracy,override:desk.share.override}));
-const yesCurrent=(desk,r,ready)=>ready&&(r.basis?r.basis===yesBasis(desk):r.revisionAtRelease===desk.revision);
+const yesBasis=desk=>digest(JSON.stringify({claims:desk.claims,people:desk.people,comfort:desk.share.comfort,accuracy:desk.share.accuracy,override:desk.share.override,...voicesOf(desk)}));
+const yesStands=(desk,r)=>r.basis?r.basis===yesBasis(desk):r.revisionAtRelease===desk.revision;
+// A yes also remembers whose words were quoted when he gave it: a quote added since is not one he said yes to.
+const yesCurrent=(desk,r,ready,quotes)=>ready&&yesStands(desk,r)&&(r.quotes===undefined||r.quotes===quotes);
+
+const nameKey=name=>normal(name).toLowerCase();
+/** The people quoted, from the recordings (quoted-voices.mjs), beside what he has said about each. `pending` is whoever he
+    has not answered for: not listed as quoted, not said to need no asking, and not himself. `own` holds his own voice's names. */
+export function quotedState(desk,voices=[],own=[]){
+ const pending=[],settled=[];
+ for(const v of voices){
+  const said=(desk.voices||[]).find(x=>x.key===v.key),person=desk.people.find(p=>said?.as==='person'?p.id===said.personId:!!v.name&&nameKey(p.name)===nameKey(v.name));
+  if(said&&said.as!=='person')settled.push({...v,as:said.as,...(said.reason?{reason:said.reason}:{})});
+  else if(person?.appears.includes('quoted'))settled.push({...v,as:'person',personId:person.id});
+  else if(v.name&&own.includes(nameKey(v.name)))settled.push({...v,as:'me'});
+  else pending.push({...v,...(person?{personId:person.id}:{})});
+ }
+ const marks=[...pending,...settled].filter(v=>v.as!=='me').map(v=>[v.key,[...v.quotes].sort()]).sort((a,b)=>a[0].localeCompare(b[0]));
+ // A yes given before the app looked at quotes stands as it was; the next one he gives looks.
+ const before=!!desk.share.release&&desk.share.release.quotes===undefined&&yesStands(desk,desk.share.release);
+ return {pending:before?[]:pending,settled,digest:digest(JSON.stringify(marks))};
+}
+const NOT_READ=Object.freeze({pending:[{key:'unread',label:'The people quoted',unread:true}],settled:[],digest:null,unread:true});
 
 /** Is this person's consent still open? Unanswered, or answered before they appeared in more ways than they agreed to. */
 export function personBlocker(person){
@@ -63,6 +87,8 @@ export function blockerWords({name,reason}){
  if(reason==='not asked yet')return name+' has not been asked yet';
  if(reason==='asked, no answer yet')return name+' has not answered yet';
  if(reason==='said no')return name+' said no';
+ if(reason===QUOTED)return name+' is quoted and has not been asked';
+ if(reason===UNREAD)return 'The app could not see who is quoted just now';
  const more=/^now (.+) since answering$/.exec(reason);
  return more?name+' agreed before they also appeared as '+more[1]:name+' has not given consent ('+reason+')';
 }
@@ -71,8 +97,9 @@ const listWords=items=>items.length<2?items.join(''):items.slice(0,-1).join(', '
 export const deskLink=parentStudyId=>'/document-study/index.html#consent='+encodeURIComponent(parentStudyId);
 
 /** The release hold, computed from the record. Never stored, so it cannot drift from the people list. */
-export function releaseState(desk){
- const blockers=desk.people.map(p=>({personId:p.id,name:p.name,reason:personBlocker(p)})).filter(b=>b.reason);
+export function releaseState(desk,quoted=quotedState(desk)){
+ const blockers=[...desk.people.map(p=>({personId:p.id,name:p.name,reason:personBlocker(p)})).filter(b=>b.reason),
+  ...quoted.pending.map(v=>({personId:'voice:'+v.key,name:v.name||v.label,reason:v.unread?UNREAD:QUOTED}))];
  const override=desk.share.override,covered=!!override&&blockers.every(b=>override.covers.includes(b.personId));
  const peopleHeld=blockers.length>0&&!covered;
  // The publish hold: the same people hold as above, named in plain English with the link to answer it.
@@ -81,15 +108,15 @@ export function releaseState(desk){
   who:peopleHeld?blockers.map(b=>({personId:b.personId,name:b.name,reason:b.reason})):[]};
  const comfort=desk.share.comfort?.answer||null,accuracy=desk.share.accuracy?.answer||null;
  const reasons=[];
- if(peopleHeld)reasons.push(blockers.length===1?blockers[0].name+' has not given consent ('+blockers[0].reason+').':blockers.length+' people have not given consent.');
+ if(peopleHeld)reasons.push(blockers.some(b=>b.personId.startsWith('voice:'))?listWords(blockers.map(blockerWords))+'.'+(quoted.unread?' Try again in a moment.':' Answer for whoever is quoted at the top of Check.'):blockers.length===1?blockers[0].name+' has not given consent ('+blockers[0].reason+').':blockers.length+' people have not given consent.');
  if(comfort!=='yes')reasons.push('You have not said you are comfortable sharing this.');
  if(accuracy!=='yes')reasons.push('You have not said it is accurate.');
  const ready=reasons.length===0;
  return {ready,held:peopleHeld,publishHold,blockers,overridden:!!override&&covered&&blockers.length>0,override:override?{...override}:null,questions:{comfort,accuracy},reasons,
-  released:desk.share.release?{...desk.share.release,current:yesCurrent(desk,desk.share.release,ready)}:null,
+  released:desk.share.release?{...desk.share.release,current:yesCurrent(desk,desk.share.release,ready,quoted.digest)}:null,
   // His yes, piece by piece (a subject's Article and its Carousel each wait for their own). A yes given before pieces were
   // told apart names no piece and covers them all, as it did when it was given.
-  pieces:Object.fromEntries(Object.entries(desk.share.releases||{}).map(([k,r])=>[k,{...r,current:yesCurrent(desk,r,ready)}])),
+  pieces:Object.fromEntries(Object.entries(desk.share.releases||{}).map(([k,r])=>[k,{...r,current:yesCurrent(desk,r,ready,quoted.digest)}])),
   coversAll:!!desk.share.release&&!desk.share.release.piece};
 }
 
@@ -100,7 +127,8 @@ function claimView(claim){
  return {...structuredClone(claim),status,...(fidelity?{fidelity}:{})};
 }
 
-export function createConsentDesk({dataDir,library,aliases=()=>[]}={}){
+/** quotedIn(parentStudyId): whose words a subject quotes now (quoted-voices.mjs). Without it nobody is looked for. */
+export function createConsentDesk({dataDir,library,aliases=()=>[],quotedIn=()=>[]}={}){
  if(!dataDir)throw Error('The consent desk needs the data folder.');
  const dir=path.join(dataDir,'consent-desk'),queues=new Map();
  const fileOf=scope=>path.join(dir,digest(scope.parentStudyId).slice(0,40),digest(scope.pieceKey).slice(0,40)+'.json');
@@ -112,19 +140,29 @@ export function createConsentDesk({dataDir,library,aliases=()=>[]}={}){
   return {desk,bytes:raw};
  }
  const hashOf=desk=>digest(content(desk));
+ // The names his own voice goes by in his recordings, once he has said so, for every subject.
+ const ownFile=path.join(dir,'own-voice.json');
+ function ownNames(){try{const v=JSON.parse(fs.readFileSync(ownFile,'utf8'));return Array.isArray(v?.names)?v.names.filter(n=>typeof n==='string'):[];}catch{return [];}}
+ function saveOwn(names){ensurePrivateDirectory(dataDir,'consent-desk');atomicWrite(ownFile,JSON.stringify({schema:'ar-create.own-voice.v1',names,...stamp()},null,1)+'\n');}
+ // Quotes that cannot be read hold a release like someone unanswered: what cannot be seen is never taken for nobody.
+ function quoted(desk){
+  if(desk.pieceKey!=='main')return quotedState(desk);
+  try{return quotedState(desk,quotedIn(desk.parentStudyId),ownNames());}catch{return NOT_READ;}
+ }
  function view(desk){
-  const {operations,...rest}=desk,claims=desk.claims.map(claimView);
+  const {operations,voices,...rest}=desk,seen=quoted(desk),claims=desk.claims.map(claimView);
   return {...structuredClone(rest),hash:hashOf(desk),claims,
    summary:{claims:claims.length,sourced:claims.filter(c=>c.status==='sourced').length,unsourced:claims.filter(c=>c.status==='unsourced').length,doubtful:claims.filter(c=>c.status==='doubtful').length,quotesDiffering:claims.filter(c=>c.fidelity==='differs from source').length,people:desk.people.length},
-   release:releaseState(desk),
+   quoted:{pending:seen.pending,settled:seen.settled,...(seen.unread?{unread:true}:{})},
+   release:releaseState(desk,seen),
    journal:operations.slice(-30).reverse().map(o=>({operationId:o.operationId,action:o.action,by:o.by,at:o.at,summary:o.summary,...(o.reason?{reason:o.reason}:{})}))};
  }
  async function read(input){fields(input,['parentStudyId','pieceKey']);const scope=scopeOf(input);return view(load(scope).desk);}
 
  /**
   * The one publish check. Every route that publishes, marks published, exports for posting or sets ready-to-post asks
-  * this, with the project (and piece) the thing belongs to. A piece with no consent record has nobody listed, so
-  * nothing holds it. Read only: it never creates a record. Adrian's override (with its journaled reason) lifts the hold
+  * this, with the project (and piece) the thing belongs to. A piece with no consent record holds only while it
+  * quotes someone he has not answered for. Read only: it never creates a record. Adrian's override (with its journaled reason) lifts the hold
   * for exactly the people it covered; anyone added or changed since holds it again.
   */
  function holdFor(scopes){
@@ -134,7 +172,7 @@ export function createConsentDesk({dataDir,library,aliases=()=>[]}={}){
    let others=[];try{others=aliases(raw.parentStudyId)||[];}catch{/* an alias lookup that fails never hides the id that was asked */}
    for(const id of [...new Set([raw.parentStudyId,...others])]){
     if(typeof id!=='string'||!id)continue;
-    const scope=scopeOf({parentStudyId:id,pieceKey:raw.pieceKey}),state=releaseState(load(scope).desk);
+    const scope=scopeOf({parentStudyId:id,pieceKey:raw.pieceKey}),desk=load(scope).desk,state=releaseState(desk,quoted(desk));
     if(state.publishHold.held)return {...state.publishHold,parentStudyId:scope.parentStudyId,pieceKey:scope.pieceKey};
    }
   }
@@ -198,7 +236,7 @@ export function createConsentDesk({dataDir,library,aliases=()=>[]}={}){
    desk.operations.push({operationId:input.operationId,fingerprint,action,...who,summary:String(result.summary||action).slice(0,280),...(result.reason?{reason:result.reason}:{})});
    if(desk.operations.length>MAX_OPERATIONS)fail('This consent record has reached its history limit; nothing was changed.',413);
    const file=fileOf(scope);ensurePrivateDirectory(dataDir,path.join('consent-desk',path.basename(path.dirname(file))));
-   atomicWrite(file,JSON.stringify(desk,null,1)+'\n',bytes===null?{exclusive:true}:{expectedHash:digest(bytes)});
+   atomicWrite(file,JSON.stringify(desk,null,1)+'\n',bytes===null?{exclusive:true}:{expectedHash:digest(bytes)});result.after?.();
    return view(desk);
   });
  }
@@ -269,6 +307,33 @@ export function createConsentDesk({dataDir,library,aliases=()=>[]}={}){
   const person=personIn(desk,input.personId),reason=text(input.reason,'Why they no longer appear',1000);
   desk.people=desk.people.filter(p=>p.id!==person.id);return {summary:'Took '+person.name+' off the piece.',reason};
  });};
+ /** His answer for someone the piece quotes: ask them (listed under a name, or as someone already listed), no need to (with
+     why), his own voice, or 'open' to take an answer back. */
+ const answerVoice=input=>{requireHuman('Answering for someone quoted');let own=null;return write('voice.answer',input,['voiceKey','as','name','personId','reason'],async desk=>{
+  const {voiceKey,as}=input;if(!HASH.test(voiceKey||''))fail('Name the voice by its voiceKey.');
+  if(!['person','not-needed','me','open'].includes(as))fail('Answer person, not-needed, me or open.');
+  const allowed={person:['name','personId'],'not-needed':['reason'],me:[],open:[]}[as];for(const k of ['name','personId','reason'])if(input[k]!==undefined&&!allowed.includes(k))fail(k+' does not go with '+as+'.');
+  const voice=quotedIn(desk.parentStudyId).find(v=>v.key===voiceKey);if(!voice)fail('That voice is not quoted in these words now. Read them again.',409);
+  const names=ownNames(),mine=!!voice.name&&names.includes(nameKey(voice.name)),rest=(desk.voices||[]).filter(v=>v.key!==voiceKey),entry={key:voiceKey,as};
+  let summary;
+  if(as==='person'){
+   let person=input.personId!==undefined?personIn(desk,input.personId):null;
+   if(!person){const name=text(input.name??voice.name,'Name',200);person=desk.people.find(p=>nameKey(p.name)===nameKey(name));
+    if(!person){if(desk.people.length>=MAX_PEOPLE)fail('This piece already lists the most people the desk keeps.',413);person={id:crypto.randomUUID(),name:normal(name),appears:[],note:'',consent:{state:'not-asked'},request:null,sent:[],added:stamp()};desk.people.push(person);}}
+   if(!person.appears.includes('quoted')){person.appears=APPEARS.filter(a=>a==='quoted'||person.appears.includes(a));if(person.appears.length>1)person.updated=stamp();}
+   entry.personId=person.id;summary='Listed '+person.name+' as quoted, to be asked.';
+  }else if(as==='not-needed'){entry.reason=text(input.reason,'Why they do not need asking',1000);summary=voice.label+' does not need asking.';}
+  else if(as==='me'){if(voice.name&&!mine)own=[...names,nameKey(voice.name)];summary='That voice is yours.';}
+  else {if(quoted(desk).pending.some(v=>v.key===voiceKey))fail('There is no answer to take back.',409);summary='Took back the answer for '+voice.label+'.';}
+  if(as!=='me'&&mine)own=names.filter(n=>n!==nameKey(voice.name));
+  // Taking back "ask them" takes them off as quoted too, unless they were asked: what someone was sent or said stays.
+  const old=(desk.voices||[]).find(v=>v.key===voiceKey),was=old?.as==='person'&&desk.people.find(p=>p.id===old.personId);
+  if(as==='open'){const listed=was||desk.people.find(p=>voice.name&&nameKey(p.name)===nameKey(voice.name)&&p.appears.includes('quoted'));
+   if(listed){if(listed.consent.state!=='not-asked'||listed.sent.length||listed.request)fail(listed.name+' has been asked already, so their record stays. Change it with your yes.',409);
+    listed.appears=listed.appears.filter(a=>a!=='quoted');if(!listed.appears.length)desk.people=desk.people.filter(p=>p!==listed);}}
+  desk.voices=as==='open'?rest:[...rest,{...entry,...stamp()}];if(!desk.voices.length)delete desk.voices;
+  return {summary,...(entry.reason?{reason:entry.reason}:{}),after:()=>{if(own)saveOwn(own);}};
+ });};
  const shareAnswer=input=>{requireHuman('Answering Share');return write('share.answer',input,['question','answer','note'],async desk=>{
   if(!['comfort','accuracy'].includes(input.question))fail('Share asks two questions: comfort and accuracy.');
   if(!['yes','not-yet'].includes(input.answer))fail('Answer yes or not-yet.');
@@ -278,15 +343,15 @@ export function createConsentDesk({dataDir,library,aliases=()=>[]}={}){
  });};
  const override=input=>{requireHuman('Overriding the release hold');return write('share.override',input,['reason'],async desk=>{
   const reason=text(input.reason,'Why you are releasing without every answer',2000);
-  const covers=desk.people.filter(p=>personBlocker(p)).map(p=>p.id);
+  const covers=releaseState(desk,quoted(desk)).blockers.map(b=>b.personId);
   if(!covers.length)fail('Nobody is holding the release, so there is nothing to override.',409);
   desk.share.override={reason,covers,...stamp()};
   return {summary:'You overrode the hold for '+covers.length+(covers.length===1?' person.':' people.'),reason};
  });};
  const release=input=>{requireHuman('The final yes to release');return write('share.release',input,['piece'],async desk=>{
-  const state=releaseState(desk);if(!state.ready)fail('Release is on hold. '+state.reasons.join(' '),409);
+  const seen=quoted(desk),state=releaseState(desk,seen);if(!state.ready)fail('Release is on hold. '+state.reasons.join(' '),409);
   const piece=input.piece;if(piece!==undefined&&(typeof piece!=='string'||!PIECE.test(piece)))fail('piece names the piece this yes is for (letters, numbers, : _ . -).');
-  const yes={revisionAtRelease:desk.revision+1,basis:yesBasis(desk),...stamp()};
+  const yes={revisionAtRelease:desk.revision+1,basis:yesBasis(desk),quotes:seen.digest||'',...stamp()};
   // With a piece named, the yes is for that piece alone; the newest one is also kept where older readers look.
   if(piece!==undefined){if(Object.keys(desk.share.releases||{}).length>=MAX_CLAIMS&&!desk.share.releases[piece])fail('This subject already holds the most yeses the desk keeps.',413);desk.share.releases={...(desk.share.releases||{}),[piece]:yes};desk.share.release={...yes,piece};}
   else desk.share.release=yes;
@@ -311,5 +376,5 @@ export function createConsentDesk({dataDir,library,aliases=()=>[]}={}){
   }
   return {schema:'ar-create.consent-open.v1',pieces,count:items.length,items};
  }
- return {read,open,holdFor,scopesLinkedTo,assertNotHeld,recordClaim,linkClaim,flagClaim,clearFlag,recordPerson,draftRequest,recordSent,answer,removePerson,shareAnswer,override,release};
+ return {read,open,holdFor,scopesLinkedTo,assertNotHeld,recordClaim,linkClaim,flagClaim,clearFlag,recordPerson,draftRequest,recordSent,answer,answerVoice,removePerson,shareAnswer,override,release};
 }

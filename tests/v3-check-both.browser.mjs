@@ -37,7 +37,7 @@ async function subject(title, ...texts) {
   return s;
 }
 const side = (p, kind) => p.locator(`[data-ck-side=${kind}] .ck3-words`), marked = (p, kind) => side(p, kind).locator('mark').allInnerTexts(), both = p => p.locator('[data-ck-both]'), head = p => p.locator('[data-ck-state]').innerText();
-const run = async p => {await p.locator('[data-ck=run]').click(); await p.waitForFunction(() => /^Checked/.test(document.querySelector('[data-ck-state]').textContent), null, {timeout: 30000});};
+const run = async p => {await p.locator('[data-ck=run]').click(); await p.waitForFunction(() => /^(Checked|One thing before your yes)/.test(document.querySelector('[data-ck-state]').textContent), null, {timeout: 30000});};
 const A = 'She says “The straw goes on thirty days before we pick.” and nods.', B = '“Then we wait. You must not hurry a leaf that is wet.”', C = 'Nobody goes out on thirty days of rain.';
 let s;
 await check('one word changed inside a quote is the one word marked, beside what was said; words outside quote marks are never compared', async () => {
@@ -62,9 +62,10 @@ await check('two lines go in as one quote, and the check then finds them', async
   await p.waitForFunction(() => document.querySelector('[data-ck-state]').textContent === 'Checked: 1 to look at', null, {timeout: 30000}); assert.equal((await words(s))[2], '“Then we wait. You cannot hurry a leaf that is wet.”'); assert.equal((await ties(s)).length, 2); await ctx.close();
   const w = await page('/write/' + s.id); await w.p.waitForSelector('.wr-said'); assert.match(await w.p.locator('.wr-said').innerText(), /Then we wait\. You cannot hurry a leaf that is wet/); await w.ctx.close();
 });
+// With nothing left to look at, the heading turns to the one thing that is left: the voice he quotes and has not answered for.
 await check('Keep mine settles it here and on the subject, is there after a reload, and can be looked at again', async () => {
-  const {p, ctx, errors} = await page('/check/' + s.id); await both(p).waitFor(); await both(p).getByRole('button', {name: 'Keep mine'}).click(); await p.waitForFunction(() => document.querySelector('[data-ck-state]').textContent === 'Checked'); assert.equal(await both(p).count(), 0);
-  assert.equal(await p.locator('[data-ck-kept] h3').innerText(), '1 quote kept as you wrote it'); assert.equal((await words(s))[1], A, 'his words are as they were'); await p.reload(); await p.locator('[data-ck-kept]').waitFor(); assert.equal(await head(p), 'Checked'); await run(p); assert.equal(await head(p), 'Checked');
+  const {p, ctx, errors} = await page('/check/' + s.id); await both(p).waitFor(); await both(p).getByRole('button', {name: 'Keep mine'}).click(); await p.waitForFunction(() => document.querySelector('[data-ck-state]').textContent === 'One thing before your yes'); assert.equal(await both(p).count(), 0);
+  assert.equal(await p.locator('[data-ck-kept] h3').innerText(), '1 quote kept as you wrote it'); assert.equal((await words(s))[1], A, 'his words are as they were'); await p.reload(); await p.locator('[data-ck-kept]').waitFor(); assert.equal(await head(p), 'One thing before your yes'); await run(p); assert.equal(await head(p), 'One thing before your yes');
   const step = async () => JSON.stringify(await get('/api/subject/standing?parentStudyId=' + s.id)); assert.doesNotMatch(await step(), /1 thing to look at/);
   await p.locator('[data-ck-kept] summary').click(); await p.getByRole('button', {name: 'Look at it again'}).click(); await both(p).waitFor(); assert.equal(await head(p), 'Checked: 1 to look at'); assert.match(await step(), /1 thing to look at/); assert.deepEqual(errors, []); await ctx.close();
 });
