@@ -3,7 +3,7 @@
 Status: **the first screen is built (24 December 2026).** Adrian saw the board drawn with his real ideas and said "Yes, please do
 build it like in the picture, it looks great." It holds the canvas, the four stages, one open idea, lines between ideas, photos,
 what each becomes, saying an idea, and ideas told to Claude. Still to build: the graph of what feeds each idea (step 1 below),
-the zoomed-in view, Journey, and the Atelier folder. How the screen works: [version three's README](../../public/v3/README.md).
+the zoomed-in view and Journey. How the screen works: [version three's README](../../public/v3/README.md).
 
 First start page: `design/2026-12-idea-board/HANDOFF.md` (his words, renders, first step); this page is the plan of record. Adrian chose to resume this work in Codex. Everything decided so far
 is on this page; the pictures and mockups are in `design/2026-12-idea-board/`. Branch: `claude/project-thread-6ie6rf`.
@@ -91,18 +91,26 @@ together); group a series; arrange; start a piece (opens or makes its subject); 
 
 `MNSTRY/atelier` (Apache-2.0, v0.5.1): plain files with a `kg:` front-matter header (id, type, status, audience,
 relations) compiled into a governed graph, with bounded agent slices and an Obsidian projection.
-**Adrian's decision (19 Dec): start with a separate knowledge folder.** AR Create writes each idea, its links and its
-sources as Markdown with Atelier headers into a new Git folder; Atelier builds the graph there and it opens in Obsidian
-as its own vault. The existing vault and i64 OS stay untouched until it proves itself. Reasons: the vault holds his only
-copies and agents are read-only there; the i64 OS vault router already stamps front matter (one writer only); Atelier
-expects Git; it is early.
-Names (his ask of 23 December: one consistent way across all his projects): every record in the knowledge folder is named
+**Adrian's decision (25 Dec): the ideas go into the private Atelier portfolio he already has**, in a folder of their own,
+`domain/ideas`. This replaces the separate knowledge folder chosen on 19 December, which would have been a second store to
+look after. The vault and i64 OS stay untouched, and AR Create stays the home of the ideas.
+
+`node scripts/ideas-to-atelier.mjs --portfolio <folder>` shows what would change; `--write` writes the folder and runs the
+portfolio's own checks; `--write --save` also saves that folder there as one Git change. It is run by hand, on the Mac.
+
+- One way: a page is replaced by the next copy, so ideas are changed in AR Create only.
+- It copies names, the one-line notes, stage, stream, forms, series and the lines between ideas. The words of source
+  notes, recordings, transcripts, photos and drafts stay in AR Create, because `audience: private` is a label in Atelier.
+- What leaves the board is marked `archived`, never deleted, so a link to it still holds. What an assistant suggested is `draft`.
+- A failed check puts the folder back. It never sends the portfolio to GitHub.
+Names (his ask of 23 December: one consistent way across all his projects): every record in the folder is named
 `ar-create:<type>:<id>`, never renamed, with `depends_on` and `supersedes` as the links the shared check follows. The rules are in
 [Adrian-Website, tools/connections](https://github.com/adroart/Adrian-Website/blob/v2/tools/connections/README.md); `connections.json` here joins this
 project to it. Pin Atelier to the version named there.
 Open: one vocabulary must win (i64 OS temples/rooms/pillars, AR Create subjects/pieces, Atelier types); the ontology
-above is proposed as the shared list. First step, before the knowledge folder: a read-only trial of Atelier on a copy of the i64 OS directions
-folder (see HANDOFF.md). Not yet run.
+above is proposed as the shared list. The trial of 25 December (on throwaway copies) found that
+Atelier fits as a map and a checker under the ideas, not as their home or their search: its lookup reads titles, summaries
+and tags only, and a link cannot hold its reason, so a line between two ideas is a page of its own.
 
 ## Decisions made in the thread (not contested yet)
 
@@ -125,4 +133,4 @@ folder (see HANDOFF.md). Not yet run.
    ideas (`scripts/demo-ideas.mjs`).
 2. The canvas as the first screen, zoomed out (new v3 screen, e.g. `public/v3/screens/ideas.js`); Home to Desk.
 3. Zoom in on a cluster. 4. The open idea. 5. Say an idea. 6. Lanes and Journey lenses. 7. Phone, light and dark,
-   motion. 8. MCP, CLI and the assistants' guide; the Atelier Markdown export to the knowledge folder.
+   motion. 8. MCP, CLI and the assistants' guide; the Atelier copy (done 25 Dec, see Atelier above).
