@@ -40,9 +40,6 @@
 .rd3 .rd3-says{font:400 var(--size-ui)/var(--lh-ui) var(--font-ui);color:var(--fg-main);overflow-wrap:anywhere}
 .rd3 .rd3-acts{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:4px -12px -12px;padding:10px 12px;border-top:1px solid var(--edge)}
 
-/* a message in the page's place */
-.rd3 .rd3-none{padding:44px var(--v2-gutter);display:grid;gap:14px;max-width:560px}
-.rd3 .rd3-none p{font:400 var(--size-ui)/var(--lh-ui) var(--font-ui);overflow-wrap:anywhere}
 
 /* The buttons: the ordinary kind (a quiet fill) and the main kind (filled dark, light in the dark theme), 32 tall, corner 6.
    The Graphite look and the shell's touch size sit in this layer, so these win. Nothing changes size or place on hover or

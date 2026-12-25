@@ -37,6 +37,7 @@ async function mount({answers,params={id:PIECE},query={kind:'output',subject:'de
   call:async(name,input={})=>{calls.push({name,input});const a=answers[name];if(a===undefined)throw Object.assign(new Error('Unknown '+name),{kind:'refused'});if(a instanceof Error)throw a;return typeof a==='function'?a(input):JSON.parse(JSON.stringify(a));},
   isHuman:()=>true,actor:()=>'human:adrian',actorName:a=>a,brand:()=>{},
   ui:{esc,icon:n=>'<i data-ic="'+n+'"></i>',say(){return ()=>{};},reorder:()=>()=>{}}};
+ w.eval(read('public/v2/shell/parts.js'));w.v2.ui.none=w.V2Parts.none;
  w.eval(code);
  const el=w.document.getElementById('main');el.innerHTML=def.render({});
  const aborter=new w.AbortController();

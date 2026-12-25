@@ -66,9 +66,6 @@
 .ck3 .ck3-proof pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;font:400 var(--size-detail)/var(--lh-ui) var(--font-ui)}
 .ck3 .ck3-proof .ck3-list{margin-top:4px}
 
-/* a message in the page's place */
-.ck3 .ck3-none{padding:44px var(--v2-gutter);display:grid;gap:14px;max-width:560px}
-.ck3 .ck3-none p{font:400 var(--size-ui)/var(--lh-ui) var(--font-ui);overflow-wrap:anywhere}
 
 /* The buttons: the main kind (filled dark, light in the dark theme), the ordinary kind (a quiet fill) and the quiet kind (no
    fill), 32 tall, corner 6. The Graphite look and the shell's touch size sit in this layer, so these win. Nothing changes

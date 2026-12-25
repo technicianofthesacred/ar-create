@@ -54,7 +54,11 @@ test('the route table: version three\'s two files answer Looks, in place of vers
 });
 
 test('the two files follow the rules of the screens',()=>{
- const js=read('public/v3/screens/looks.js'),css=read('public/v3/screens/looks.css').replace(/\/\*[\s\S]*?\*\//g,'');
+ const js=read('public/v3/screens/looks.js'),whole=read('public/v3/screens/looks.css').replace(/\/\*[\s\S]*?\*\//g,'');
+ // The specimens' faces are loaded here (version two's looks.css is not on this page); the rules below are about the app's own text.
+ const FACE=/@font-face\{[^}]*\}/g,faces=whole.match(FACE)||[],css=whole.replace(FACE,'');
+ for(const name of js.match(/SHIPPED=new Set\(\[([^\]]+)\]/)[1].match(/[^',]+/g)){const own=faces.filter(f=>f.includes("'"+name+"'"));assert.ok(own.length,name+' has a font file here, so "Shown in the look’s own faces" is true');
+  for(const f of own){const url=f.match(/url\('([^']+)'/)[1];assert.ok(fs.existsSync(path.join(repo,'public',url))||fs.existsSync(path.join(repo,'runtime/public',url)),url);}}
  assert.ok(!/\bfetch\s*\(/.test(js),'every read and write is a command');
  assert.ok(!/localStorage|sessionStorage/.test(js),'keeps no record in the browser');
  assert.doesNotMatch(js.replace(/^\/\*[\s\S]*?\*\//,''),/not built/i,'nothing on this screen answers "not built yet"');

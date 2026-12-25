@@ -84,7 +84,7 @@ test('the list: a title and one quiet line, one Find field that says what it doe
  assert.equal(root.querySelector('[data-rs-count]').textContent,'4 topics. Most are made from your subjects\u2019 research: what you gather, record and check.');
  assert.match(root.querySelector('[data-rs-new]').textContent,/New topic/);assert.ok(root.querySelector('[data-rs-new]').classList.contains('ar-secondary'),'an ordinary button');
  const input=root.querySelector('[data-rs-ask] [name=q]');
- assert.equal(input.getAttribute('placeholder'),'Find exact words in everything you have gathered');
+ assert.equal(input.getAttribute('placeholder'),'Find exact words you have gathered');
  assert.equal(root.querySelectorAll('[data-rs-ask]').length,1,'one search');
  assert.ok(root.querySelector('[data-rs-ask] button[type=submit].ar-primary'),'its main button');
  assert.doesNotMatch(root.textContent,/not built|AI provider|Answers in sentences/,'the sentence about what is not built is gone');
