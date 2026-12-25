@@ -89,7 +89,7 @@
  /** The paragraph's words with the passage marked, as markup; null when the passage is not in them. */
  function passageMarkup(words,passage){
   const w=String(words??''),p=String(passage??'');if(!p)return null;
-  const at=w.indexOf(p);if(at<0)return null;
+  const at=w.indexOf(p);if(at<0||w.indexOf(p,at+1)>=0)return null;
   return esc(w.slice(0,at))+'<mark class="ck-mark">'+esc(p)+'</mark>'+esc(w.slice(at+p.length));
  }
  /** "Saved 14:02", or the day and time when it was not today. */
@@ -115,9 +115,9 @@
 
  function open(page,ctx){
   const id=ctx.params.id,human=v2.isHuman();
-  const st={loc:null,story:null,mag:null,magAt:null,magRecord:null,none:false,read:null,rows:[],receipt:null,receiptNote:'',busy:false,error:'',hit:null,mine:new Set(),
+  const st={loc:null,story:null,mag:null,magAt:null,magRecord:null,none:false,read:null,rows:[],receipt:null,receiptNote:'',unconfirmed:false,busy:false,error:'',hit:null,mine:new Set(),
    dec:{state:'idle',packet:null,report:null,note:'',busyOn:null},truth:{state:'idle',desk:null,note:''}};
-  let timer=null,gone=false,wanted=false,reading=null;
+  let timer=null,gone=false,wanted=false,draftRead=0,receiptRead=0;
   const $=sel=>page.querySelector(sel);
   const W=()=>v2.shared.write||{};
   // ===== capture sources: BEGIN. The list and the one button come from the subject screen (v2.shared.subject); without it this screen does without. =====
@@ -136,6 +136,7 @@
   /** A saved check that reads out of date because the last source was stopped: held, as when there never was one. */
   const stoppedHeld=(c,cur)=>!!c&&!cur&&quoteGone();
   const HELD_STOP={label:'Checks held',line:'No source to check against yet.',kind:'held'};
+  const UNCONFIRMED={label:'Saved revision not confirmed',line:'Load the current saved draft before using this check.',kind:'old'};
   // ===== capture sources: END =====
   const aborted=()=>gone||ctx.signal.aborted;
   const scope=()=>({bindingId:st.loc.bindingId,parentStudyId:id});
@@ -145,25 +146,43 @@
 
   // ---------- reading ----------
   async function loadDraft(){
-   if(st.story){
-    const read=await v2.call('magazine.working-draft.read',{storyId:st.story.storyId,pieceId:st.story.pieceId,edition:'working'});if(aborted())return false;
-    st.read=read;st.rows=W().storyRows(read);return true;
+   const ticket=++draftRead;
+   let read;
+   try{
+    read=st.story
+     ?await v2.call('magazine.working-draft.read',{storyId:st.story.storyId,pieceId:st.story.pieceId,edition:'working'})
+     :await v2.call('study-draft.read',scope());
+   }catch(error){
+    if(aborted()||ticket!==draftRead)return false;
+    if(!st.story){st.unconfirmed=true;st.hit=null;}
+    throw error;
    }
-   const read=await v2.call('study-draft.read',scope());if(aborted())return false;
-   st.read=read;st.rows=rowsOf(read);return true;
+   if(aborted()||ticket!==draftRead)return false;
+   if(st.story?read.document?.hash!==st.read?.document?.hash:!same(read.expected,st.read?.expected))st.hit=null;
+   st.read=read;st.rows=st.story?W().storyRows(read):rowsOf(read);st.unconfirmed=false;return true;
   }
   // ---------- a Magazine story: what magazine.check finds in its saved words, read only ----------
   // The check names the quoted passages it could not find in the captured transcript and any quote that looks split. It
   // saves nothing and changes nothing. Recording a check (magazine.mechanical-check) is Adrian's own decision and has no
   // screen here yet. A story has no decisions record and no claims desk of its own, so those say so where they cannot answer.
   async function loadStoryCheck(){
-   const path=st.read?.authority?.path;
+   const read=st.read,path=read?.authority?.path;
    if(!path){st.mag=null;return;}
    const [result,record]=await Promise.all([
     v2.call('magazine.check',{draft:path}),
     v2.call('magazine.mechanical-check.get',{parentStudyId:id,storyId:st.story.storyId,pieceId:st.story.pieceId}).catch(()=>null)]);
-   if(aborted())return;
+   if(aborted()||st.read!==read)return;
    st.mag=result;st.magAt=new Date().toISOString();st.magRecord=record&&record.record?record.record:null;
+  }
+  function uniquePassageRow(passage){
+   let match=null;
+   for(const row of st.rows){
+    const at=row.words.indexOf(passage);
+    if(at<0)continue;
+    if(match||row.words.indexOf(passage,at+1)>=0)return null;
+    match=row;
+   }
+   return match;
   }
   /** The findings of a story's check, in the same words as any piece's: a quote not found, a possible split. */
   function storyFindings(){
@@ -171,24 +190,26 @@
    const out=[];
    (m.quotes?.notFound||[]).forEach(passage=>out.push({f:finding({message:'NOT FOUND: "'+passage+'"',locator:{passage}}),passage}));
    if(m.splits&&m.splits.ok===false)(m.splits.lines||[]).forEach(line=>out.push({f:finding({message:String(line)}),passage:''}));
+   const checked=current();
    return out.map((x,n)=>{
-    const row=x.passage?st.rows.find(r=>r.words.includes(x.passage)):null;
+    const row=checked&&x.passage?uniquePassageRow(x.passage):null;
     return {n,f:x.f,issue:{locator:{passage:x.passage}},native:row?row.id:null,onPage:!!row,old:false};
    });
   }
   async function loadReceipt(){
+   const ticket=++receiptRead;
    try{
-    const receipt=await v2.call('study-draft.check.get',scope());if(aborted())return;
+    const receipt=await v2.call('study-draft.check.get',scope());if(aborted()||ticket!==receiptRead)return;
     st.receipt=receipt&&typeof receipt==='object'?receipt:null;st.receiptNote='';
-   }catch(error){if(aborted())return;st.receiptNote=error.message||'The saved check could not be read.';}
+   }catch(error){if(aborted()||ticket!==receiptRead)return;st.receiptNote=error.message||'The saved check could not be read.';}
   }
-  const current=()=>st.story?!!st.mag&&st.mag.draft?.hash===st.read?.document?.hash:receiptCurrent(st.receipt,st.read,{bindingId:st.loc?.bindingId,parentStudyId:id});
+  const current=()=>st.story?!!st.mag&&st.mag.draft?.hash===st.read?.document?.hash:!st.unconfirmed&&receiptCurrent(st.receipt,st.read,{bindingId:st.loc?.bindingId,parentStudyId:id});
   /** Unsaved words in Write on this device are his alone and are not part of what is checked. Only the human is told. */
   function deviceWords(){
    if(!human)return false;
    if(st.story){try{return v2.shared.read?.storyUnsaved?.(st.story)||false;}catch{return false;}}
    if(!st.loc?.bindingId)return false;
-   return v2.shared.read?.unsavedForBinding?.(root.localStorage,st.loc.bindingId,st.read?.projection||[])||false;
+   return v2.shared.read?.unsavedOnDevice?.(st.loc.bindingId,st.read?.projection||[])||false;
   }
 
   // ---------- drawing ----------
@@ -205,6 +226,7 @@
    if(st.busy)return 'Checking';
    if(!st.read)return '';
    if(st.story)return !st.mag?'Not checked':storyFindings().length?'Review needed':'No findings';
+   if(st.unconfirmed&&st.receipt)return UNCONFIRMED.label;
    if(stoppedHeld(st.receipt,current()))return HELD_STOP.label;
    return stateOf(st.receipt,current()).label;
   }
@@ -273,7 +295,8 @@
    const box=$('[data-ck-run]');if(!box)return;
    if(st.story)return paintStoryRun(box);
    keepFocus(box,()=>{
-    const c=st.receipt,cur=current(),held=stoppedHeld(c,cur),s=held?HELD_STOP:stateOf(c,cur),why=heldWhy(c),empty=!st.rows.some(r=>r.words.trim());
+    const c=st.receipt,cur=current(),held=!st.unconfirmed&&stoppedHeld(c,cur);
+    const s=st.unconfirmed&&c?UNCONFIRMED:held?HELD_STOP:stateOf(c,cur),why=heldWhy(c),empty=!st.rows.some(r=>r.words.trim());
     // capture sources: a saved check that reads out of date needs the list, to know whether a stop took the last source
     if(cs&&c&&!cur&&!st.busy)cs.ensure();
     const mainBlock=!!cs&&!st.busy&&(noSourceHeld(c)||held);
@@ -308,9 +331,12 @@
   }
   function paintWords(){
    const box=$('[data-ck-text]');if(!box)return;
+   const active=doc.activeElement;
+   const keep=st.hit&&active?.dataset?.ckP===st.hit.id&&box.contains(active)?st.hit.id:null;
    const flags=new Set(currentFindings().filter(x=>x.onPage).map(x=>x.native));
    const rows=st.rows.filter(r=>r.words.trim());
    box.innerHTML=rows.length?rows.map(r=>rowHTML(r,flags)).join(''):`<p class="ck-dim" role="status">There are no saved words in this piece yet. <a href="${esc(writeHref())}">Write them in Write</a>, then check them here.</p>`;
+   if(keep)box.querySelector(`[data-ck-p="${CSS.escape(keep)}"][data-hit="true"]`)?.focus({preventScroll:true});
   }
 
   // ---------- pressing a finding: its words come into view on the page ----------
@@ -332,9 +358,12 @@
    try{
     if(st.story){await loadDraft();if(aborted())return;await loadStoryCheck();}
     else{
+     const ticket=++receiptRead;
      const receipt=await v2.call('study-draft.check.post',{...scope(),expected:st.read.expected,operationId});
-     if(aborted())return;
-     st.receipt=receipt;st.receiptNote='';
+     if(aborted()||ticket!==receiptRead)return;
+     st.receipt=receipt;st.receiptNote='';st.unconfirmed=true;
+     // The check may have completed before an independent save, while its reply was still in flight.
+     await loadDraft();
     }
    }catch(error){
     if(aborted())return;
@@ -366,7 +395,10 @@
     if(aborted()||!st.loc||st.none||!st.read)return;// nothing is open to keep up with yet, or this story has no draft
     if(st.busy)return;// shown after the check, which asks again
     wanted=false;
-    try{await loadAll();}catch{return;}
+    try{await loadAll();}catch{
+     if(!aborted()){paintRun();paintWords();}
+     return;
+    }
     if(aborted())return;
     paintRun();paintWords();loadDecisions();loadTruth();
    },250);
@@ -509,6 +541,11 @@
   page.addEventListener('toggle',onToggle,true);
   ctx.on({kinds:['study-draft*','current-work*','study-ai*','concept*','study.outputs*','consent*','magazine*']},e=>{
    if(e&&!e.reset&&e.operationId&&st.mine.has(e.operationId))return;// this screen's own check
+   if(!st.story&&st.receipt&&e?.scope?.id===st.loc?.bindingId&&v2.shared.read?.changesWords?.(e.kind)){
+    st.unconfirmed=true;
+    st.hit=null;
+    paintRun();paintWords();
+   }
    soon();
   });
   ctx.on({},e=>{if(e?.reset)soon();});

@@ -26,10 +26,38 @@
  function currentManuscriptView(){return [5,6].includes(stage())&&current().view==='article'&&!!document.getElementById('manuscript')&&currentWritingOwner();}
  function artifact(){const article=currentArticle();if(article)return article.kind==='magazine'?'magazine:'+article.project.id+':'+article.owner.storyId+':'+article.owner.pieceId:'native:'+article.project.id+':'+article.owner.bindingId;const p=current(),o=selected(),b=native();return o?'output:'+p.id+':'+o.id+':'+(o.edition||'current'):[5,6,7].includes(stage())&&b?'native:'+p.id+':'+b.id:'stage:'+p.id+':'+stage();}
  function status(message){let node=document.getElementById('wn-message');if(node){node.textContent=message;node.hidden=!message;}}
- function capture({pickup=false}={}){rememberNavigationOwner();const p=current(),ws=document.getElementById('workspace');if(!ws)return;const priorPickup=lastLocation(p.id),key=artifact(),proof=window.studyDraft?.currentProof?.(),nodes=[...ws.querySelectorAll('#manuscript [data-block],[data-draft-passage],[data-research-point]')],top=ws.getBoundingClientRect().top;
+ let lastManuscriptSelection=null;
+ function manuscriptSelection(editor){
+  const selection=window.getSelection();
+  if(!selection?.rangeCount||!editor?.contains(selection.anchorNode))return null;
+  const range=selection.getRangeAt(0),blockAt=node=>(node.nodeType===1?node:node.parentElement)?.closest('[data-block]');
+  const block=blockAt(range.startContainer);
+  if(!block||block!==blockAt(range.endContainer))return null;
+  const before=range.cloneRange();before.selectNodeContents(block);before.setEnd(range.startContainer,range.startOffset);
+  return {block,start:before.toString().length,length:range.toString().length,text:block.textContent,
+   backward:!range.collapsed&&selection.anchorNode===range.endContainer&&selection.anchorOffset===range.endOffset};
+ }
+ function rememberManuscriptSelection(){
+  const editor=document.getElementById('manuscript'),selection=manuscriptSelection(editor),ws=document.getElementById('workspace');
+  if(selection&&ws)lastManuscriptSelection={editor,selection,projectId:current().id,proof:editProof(window.studyDraft?.currentProof?.()),
+   offset:selection.block.getBoundingClientRect().top-ws.getBoundingClientRect().top};
+ }
+ document.addEventListener('selectionchange',rememberManuscriptSelection);
+ function capture({pickup=false,journal=true}={}){if(journal)rememberNavigationOwner();const p=current(),ws=document.getElementById('workspace');if(!ws)return;const key=artifact(),proof=window.studyDraft?.currentProof?.(),nodes=[...ws.querySelectorAll('#manuscript [data-block],[data-draft-passage],[data-research-point]')],top=ws.getBoundingClientRect().top;
  const target=nodes.find(n=>n.getBoundingClientRect().bottom>top+90)||nodes[0],item={scroll:ws.scrollTop,stage:stage(),mode:writingMode()};if(target)item.anchor={id:target.dataset.block||target.dataset.draftPassage||target.dataset.researchPoint,kind:target.hasAttribute('data-research-point')?'research':'passage',offset:target.getBoundingClientRect().top-top};if(target&&item.anchor.kind==='passage'){item.anchor.text=target.textContent;item.anchor.index=nodes.filter(n=>!n.hasAttribute('data-research-point')).indexOf(target);}
- const s=window.getSelection();if(s?.rangeCount&&document.getElementById('manuscript')?.contains(s.anchorNode)){const range=s.getRangeAt(0),a=(range.startContainer.nodeType===1?range.startContainer:range.startContainer.parentElement).closest('[data-block]'),z=(range.endContainer.nodeType===1?range.endContainer:range.endContainer.parentElement).closest('[data-block]');if(a&&a===z){const before=range.cloneRange();before.selectNodeContents(a);before.setEnd(range.startContainer,range.startOffset);item.selection={id:a.dataset.block,start:before.toString().length,length:range.toString().length,text:a.textContent,index:nodes.filter(node=>!node.hasAttribute('data-research-point')).indexOf(a)};}}
- if(proof)item.proof={bindingId:proof.bindingId,draftHash:proof.draftHash,...(proof.owner?{owner:JSON.parse(JSON.stringify(proof.owner))}:{})};const prior=local(p.id).locations[key];if(!item.selection&&prior?.selection&&prior.proof?.bindingId===item.proof?.bindingId&&prior.proof?.draftHash===item.proof?.draftHash)item.selection=prior.selection;const entry=local(p.id);if(!entry.pickup&&priorPickup?.key)entry.pickup={key:priorPickup.key,item:priorPickup.item};entry.locations[key]=item;if(pickup&&stage()>=3&&stage()<=11){entry.last={stage:stage(),outputId:selected()?.id||null,bindingId:[5,6,7].includes(stage())?native()?.id||null:null};entry.pickup={key,item:JSON.parse(JSON.stringify(item))};}persist();return {key,item,projectId:p.id};}
+ const editor=ws.querySelector('#manuscript');
+ const last=lastManuscriptSelection;
+ const exact=manuscriptSelection(editor);
+ const selection=exact||(last?.editor===editor&&last.projectId===p.id&&matchingSelectionProof(proof,last.proof)?last.selection:null);
+ if(selection&&editor.contains(selection.block)&&selection.block.textContent===selection.text){
+  const {block,start,length,text,backward}=selection;
+  item.selection={id:block.dataset.block,start,length,text,backward,
+   index:nodes.filter(node=>!node.hasAttribute('data-research-point')).indexOf(block),offset:exact?block.getBoundingClientRect().top-top:last.offset};
+ }
+
+ if(proof)item.proof={bindingId:proof.bindingId,draftHash:proof.draftHash,...(proof.owner?{owner:JSON.parse(JSON.stringify(proof.owner))}:{})};
+ if(!journal)return {key,item,projectId:p.id};
+ const priorPickup=lastLocation(p.id),prior=local(p.id).locations[key];if(!item.selection&&prior?.selection&&prior.proof?.bindingId===item.proof?.bindingId&&prior.proof?.draftHash===item.proof?.draftHash)item.selection=prior.selection;const entry=local(p.id);if(!entry.pickup&&priorPickup?.key)entry.pickup={key:priorPickup.key,item:priorPickup.item};entry.locations[key]=item;if(pickup&&stage()>=3&&stage()<=11){entry.last={stage:stage(),outputId:selected()?.id||null,bindingId:[5,6,7].includes(stage())?native()?.id||null:null};entry.pickup={key,item:JSON.parse(JSON.stringify(item))};}persist();return {key,item,projectId:p.id};}
  // Editing has a separate device recovery record. It never advances the
  // navigation journal or its explicit pickup pointer.
  const EDIT_KEY='ar-study-last-edit-v1';let edits={};try{edits=JSON.parse(localStorage.getItem(EDIT_KEY)||'{}')||{};}catch{}
@@ -80,9 +108,56 @@
  // Browser writing has no native proof. Its project/artifact, paragraph id and
  // exact saved text below remain the admission check; native owners need theirs.
  function matchingSelectionProof(now,saved){if(!now&&!saved)return true;if(!now||!saved||typeof now.draftHash!=='string'||!now.draftHash||now.draftHash!==saved.draftHash)return false;if(typeof now.bindingId==='string'&&now.bindingId)return now.bindingId===saved.bindingId;return now.bindingId===null&&saved.bindingId===null&&['kind','storyId','pieceId','partKey','path'].every(key=>typeof now.owner?.[key]==='string'&&now.owner[key]===saved.owner?.[key]);}
- function restore(){if(!pending||Date.now()>pending.until){pending=null;return;}const {key,item,projectId}=pending;if(current().id!==projectId||artifact()!==key){pending=null;return;}const ws=document.getElementById('workspace');if(!ws)return;let target;if(item.anchor)target=[...ws.querySelectorAll(item.anchor.kind==='research'?'[data-research-point]':'#manuscript [data-block],[data-draft-passage]')].find(n=>(n.dataset.block||n.dataset.draftPassage||n.dataset.researchPoint)===item.anchor.id);
- if(item.anchor&&!target)return;if(target)ws.scrollTop+=target.getBoundingClientRect().top-ws.getBoundingClientRect().top-item.anchor.offset;else ws.scrollTop=item.scroll;
- const s=item.selection,proof=window.studyDraft?.currentProof?.();if(s&&matchingSelectionProof(proof,item.proof)){const block=[...ws.querySelectorAll('#manuscript [data-block],[data-draft-passage]')].find(n=>(n.dataset.block||n.dataset.draftPassage)===s.id);if(block?.textContent===s.text){const walk=document.createTreeWalker(block,NodeFilter.SHOW_TEXT);let n,pos=0,start=null,end=null;while(n=walk.nextNode()){if(!start&&s.start<=pos+n.length)start=[n,s.start-pos];if(s.start+s.length<=pos+n.length){end=[n,s.start+s.length-pos];break;}pos+=n.length;}if(start&&end){const range=document.createRange();range.setStart(...start);range.setEnd(...end);const selection=window.getSelection();selection.removeAllRanges();selection.addRange(range);}}}pending=null;}
+ function restore(){
+  if(!pending||Date.now()>pending.until){pending=null;return false;}
+  const {key,item,projectId}=pending;
+  if(current().id!==projectId||artifact()!==key){pending=null;return false;}
+  const ws=document.getElementById('workspace');if(!ws)return false;
+  // The Combined frame changes the manuscript geometry after the underlying editor renders.
+  if(item.selection&&item.stage===5&&item.proof?.bindingId&&document.body.classList.contains('combined-on')&&!ws.querySelector('#combined-piece-frame'))return false;
+  const passages=()=>[...ws.querySelectorAll('#manuscript [data-block],[data-draft-passage]')];
+  const idOf=node=>node.dataset.block||node.dataset.draftPassage||node.dataset.researchPoint;
+  const align=(node,offset)=>{ws.scrollTop+=node.getBoundingClientRect().top-ws.getBoundingClientRect().top-offset;};
+  const anchor=item.anchor;
+  if(anchor){
+   const nodes=anchor.kind==='research'?[...ws.querySelectorAll('[data-research-point]')]:passages();
+   const target=nodes.find(node=>idOf(node)===anchor.id);
+   if(!target)return false;
+   align(target,anchor.offset);
+  }else ws.scrollTop=item.scroll;
+  pending=null;
+  const s=item.selection;
+  if(!s||!matchingSelectionProof(window.studyDraft?.currentProof?.(),item.proof))return false;
+  const block=passages().find(node=>idOf(node)===s.id);
+  if(!block||block.textContent!==s.text)return false;
+  const walker=document.createTreeWalker(block,NodeFilter.SHOW_TEXT);
+  let node,offset=0,start=null,end=null;
+  while(node=walker.nextNode()){
+   if(!start&&s.start<=offset+node.length)start=[node,s.start-offset];
+   if(s.start+s.length<=offset+node.length){end=[node,s.start+s.length-offset];break;}
+   offset+=node.length;
+  }
+  if(!start||!end)return false;
+  if(item.mode==='write'&&writingMode()==='write')block.closest('#manuscript')?.focus({preventScroll:true});
+  const selection=window.getSelection();
+  if(s.backward&&selection.setBaseAndExtent)selection.setBaseAndExtent(...end,...start);
+  else{const range=document.createRange();range.setStart(...start);range.setEnd(...end);selection.removeAllRanges();selection.addRange(range);}
+  if(Number.isFinite(s.offset))align(block,s.offset);
+  return true;
+ }
+ let viewportIntent=0;
+ for(const type of ['pointerdown','keydown','beforeinput','wheel'])document.addEventListener(type,()=>{viewportIntent++;},true);
+ function restoreCaptured(location,{afterPaint=false}={}){
+  const apply=()=>{
+   if(!location?.item||current().id!==location.projectId||artifact()!==location.key||!matchingSelectionProof(window.studyDraft?.currentProof?.(),location.item.proof))return false;
+   window.c3Shell?.run?.();
+   arm(location);return restore();
+  };
+  const intent=++viewportIntent;
+  if(!afterPaint)return apply();
+  // Closing an overlay can change the manuscript width and chrome on the next paint.
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{if(intent===viewportIntent)apply();}));
+ }
  async function flush(){if(window.studyOutputConnection?.flush)await window.studyOutputConnection.flush();else{const proof=await window.studyDraft?.flush?.();if(proof?.dirty)throw Error('Save or resolve your changes before changing views.');}}
  function arm(location){if(location)pending={...location,until:Date.now()+4000};}
  function bindingKey(id){const b=native();return b?.parentStudyId===id?JSON.stringify([b.id,b.status||null,b.kind||null,b.canonicalOutputId||null]):null;}
@@ -144,7 +219,15 @@
   if(typeof articleStageOwner!=='function')throw Error('The maintained piece view is unavailable.');const admission=()=>{const currentProof=window.studyDraft?.currentProof?.();if(request!==modeRequest||current()!==p||p.viewedStage!==guardStage||p.view!==guardView||currentProof?.parentStudyId!==p.id||currentProof.dirty||currentProof.draftHash!==proof.draftHash)throw Error('The selected piece changed before navigation could commit.');};admission();if(mode==='arrange'&&target.kind==='magazine'){const park=window.studyOutputConnection?.parkForMagazine;if(typeof park==='function')await park({projectId:p.id,owner:window.studyDraft.currentOwner(),expectedHash:proof.draftHash,originGuard:admission});else throw Error('The Article arrangement handoff is unavailable. Keep the current piece open.');admission();}await articleStageOwner(mode==='check'?7:9,{originGuard:admission});if(request!==modeRequest||current()!==p)throw Error('The selected project changed before its view opened.');const after=window.studyDraft?.currentProof?.();if(after?.parentStudyId!==p.id||after.draftHash!==proof.draftHash)throw Error('The piece revision changed before its view opened.');navigationOwners.set(p.id,{...target,hash:after.draftHash});paint();return true;
  }
  async function applyMode(mode,ownedArticle,request){try{mode=({edit:'write',preview:'read'})[mode]||mode;if(['write','read','check'].includes(mode)&&![5,6,7].includes(stage())&&selection()?.projectId===current().id&&selection()?.owner?.kind==='native')return await navigateOwnedView(mode,request);if((mode==='check'&&(![5,6,7,9].includes(stage())||stage()===9&&currentMagazine({retained:true}))||mode==='arrange'&&(stage()!==9||currentMagazine({retained:true})))&&!mountedCarousel())return await navigateOwnedView(mode,request);const p=current(),id=p.id,proof=window.studyDraft?.currentProof?.(),binding=native(),check=()=>{if(request!==modeRequest)throw supersededMode;if(current()!==p||current().id!==id)throw Error('The selected project changed.');const key=value=>JSON.stringify([value?.projectId,value?.rootBindingId,value?.output?.id]);if(key(selection())!==key(connected))throw Error('The selected output changed. Keep the current output open and try again.');},connected=selection();if(window.studyDraft?.currentOwner?.()?.kind==='magazine'&&[5,6,7].includes(stage())&&!currentMagazine())throw Error('The current Article owner does not match its saved proof.');const explicitArticle=ownedArticle&&currentArticle({native:true});if(ownedArticle&&(!explicitArticle||explicitArticle.kind!=='native'||ownedArticle.parentStudyId!==id||ownedArticle.bindingId!==explicitArticle.owner.bindingId))throw Error('The requested Article does not match its current writer.');if((currentArticle()||explicitArticle)&&['write','read','check'].includes(mode)){await articleMode(mode,request,!!explicitArticle);paint();return;}if(mountedCarousel()&&['write','read','arrange','check'].includes(mode)){if(mode!=='check')carouselCheck=null;const changed=await mountedCarouselMode(mode,request);paint();return changed;}let o=selected();if(mode!=='check')carouselCheck=null;if(mode==='check'&&connected?.projectId===id&&connected.output?.kind==='carousel'){await flush();check();if(stage()!==9||!window.studyOutputConnection?.carouselCheckSnapshot?.()){await window.realOutputOverview.onAction({projectId:id,outputId:connected.output.id,kind:'read'});check();}if(typeof window.studyOutputConnection.waitForCarouselCheck==='function')await window.studyOutputConnection.waitForCarouselCheck({bindingId:connected.rootBindingId,parentStudyId:id,outputId:connected.output.id});check();window.studyOutputConnection.setCarouselView('read');check();if(!window.studyOutputConnection.carouselCheckSnapshot())throw Error('The exact saved carousel words are unavailable.');carouselCheck=carouselCheckKey();paint();return;}if(['write','read','arrange'].includes(mode)&&!o&&connected?.projectId===id&&connected.output?.kind==='carousel'){status('Reading this carousel’s saved output details. Keeping the current output open.');try{await refreshOutputs(id);}catch(error){check();throw Error('This carousel’s saved output details are unavailable. '+error.message);}check();o=selected();if(!o)throw Error('This carousel’s saved output details are unavailable. Keep this output open and try again.');status('');}if(['write','read','arrange'].includes(mode)&&o?.format==='Carousel'&&stage()===9&&typeof window.studyOutputConnection?.setCarouselView==='function'){const changed=typeof window.studyOutputConnection.requestCarouselView==='function'?await window.studyOutputConnection.requestCarouselView(mode):window.studyOutputConnection.setCarouselView(mode);if(changed===false)return false;check();paint();return;}if(['write','read'].includes(mode)&&currentManuscriptView()&&typeof window.studyDraft?.setViewMode==='function'){const open=mode==='write'?window.studyDraft?.edit:window.studyDraft?.read;if(typeof open==='function'){await open();check();paint();return;}}if(mode==='write'&&currentWritingOwner()&&proof?.dirty&&proof.parentStudyId===id&&binding?.id===proof.bindingId&&binding.parentStudyId===id&&typeof window.studyDraft?.resumeCurrent==='function'){await window.studyDraft.resumeCurrent({bindingId:binding.id,parentStudyId:id});paint();return;}await flush();check();const from=capture();if(o){if(mode==='write'||mode==='read'||mode==='check'){if(o.format==='Carousel'){if(mode==='check')throw Error('Open this exact carousel before checking its saved words.');await window.realOutputOverview.onAction({projectId:id,outputId:o.id,kind:mode==='write'?'words':'read'});check();}else{await window.realOutputOverview.onAction({projectId:id,outputId:o.id,kind:'native'});check();await viewPhase({write:5,read:6,check:7}[mode]);}}else{await window.studyOutputConnection.selectOutput({projectId:id,outputId:o.id});check();if(mode==='arrange')await window.realOutputOverview.onAction({projectId:id,outputId:o.id,kind:'arrange'});else if(['Post','Product listing'].includes(o.format))throw Error('This is a content draft. Platform layout, export and publication are not connected; continue in Write or Check.');else await viewPhase(10);}}else await viewPhase({write:5,read:6,check:7}[mode]);if(current().id===id&&from?.key===artifact()){arm(from);restore();}paint();}catch(error){if(error===supersededMode)return false;throw error;}}
- async function changeMode(mode,ownedArticle=null){return applyMode(mode,ownedArticle,++modeRequest);}
+ async function changeMode(mode,ownedArticle=null){
+  const request=++modeRequest,project=current(),from=stage();
+  const changed=await applyMode(mode,ownedArticle,request);
+  if(changed!==false&&mode==='write'&&[2,3,4].includes(from)&&request===modeRequest&&current()===project&&stage()===5&&!window.browserNavigation?.isReplaying?.()){
+   const key=artifact(),item=saved.projects[project.id]?.locations?.[key];
+   if(item?.stage===5&&item.selection)restoreCaptured({key,item,projectId:project.id});
+  }
+  return changed;
+ }
  // The visible rail keeps the original stage buttons. Write/Read must enter
  // the same selected piece through its maintained mode owner before raw stage
  // handlers can replace a carousel with the working manuscript.
@@ -186,6 +269,6 @@
  function decorate(){group();paint();restore();void load();}
  const oldRender=render;render=function(...args){const token=++generation,result=oldRender.apply(this,args);if(result?.then)return result.then(value=>{if(token===generation)decorate();return value;});decorate();return result;};
  for(const name of ['viewPhase','switchProject','setView']){const previous=window[name];if(typeof previous!=='function')continue;if(name==='viewPhase')articleStageOwner=previous;window[name]=async function(...args){try{const n=Number(args[0]),retainedMagazine=currentMagazine({retained:true});if(name==='viewPhase'&&[5,6].includes(n)&&stage()===12&&window.studyDraft?.currentOwner?.()?.kind==='magazine'&&!retainedMagazine)throw Error('The current Article owner does not match its saved proof.');if(name==='viewPhase'&&[5,6,7].includes(n)&&![5,6,7].includes(stage())&&selection()?.projectId===current().id&&selection()?.owner?.kind==='native')return changeMode(n===7?'check':n===6?'read':'write');if(name==='viewPhase'&&[5,6,7].includes(n)&&(currentArticle()||window.studyDraft?.currentOwner?.()?.kind==='magazine'&&[5,6,7].includes(stage())))return changeMode(n===7?'check':n===6?'read':'write');if(name==='viewPhase'&&[5,6,7].includes(n)&&!(stage()===12&&retainedMagazine)&&selection()?.projectId===current().id&&selection()?.output?.kind==='carousel'){if(n===7&&window.c3WorkbenchFrame?.openTool)return window.c3WorkbenchFrame.openTool('check');return changeMode(n===7?'check':n===5?'write':'read');}if(name==='viewPhase'&&[5,6].includes(n)&&currentManuscriptView()&&typeof window.studyDraft?.setViewMode==='function'){const open=n===6?window.studyDraft?.read:window.studyDraft?.edit;if(typeof open==='function'){const result=await open();decorate();return result;}}await flush();capture();const result=await previous(...args);const p=current(),key=artifact(),item=local(p.id).locations[key];if(item)arm({projectId:p.id,key,item});decorate();return result;}catch(error){status(error.message);}};}
- let queued=false;const observer=new MutationObserver(()=>{if(queued)return;queued=true;queueMicrotask(()=>{queued=false;group();paint();restore();});});observer.observe(document.getElementById('app')||document.body,{childList:true,subtree:true});
- window.addEventListener('study-carousel-view',event=>{if(event.detail?.mode&&event.detail.mode!=='read')carouselCheck=null;paint();});window.addEventListener('study-write-view',paint);window.addEventListener('study-draft-change',()=>{lastEditedLocation(current().id,{savedChange:true});if(syncBinding(current().id))void load();paint();});window.addEventListener('study-output-selection',()=>{const p=current(),r=room(p.id),value=selection();if(value?.projectId===p.id&&!r.data?.outputs?.some(o=>o.id===value.output?.id)){invalidate(r);void load();}paint();});document.addEventListener('input',event=>{const target=event.target;if(target?.closest?.('#workspace #manuscript'))recordEdit(event);});window.addEventListener('pagehide',event=>{capture();if(!event.persisted)observer.disconnect();});window.workspaceNavigation={refreshOutputs,refresh:()=>{invalidate(room(current().id));decorate();},changeMode,navigationOwner,whenNavigationReady,isCarouselCheck,capture,lastLocation,lastEditedLocation,resumeLast,selectedOutput:()=>selected(),outputs:id=>room(id).data?.outputs||null,loadOutputs:load};decorate();
+ let queued=false;const observer=new MutationObserver(()=>{if(queued)return;queued=true;queueMicrotask(()=>{queued=false;if(lastManuscriptSelection&&!lastManuscriptSelection.editor.isConnected)lastManuscriptSelection=null;group();paint();restore();});});observer.observe(document.getElementById('app')||document.body,{childList:true,subtree:true});
+ window.addEventListener('study-carousel-view',event=>{if(event.detail?.mode&&event.detail.mode!=='read')carouselCheck=null;paint();});window.addEventListener('study-write-view',paint);window.addEventListener('study-draft-change',()=>{lastEditedLocation(current().id,{savedChange:true});if(syncBinding(current().id))void load();paint();});window.addEventListener('study-output-selection',()=>{const p=current(),r=room(p.id),value=selection();if(value?.projectId===p.id&&!r.data?.outputs?.some(o=>o.id===value.output?.id)){invalidate(r);void load();}paint();});document.addEventListener('input',event=>{const target=event.target;if(target?.closest?.('#workspace #manuscript'))recordEdit(event);});window.addEventListener('pagehide',event=>{capture();if(!event.persisted)observer.disconnect();});window.workspaceNavigation={refreshOutputs,refresh:()=>{invalidate(room(current().id));decorate();},changeMode,navigationOwner,whenNavigationReady,isCarouselCheck,capture,restoreCaptured,lastLocation,lastEditedLocation,resumeLast,selectedOutput:()=>selected(),outputs:id=>room(id).data?.outputs||null,loadOutputs:load};decorate();
 })();

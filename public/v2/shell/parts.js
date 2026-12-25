@@ -114,5 +114,10 @@
   }
   return box.outerHTML;
  }
- root.V2Parts=Object.freeze({esc,icon,ring,step,notBuilt,say,undo,sheet,reorder,storyProse});
+ function teaRecordLink(standing){
+  const entry=standing?.teaRecordId;
+  if(typeof entry!=='string'||!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(entry))return '';
+  return `<a class="ar-link" data-tea-record href="https://www.teajia.com/admin/compass?tab=library&amp;entry=${esc(entry)}" target="_blank" rel="noopener noreferrer">Open tea record${icon('out')}</a>`;
+ }
+ root.V2Parts=Object.freeze({teaRecordLink,esc,icon,ring,step,notBuilt,say,undo,sheet,reorder,storyProse});
 })(window);

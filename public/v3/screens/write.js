@@ -55,18 +55,21 @@
    if(!r.safe||!edits.has(r.id))continue;
    const text=edits.get(r.id).text;
    if(!String(text).trim()){if(r.id!==hold&&r.words!=='')gone.push({kind:'delete',id:r.id});continue;}
+   // An unfinished line stays in the safety buffer until it has words after its break.
+   if(pendingLine(text))continue;
    const d=minimalDiff(r.words,text);
-   if(d)ops.push({kind:'text',id:r.id,...d,seenBlockHash:r.hash});
+   if(d)ops.push({kind:d.insert.includes('\n')?'lineBreakText':'text',id:r.id,...d,seenBlockHash:r.hash});
   }
   const anchorOf=a=>{let id=a.afterId,guard=0;while(id&&!byId.has(id)&&guard++<1000){const p=added.find(x=>x.id===id);id=p?p.afterId:null;}return id;};
   for(const a of added){
-   const text=String(a.text||'').trim();if(!text)continue;
+   const text=String(a.text||'').trim();if(!text||pendingLine(a.text))continue;
    const anchor=anchorOf(a),at=anchor?rows.findIndex(r=>r.id===anchor):-1;
    ops.push({kind:'insert',id:a.id,beforeId:at>=0?(rows[at+1]?.id??null):null,raw:text});
   }
   return ops.concat(gone);
  }
-const flat=text=>String(text??'').replace(/\s*[\r\n]+\s*/g,' ');
+ const flat=text=>String(text??'').replace(/\s*[\r\n]+\s*/g,' ');
+ const pendingLine=text=>/\n[^\S\n]*$/.test(text);
  /** Which of a suggestion's replacements can be shown on a passage he can see. */
  const proposalView=(item,review)=>{
   const purpose=review.purpose||item.purpose||'';
@@ -87,12 +90,13 @@ const flat=text=>String(text??'').replace(/\s*[\r\n]+\s*/g,' ');
   let bindingId=standing.facts?.bindingId||null,native=true;
   const piece=form&&/^out:/.test(form.key||'')?form.id:null;
   if(piece&&bindingId){
-   try{
-    const outs=await v2.call('study.outputs',{rootBindingId:bindingId,parentStudyId:id,selectedOutputId:piece});
-    const owner=(outs?.outputBindings||[]).find(b=>b.outputId===piece)?.wordOwner;
-    if(owner&&owner.kind==='native'&&owner.bindingId)bindingId=owner.bindingId;
-    else if(owner&&owner.kind!=='native'){bindingId=null;native=false;}
-   }catch{/* the subject's own words stay the owner */}
+   const outs=await v2.call('study.outputs',{rootBindingId:bindingId,parentStudyId:id,selectedOutputId:piece}).catch(()=>null);
+   const owner=(outs?.outputBindings||[]).find(b=>b.outputId===piece)?.wordOwner;
+   if(!owner||(owner.kind==='native'&&!owner.bindingId)){
+    throw new Error('This piece’s writing could not be verified. Reopen the piece to try again.');
+   }
+   native=owner.kind==='native';
+   bindingId=native?owner.bindingId:null;
   }
   // A Magazine story's words are the Magazine's own: the form's owner names the story and the piece, and there is no draft
   // binding. Write, Read and Check reach them with magazine.working-draft.* and magazine.check.
@@ -148,12 +152,11 @@ const flat=text=>String(text??'').replace(/\s*[\r\n]+\s*/g,' ');
    const href=f.kind==='article'?v2.href(at+'/:id',{id},{piece:/^out:/.test(f.key)?f.id:undefined}):v2.href('subject/:id',{id},{form:f.key});
    return `<a href="${esc(href)}"${here?' aria-current="page"':''} title="${esc(names.get(f.key))}">${esc(names.get(f.key))}</a>`;
   };
-  const seg=MODES.map(([m,label])=>m===at?`<span aria-current="true">${label}</span>`:`<a href="${esc(v2.href(m+'/:id',{id},{piece:piece||undefined}))}">${label}</a>`).join('');
-  // One line on a computer and two fixed lines on a phone, in every state: the way back (the arrow and the subject's
-  // name; "Back to" is said in its label and title), the piece tabs, the Write | Read | Check segment, then `right`
-  // (the status in its one place, then the tools by name), which never wraps.
+  const seg=MODES.map(([m,label])=>m===at?`<span aria-current="true">${label}</span>`:`<a href="${esc(v2.href(m+'/:id',{id},{piece:piece||undefined}))}"${m==='read'?' data-write-read':''}>${label}</a>`).join('');
+  // One line on a computer and two fixed lines on a phone, in every state: the way back (named after the subject), the
+  // piece tabs, the Write | Read | Check segment, then `right` (the status place and the tools), which never wraps.
   return `<div class="wr-bar" data-wr-bar>
-    <a class="wr-back" href="${esc(v2.href('subject/:id',{id}))}" aria-label="${esc(name?'Back to '+name:'Back to the subject')}" title="${esc(name?'Back to '+name:'Back to the subject')}">${icon('back')}<span>${esc(name||'The subject')}</span></a>
+    <a class="wr-back" href="${esc(v2.href('subject/:id',{id}))}" aria-label="${esc(name?'Back to '+name:'Back to the subject')}" title="${esc(name?'Back to '+name:'Back to the subject')}">${icon('back')}<span class="wr-back-full">${esc(name||'The subject')}</span><span class="wr-back-short" aria-hidden="true">Back</span></a>
     <nav class="wr-tabs" aria-label="Pieces of this subject">${forms.map(formTab).join('')}<a href="${esc(v2.href('subject/:id',{id}))}" aria-label="Add a piece on the subject page" title="Add a form on the subject page">${icon('plus')}</a></nav>
     <span class="wr-sep" aria-hidden="true"></span>
     <div class="wr-seg" role="group" aria-label="Write, Read or Check">${seg}</div>
@@ -161,7 +164,18 @@ const flat=text=>String(text??'').replace(/\s*[\r\n]+\s*/g,' ');
     <span class="wr-right">${right}</span>
    </div>`;
  }
- v2.shared.write=Object.freeze({rowsOf,minimalDiff,buildOps,flat,proposalView,savedLabel,locate,bar,storyOf,storyRows});
+ // View positions live in this tab only. A full-page Advanced handoff keeps one in session storage until Write returns.
+ const positions=new Map();
+ const departedPositionKey='ar-v3-write-departed-position';
+ const departingWriters=new Map();
+ let preview=null;
+ const positionKey=(id,piece,bindingId)=>JSON.stringify([id,piece||null,bindingId]);
+ function takePreview(id,piece,bindingId){
+  const value=preview;preview=null;
+  return value?.key===positionKey(id,piece,bindingId)?value:null;
+ }
+ function clearPreview(){preview=null;}
+ v2.shared.write=Object.freeze({takePreview,clearPreview,rowsOf,minimalDiff,buildOps,flat,proposalView,savedLabel,locate,bar,storyOf,storyRows});
 
 
  let live=null;// the open screen, so leaving it can save and clean up
@@ -187,6 +201,12 @@ const flat=text=>String(text??'').replace(/\s*[\r\n]+\s*/g,' ');
  /** Finds the piece first: a Magazine story's words have their own editor, any other subject's use the draft one. */
  function openAny(page,ctx){
   let inner=null,gone=false;
+  // Keep the editor's selection when opening the external record. The link's click still opens a tab.
+  page.addEventListener('mousedown',event=>{
+   if(event.button===0&&event.target.closest('[data-tea-record]')&&page.contains(doc.activeElement)){
+    event.preventDefault();
+   }
+  });
   const ready=(async()=>{
    let found=null;
    try{found=await quickStory(ctx.params.id,ctx.query.piece)||await locate(ctx.params.id,ctx.query.piece);}catch{/* the draft screen shows the reason below */}
@@ -203,16 +223,18 @@ const flat=text=>String(text??'').replace(/\s*[\r\n]+\s*/g,' ');
    starting:false,creating:false,making:false,startSaid:false,saving:false,again:false,running:null,refreshWanted:false,saveSeq:0,sent:[],retryMs:8000,baseWords:new Map(),reading:new Map(),savedAt:null,problem:'',stopped:false,conflict:null,props:[],dropped:0,sources:null,
    src:false,focus:false,ops:new Set(),human,
    plain:false,fail:null,trying:false,back:null,ask:null,saves:new Map(),composing:false,paintWanted:false,kept:[]};
-  const clk={timer:null,startTimer:null,propTimer:null,presenceTimer:null,presenceSeq:0,presenceOk:true,presenceSent:'',gone:false};
+  const clk={timer:null,startTimer:null,propTimer:null,presenceTimer:null,presenceSeq:0,presenceOk:true,presenceSent:null,presenceDirty:false,gone:false,retired:false,opening:true};
   const session=uuid().slice(0,8);
+  let editorPosition=null,pointedAtRead=false;
+  const readLink='.wr-seg a[data-write-read]';
   const $=sel=>page.querySelector(sel);
   const scope=()=>({bindingId:st.bindingId,parentStudyId:id});
   const dirty=()=>[...st.edits.keys()].length>0||st.added.some(a=>String(a.text).trim());
-  const say=(text,tone='info')=>v2.ui.say(text,{tone});
+  const say=(text,tone='info')=>{if(!clk.gone)return v2.ui.say(text,{tone});};
   const mine=operationId=>{st.ops.add(operationId);return operationId;};
 
   // ---------- the other files: the paragraphs and saving, the suggestions and notes ----------
-  const W={st,clk,page,ctx,id,human,session,$,scope,dirty,say,mine,lib:{esc,icon,own,uuid,clock,savedLabel,AUTOSAVE_MS,rowsOf,minimalDiff,buildOps,flat,proposalView,bar,tabNames}};
+  const W={st,clk,page,ctx,id,human,session,$,scope,dirty,say,mine,lib:{esc,icon,own,uuid,clock,savedLabel,AUTOSAVE_MS,rowsOf,minimalDiff,buildOps,flat,pendingLine,proposalView,bar,tabNames}};
   Object.assign(W,v2.shared['write-page'](W),v2.shared['write-margin'](W),v2.shared['write-versions'](W),v2.shared['write-words'](W),v2.shared['write-ask']?.(W));W.plainOnly=()=>!PLAINTEXT_ONLY();st.src=W.sourcesRemembered();
   const decide=(...a)=>W.decide(...a);
   const enter=(...a)=>W.enter(...a);
@@ -253,7 +275,7 @@ const flat=text=>String(text??'').replace(/\s*[\r\n]+\s*/g,' ');
    // A browser that cannot edit an element as plain text (Firefox before 136 refuses the value) keeps plain boxes too.
    st.plain=st.starting||!PLAINTEXT_ONLY();
    ctx.setTitle(s.title||'Write');if(s.look)v2.brand(s.look);
-   ctx.setAdvanced({subject:id,piece:st.piece||undefined,section:'write'});
+   ctx.setAdvanced({subject:id,piece:st.piece||ctx.query.piece||undefined,section:'write'});
    return true;
   }
   const adv=section=>v2.advanced({subject:id,piece:st.piece||undefined,section});
@@ -263,8 +285,27 @@ const flat=text=>String(text??'').replace(/\s*[\r\n]+\s*/g,' ');
   // ---------- who is where: tells an assistant he has unsaved words open ----------
   function presence(force=false){
    if(!clk.presenceOk||clk.gone||!st.bindingId||!st.human)return;
-   const d=dirty(),sig=String(d);if(!d&&!clk.presenceSent)return;/* nothing to tell until he has unsaved words */if(!force&&sig===clk.presenceSent)return;clk.presenceSent=sig;
-   v2.call('presence.post',{stage:'Write',scope:{kind:'draft',id:st.bindingId},dirty:d,sequence:++clk.presenceSeq,session}).catch(()=>{clk.presenceOk=false;});
+   const d=dirty();
+   if((!d&&!clk.presenceDirty)||(!force&&d===clk.presenceSent))return;
+   const sequence=++clk.presenceSeq;
+   clk.presenceSent=d;
+   if(d)clk.presenceDirty=true;
+   v2.call('presence.post',{stage:'Write',scope:{kind:'draft',id:st.bindingId},dirty:d,sequence,session}).then(()=>{
+    if(d&&clk.gone)leavePresence(true);
+    else if(sequence===clk.presenceSeq&&!d)clk.presenceDirty=false;
+   },error=>{
+    const refused=error.kind==='refused'||error.kind==='owner-only';
+    if(d&&clk.gone&&!refused){leavePresence(true);return;}
+    if(sequence!==clk.presenceSeq)return;
+    if(refused)clk.presenceOk=false;
+    else clk.presenceSent=null;
+   });
+  }
+  function leavePresence(force=false){
+   if(!clk.presenceOk||!st.bindingId||(!force&&!clk.presenceDirty))return;
+   clk.presenceSent=null;
+   clk.presenceDirty=false;
+   v2.call('presence.post',{stage:'Write',scope:{kind:'draft',id:st.bindingId},dirty:false,sequence:++clk.presenceSeq,session,leaving:true}).catch(()=>{});
   }
 
   // ---------- drawing ----------
@@ -281,7 +322,7 @@ const flat=text=>String(text??'').replace(/\s*[\r\n]+\s*/g,' ');
      <div class="wr-fail" data-wr-fail hidden></div>
      <div class="wr-fail" data-wr-undo hidden role="status"></div>
      <div class="wr-conflict" data-wr-conflict hidden></div>
-     <h1 class="wr-title">${esc(st.form?.title||st.standing?.title||'')}</h1>
+     <h1 class="wr-title">${esc(st.form?.title||st.standing?.title||'')}</h1>${root.V2Parts.teaRecordLink(st.standing)}
      ${st.starting&&!st.human?'<p class="wr-dim" role="status">No Article has been started for this subject. Adrian starts it by writing the first words.</p>':''}
      <div class="wr-text" data-wr-text></div>
      <div class="wr-loose" data-wr-loose></div>
@@ -293,12 +334,67 @@ const flat=text=>String(text??'').replace(/\s*[\r\n]+\s*/g,' ');
    paintSources();paintText();paintSaved();
   }
 
+  function rememberEditor(el){
+   if(!el?.matches?.('[data-ed]')||!page.contains(el))return;
+   editorPosition={id:el.dataset.ed,text:el.value,start:el.selectionStart,end:el.selectionEnd,direction:W.selectionDirection(el)};
+  }
+  function rememberPosition(forRead){
+   const key=positionKey(id,st.piece,st.bindingId);
+   rememberEditor(doc.activeElement);
+   const sheet=page.querySelector('.wr-bar');
+   const edge=sheet?.getBoundingClientRect().bottom||0;
+   const row=[...page.querySelectorAll('[data-wr-text] [data-row]')].find(el=>el.getBoundingClientRect().bottom>edge);
+   const anchor=row?{id:row.dataset.row,top:row.getBoundingClientRect().top}:null;
+   const position={y:root.scrollY,editor:editorPosition,anchor};
+   positions.delete(key);
+   positions.set(key,position);
+   if(positions.size>32)positions.delete(positions.keys().next().value);
+   if(forRead){
+    const rows=dirty()?W.order().filter(r=>!r.fresh||r.text.trim()).map(r=>({id:r.id,kind:r.kind,words:r.text})):null;
+    preview={key,rows,anchor};
+   }
+   return {key,position};
+  }
+  function restorePosition(){
+   const key=positionKey(id,st.piece,st.bindingId);
+   let departed;
+   try{
+    const kept=JSON.parse(root.sessionStorage.getItem(departedPositionKey)||'null');
+    if(kept?.key===key){
+     departed=kept.position;
+     root.sessionStorage.removeItem(departedPositionKey);
+    }
+   }catch{/* this tab can still keep positions between screens */}
+   const position=positions.get(key)||departed;
+   if(!Number.isFinite(position?.y))return;
+   const saved=position.editor;
+   const el=saved&&$('[data-ed="'+CSS.escape(saved.id)+'"]');
+   if(el&&el.value===saved.text&&!st.conflict){
+    el.focus({preventScroll:true});
+    el.setSelectionRange(saved.start,saved.end,saved.direction);
+   }
+   // The recovered-draft notice can shift the document. Put the same paragraph at its previous viewport position.
+   const anchor=position.anchor;
+   const row=anchor&&$('[data-row="'+CSS.escape(anchor.id)+'"]');
+   const y=row?root.scrollY+row.getBoundingClientRect().top-anchor.top:position.y;
+   if(root.scrollY!==y)root.scrollTo(0,y);
+  }
+
   // ---------- events ----------
   function onClick(e){
    const b=e.target.closest('[data-wr],[data-act]');if(!b||!page.contains(b))return;
    const wr=b.dataset.wr,act=b.dataset.act;
-   if(wr==='src')return void W.toggleSources(b);
-   if(wr==='focus'||wr==='unfocus'){setFocus(wr==='focus');return;}
+   if(wr==='src'){
+    if(W.closeQuote({closePanel:true,returnFocus:false}))return;
+    W.toggleSources(b);
+    if(st.src)void W.loadQuoteLinks();
+    return;
+   }
+   if(wr==='focus'||wr==='unfocus'){
+    if(wr==='focus')W.closeQuote({returnFocus:false});
+    setFocus(wr==='focus');
+    return;
+   }
    if(wr==='versions'){void versionsSheet();return;}
    if(wr==='ask')return void W.pressAsk();
    if(wr==='undo')return void W.undoLast();
@@ -314,44 +410,105 @@ const flat=text=>String(text??'').replace(/\s*[\r\n]+\s*/g,' ');
    if(['keep','rec','earlier','merged-see','side-done'].includes(act))return void W.sideAct(act,b.dataset.v,b.dataset.k);
   }
   /** Earlier versions: not built yet, except the words of his set aside here or on the app, which are listed in full. */
+  let versionsOpening=false,earlierVersions=null;
   async function versionsSheet(){
-   if(st.human)await W.loadAsides();
+   if(versionsOpening||earlierVersions)return;
+   versionsOpening=true;
+   try{if(st.human)await W.loadAsides();}
+   finally{versionsOpening=false;}
+   if(clk.gone||ctx.signal.aborted)return;
    const list=st.human?[...(st.asides||[]).map(e=>({...e,here:false})),...W.deviceAsides().map(e=>({...e,at:new Date(e.at).toISOString(),here:true}))].sort((a,b)=>String(b.at).localeCompare(String(a.at))):[];
    const why={conflict:'Not kept when two versions met',recovery:'Left out after the app closed',['failed-save']:'Not saved when the app did not answer'};
    const items=list.map(e=>`<li class="wr-item"><div class="wr-hd"><h2>${esc(why[e.reason]||'Set aside')}</h2><p class="wr-by">${esc((e.here?'Kept on this device, ':'Kept on the app, ')+savedLabel(e.at).replace(/^Saved /,''))}</p></div>${e.paragraphs.map(p=>`<p class="wr-pr">${esc(p.words)}</p>`).join('')}</li>`).join('');
-   v2.ui.sheet({title:'Earlier versions',body:(items?`<p class="wr-label">Your words set aside</p><ul class="wr-asides">${items}</ul>`:'')+v2.ui.notBuilt('Earlier versions of this piece, with what changed in each and who made it.',{advanced:{subject:id,piece:st.piece||undefined,section:'write'}})});
+   const closeOnExit=()=>earlierVersions?.close();
+   earlierVersions=v2.ui.sheet({title:'Earlier versions',onClose:()=>{
+    earlierVersions=null;
+    ctx.signal.removeEventListener('abort',closeOnExit);
+   },body:(items?`<p class="wr-label">Your words set aside</p><ul class="wr-asides">${items}</ul>`:'')+v2.ui.notBuilt('Earlier versions of this piece, with what changed in each and who made it.',{advanced:{subject:id,piece:st.piece||undefined,section:'write'}})});
+   ctx.signal.addEventListener('abort',closeOnExit,{once:true});
   }
-  function setFocus(on){
+  function setFocus(on,{moveFocus=true}={}){
    st.focus=on;page.classList.toggle('wr-focus',on);
+   if(!moveFocus)return;
    if(on)(page.querySelector('[data-wr="unfocus"]')||page).focus?.({preventScroll:true});else page.querySelector('.wr-tools [data-wr="focus"]')?.focus({preventScroll:true});
   }
   function onKey(e){
    const t=e.target;
+   if(st.composing||e.isComposing)return;
    if(e.key==='Escape'&&st.focus){e.preventDefault();setFocus(false);return;}
    if(!t.matches?.('[data-ed]')||!st.human)return;
-   if(e.key==='Enter'&&!e.isComposing&&!e.ctrlKey&&!e.metaKey){e.preventDefault();void enter(t);}
-   else if(e.key==='Backspace'&&!e.isComposing&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&t.selectionStart===0&&t.selectionEnd===0){e.preventDefault();void join(t);}
+   if(e.key==='Enter'&&!e.ctrlKey&&!e.metaKey){e.preventDefault();if(e.shiftKey)W.lineBreak(t);else void enter(t);}
+   else if(e.key==='Backspace'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&t.selectionStart===0&&t.selectionEnd===0){e.preventDefault();void join(t);}
   }
-  /** A newline that comes without an Enter key (as Android keyboards send it, or Shift and Enter) is a new paragraph too,
-      never a space: the same split as Enter. */
+  /** A software keyboard can send a structural editing action without a keydown. */
   function onBeforeInput(e){
-   const t=e.target;if(!t.matches?.('[data-ed]')||!st.human)return;
+   const t=e.target;
+   if(!t.matches?.('[data-ed]')||!st.human||st.insertingLine||st.composing||e.isComposing)return;
    const newline=e.inputType==='insertParagraph'||e.inputType==='insertLineBreak'||(e.inputType==='insertText'&&/^\r?\n$/.test(e.data||''));
-   if(newline&&!e.isComposing){e.preventDefault();void enter(t);}
+   if(newline){e.preventDefault();void enter(t);}
+   else if(e.inputType==='deleteContentBackward'&&t.selectionStart===0&&t.selectionEnd===0){e.preventDefault();void join(t);}
+   else W.rememberInputRange(t,e);
   }
-  const onFocusOut=e=>{if(e.target.matches?.('[data-ed]')&&dirty()&&!st.conflict){clearTimeout(clk.timer);void save({quiet:true,hold:null});}};
+  const advancedLink='a[href^="/document-study/index.html"]';
+  let advancedPosition=null,leavingForAdvanced=false;
+  const onAdvanced=e=>{
+   if(e.type==='pointerdown')advancedPosition=null;
+   if(!st.form||!st.bindingId||!st.human||e.button!==0||e.metaKey||e.altKey||e.ctrlKey||e.shiftKey)return;
+   const link=e.target.closest?.(advancedLink);
+   if(link&&(!link.target||link.target==='_self')){
+    advancedPosition??=rememberPosition(false);
+    if(e.type==='click')leavingForAdvanced=true;
+   }
+  };
+  const onFocusOut=e=>{
+   if(!e.target.matches?.('[data-ed]'))return;
+   if(!pointedAtRead)rememberEditor(e.target);
+   if(e.relatedTarget?.closest?.(advancedLink))advancedPosition??=rememberPosition(false);
+   if(dirty()&&!st.conflict&&!pointedAtRead&&!e.relatedTarget?.closest?.(readLink)){
+    clearTimeout(clk.timer);void save({quiet:true,hold:null});
+   }
+  };
   const onHide=()=>{if(doc.visibilityState==='hidden'&&dirty()&&!st.conflict){clearTimeout(clk.timer);void save({quiet:true,hold:null});}};
-  const onUnload=()=>{if(clk.presenceOk&&st.bindingId&&clk.presenceSent==='true')v2.call('presence.post',{stage:'Write',scope:{kind:'draft',id:st.bindingId},dirty:false,sequence:++clk.presenceSeq,session,leaving:true}).catch(()=>{});};
+  const onOnline=()=>presence(true);
+  const onPageShow=event=>{if(event.persisted)presence(true);};
+  const onUnload=()=>{
+   if(leavingForAdvanced&&advancedPosition){
+    try{root.sessionStorage.setItem(departedPositionKey,JSON.stringify(advancedPosition));}catch{/* private or blocked storage */}
+   }
+   leavePresence();
+  };
   const onResize=()=>page.querySelectorAll('textarea.wr-ed,textarea.wr-dt').forEach(fit);
 
+  page.addEventListener('pointerdown',e=>{
+   pointedAtRead=Boolean(e.button===0&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey&&e.target.closest?.(readLink));
+   if(pointedAtRead)rememberEditor(doc.activeElement);
+  });
+  page.addEventListener('pointercancel',()=>{pointedAtRead=false;});
+  page.addEventListener('click',()=>{pointedAtRead=false;});
   page.addEventListener('click',onClick);page.addEventListener('keydown',onKey);page.addEventListener('focusout',onFocusOut);page.addEventListener('beforeinput',onBeforeInput);
-  page.addEventListener('compositionstart',e=>{if(e.target.matches?.('[data-ed]'))st.composing=true;});
-  page.addEventListener('compositionend',e=>{if(!e.target.matches?.('[data-ed]'))return;st.composing=false;onInput(e.target);if(st.paintWanted){st.paintWanted=false;W.paintText();}});
+  page.addEventListener('compositionstart',e=>{
+   if(!e.target.matches?.('[data-ed]')||!st.human)return;
+   st.composing=true;
+   clearTimeout(clk.timer);
+   paintSaved();
+  });
+  page.addEventListener('compositionend',e=>{
+   if(!e.target.matches?.('[data-ed]')||!st.human)return;
+   st.composing=false;
+   onInput(e.target);
+   W.releaseComposition();
+   if(st.paintWanted){st.paintWanted=false;W.paintText();}
+   if(st.refreshWanted){st.refreshWanted=false;void W.refresh();}
+  });
   page.addEventListener('input',e=>{
-   if(e.target.matches?.('[data-ed]'))onInput(e.target);
+   if(e.target.matches?.('[data-ed]')){
+    if(!e.isComposing&&!st.insertingLine)onInput(e.target,e.inputType==='historyUndo'||e.inputType==='historyRedo',e.inputType==='insertText'?e.data:null);
+   }
    else if(e.target.matches?.('textarea[data-rt]')&&st.human){const p=st.props.find(x=>x.id===e.target.dataset.rt);if(p){reading(p).words[e.target.dataset.rid]=e.target.value;keepReading(p);fit(e.target);}}
   });
+  doc.addEventListener('pointerdown',onAdvanced,true);doc.addEventListener('click',onAdvanced,true);
   doc.addEventListener('visibilitychange',onHide);root.addEventListener('pagehide',onUnload);root.addEventListener('resize',onResize);
+  root.addEventListener('online',onOnline);root.addEventListener('pageshow',onPageShow);
   ctx.on({kinds:['study-draft*','study-ai*']},onChange);
   ctx.on({},e=>{if(e.reset)onChange(e);});
   clk.presenceTimer=setInterval(()=>{presence(true);void W.offerNext();},60000);// a tab that closed a moment ago may let go of its key late
@@ -366,6 +523,7 @@ const flat=text=>String(text??'').replace(/\s*[\r\n]+\s*/g,' ');
     if(st.missing){plain('This piece is not one of this subject’s Articles, or it does not exist. Go back to the subject to choose one.',false);return;}
     if(!st.form&&!st.starting){shell0('This subject has no Article yet, so there is nothing to write here.');return;}
     if(!st.bindingId){shell0('The words of this piece are not kept where Write can open them. They open in Advanced.');return;}
+    departingWriters.get(st.bindingId)?.();
     const read=await readDraft();if(ctx.signal.aborted)return;
     st.base=read;st.rows=rowsOf(read);st.baseWords=wordsMap(st.rows);
     // This tab's own key first: its words come back as before. A closed tab's words are offered once, in place, after.
@@ -376,7 +534,7 @@ const flat=text=>String(text??'').replace(/\s*[\r\n]+\s*/g,' ');
     if(saved){
      const times=new Map(Array.isArray(saved.times)?saved.times:[]);
      for(const [rid,text,orig] of saved.edits)st.edits.set(rid,{text:String(text),orig:String(orig??''),...(times.get(rid)?{at:times.get(rid)}:{})});
-     for(const a of saved.added){if(a&&typeof a.id==='string'&&typeof a.text==='string'&&a.text.trim())st.added.push({id:a.id,afterId:a.afterId??null,text:flat(a.text)});}
+     for(const a of saved.added){if(a&&typeof a.id==='string'&&typeof a.text==='string'&&a.text.trim())st.added.push({id:a.id,afterId:a.afterId??null,text:a.text});}
      for(const i of saved.sent)if(i&&typeof i.operationId==='string')st.ops.add(i.operationId);
      // A save that was on its way when the page closed. If the server holds it, it is his own save and not a newer version:
      // what it carried is settled, and what he typed after it was sent is carried on.
@@ -384,7 +542,12 @@ const flat=text=>String(text??'').replace(/\s*[\r\n]+\s*/g,' ');
      if(ours.length){
       st.sent=saved.sent.filter(i=>!done.has(i.operationId));
       for(const info of ours){W.noteSave(info);settleSent(read,info);}
-      if(last&&!st.ops.has(last.operationId))newer=true;// someone else saved after it
+      if(last&&!st.ops.has(last.operationId)){
+       const base=await W.acknowledgedBase(saved,read,ours);
+       if(ctx.signal.aborted||clk.gone)return;
+       st.baseWords=base;
+       newer=true;
+      }
       restored=true;
      }else{
       st.sent=saved.sent;// a late commit of these is still his own
@@ -392,12 +555,20 @@ const flat=text=>String(text??'').replace(/\s*[\r\n]+\s*/g,' ');
       // keeps as it is come back as a new paragraph where it stood, never dropped.
       const order=Array.isArray(saved.base)?saved.base.map(x=>x[0]):[],have=new Set(st.rows.map(x=>x.id));
       const after=rid=>{const i=order.indexOf(rid);for(let j=i-1;j>=0;j--)if(have.has(order[j]))return order[j];return null;};
-      for(const rid of [...st.edits.keys()]){const r=st.rows.find(x=>x.id===rid),text=st.edits.get(rid).text;if(!r||!r.safe||text===r.words){st.edits.delete(rid);if((!r||!r.safe)&&String(text).trim()&&text!==r?.words)st.added.push({id:uuid(),afterId:r?r.id:after(rid),text:flat(text)});}}
+      for(const rid of [...st.edits.keys()]){const r=st.rows.find(x=>x.id===rid),text=st.edits.get(rid).text;if(!r||!r.safe||text===r.words){st.edits.delete(rid);if((!r||!r.safe)&&String(text).trim()&&text!==r?.words)st.added.push({id:uuid(),afterId:r?r.id:after(rid),text});}}
       foldAdded();
       newer=!!saved.draft&&saved.draft!==read.expected?.workflow?.draft;
       if(newer&&Array.isArray(saved.base))st.baseWords=new Map(saved.base);
       // Two versions still waiting when the page closed: the words he started from are kept with his, so they wait again.
       else if(Array.isArray(saved.base)){const b=new Map(saved.base);for(const [rid] of st.edits)if(b.has(rid)&&b.get(rid)!==st.baseWords.get(rid)){st.baseWords.set(rid,b.get(rid));newer=true;}}
+      else if(saved.v===1){
+       // Version-one copies have no file revision. An actual difference from their original paragraph still needs review.
+       for(const [rid,,original] of saved.edits){
+        if(!st.edits.has(rid)||typeof original!=='string'||original===st.baseWords.get(rid))continue;
+        st.baseWords.set(rid,original);
+        newer=true;
+       }
+      }
       restored=true;
      }
      for(const [rid,e] of st.edits){if(!e.orig)e.orig=st.rows.find(x=>x.id===rid)?.words??'';}
@@ -406,19 +577,42 @@ const flat=text=>String(text??'').replace(/\s*[\r\n]+\s*/g,' ');
     void W.sendAsides();void W.loadAsides();
     if(restored&&dirty()&&newer)noticeNewer(read);
     else if(restored&&dirty()){say('Your unsaved words from earlier are back.','info');schedule(600);}
+    restorePosition();
     presence(true);loadProps();W.loadKept();if(st.src)void W.loadSources();
     // Words are saved but the Article was never made (a reload or a closed tab between the two): make it now.
     if(st.starting&&st.human&&!dirty()&&!st.conflict&&st.rows.some(r=>r.words.trim()))void startArticle();
     void W.offerNext();for(const ms of [3000,12000])clk['offer'+ms]=setTimeout(()=>void W.offerNext(),ms);
    }catch(error){if(ctx.signal.aborted)return;plain(error.message||'This piece could not be opened.');}
+   finally{
+    clk.opening=false;
+    if(st.refreshWanted&&!clk.gone&&$('.wr-work')){
+     st.refreshWanted=false;void W.refresh();
+    }
+   }
   }
   function shell0(text){shell();$('[data-wr-text]').innerHTML=`<p class="wr-dim" role="status">${esc(text)}</p>`;}
   function leave(){
-   clk.gone=true;st.placing=false;W.leaveWords();clearTimeout(clk.timer);clearTimeout(clk.startTimer);clearTimeout(clk.propTimer);clearInterval(clk.presenceTimer);clearTimeout(clk.offer3000);clearTimeout(clk.offer12000);
+   const next=ctx.next;
+   const forRead=next?.id==='read'&&next.params.id===id&&(next.query.piece||null)===(st.piece||null);
+   if(next&&st.form&&st.bindingId&&st.human)rememberPosition(forRead);
+   clk.clearUndoNotice?.();
+   clk.gone=true;st.placing=false;W.leaveWords();W.releaseComposition();clearTimeout(clk.timer);clearTimeout(clk.startTimer);clearTimeout(clk.propTimer);clearInterval(clk.presenceTimer);clearTimeout(clk.offer3000);clearTimeout(clk.offer12000);
+   doc.removeEventListener('pointerdown',onAdvanced,true);doc.removeEventListener('click',onAdvanced,true);
    doc.removeEventListener('visibilitychange',onHide);root.removeEventListener('pagehide',onUnload);root.removeEventListener('resize',onResize);
-   if(st.human&&dirty()&&!st.conflict&&st.bindingId&&!st.stopped){try{void save({quiet:true,hold:null});}catch{/* kept on this device */}}
-   void W.settled().then(()=>W.letAllGo());// his key stays his until the last save is answered
-   if(clk.presenceOk&&clk.presenceSent==='true'){clk.presenceSent='';v2.call('presence.post',{stage:'Write',scope:{kind:'draft',id:st.bindingId},dirty:false,sequence:++clk.presenceSeq,session,leaving:true}).catch(()=>{});}
+   root.removeEventListener('online',onOnline);root.removeEventListener('pageshow',onPageShow);
+   if(!forRead&&st.human&&dirty()&&!st.conflict&&st.bindingId&&!st.stopped){try{void save({quiet:true,hold:null});}catch{/* kept on this device */}}
+   if(st.saving){
+    const binding=st.bindingId;
+    const release=()=>{
+     if(departingWriters.get(binding)===handoff)departingWriters.delete(binding);
+     W.letAllGo();
+    };
+    // Ordinarily keep the slot through the save. A new Write screen in this tab can take it immediately.
+    const handoff=()=>{clk.retired=true;release();};
+    departingWriters.set(binding,handoff);
+    void W.settled().then(release);
+   }else W.letAllGo();
+   leavePresence();
   }
   Object.assign(W,{locate,adv,readDraft,sameRevision,presence,shell,onClick,setFocus,onKey,onFocusOut,onHide,onUnload,onResize,plain,ready,shell0,leave});// what the other files reach in this one
   return {ready:ready(),leave,state:st};
@@ -439,6 +633,7 @@ const flat=text=>String(text??'').replace(/\s*[\r\n]+\s*/g,' ');
      and one link to the existing workspace. When true they are edited here as this part builds. */
  // Stays false until the faults listed in docs/plans/2026-11-11-version-two-open-corrections.md under "Write for a Magazine story" are corrected and reviewed.
  const STORY_EDITING=false;
+ const questionWork=new Map();
  const MAX_PARAGRAPH=200000;// the Magazine's own limit for one paragraph
  const RESEND_GRACE_MS=8000;// an operation is not sent again sooner than this after it was sent, even if no answer came
  const STORY_KEY=story=>'ar-v3-write-story:'+story.storyId+':'+story.pieceId+':';
@@ -526,8 +721,23 @@ const flat=text=>String(text??'').replace(/\s*[\r\n]+\s*/g,' ');
   const adv=section=>v2.advanced({subject:id,piece:story.pieceId,section});
   const readStory=()=>v2.call('magazine.working-draft.read',sel);
   const questionScope={storyId:story.storyId,pieceId:story.pieceId};
-  let questionRecord=null,answering=false,questionsOpen=false,selectedQuestion=null;
-  const answerRequests=new Map();
+  const questionOwner=JSON.stringify([story.storyId,story.pieceId]);
+  const questionStorage='ar-v3-question-work:'+questionOwner;
+  const questionTab=human?v2.shared.writingTab?.(uuid):null;
+  function earlierQuestionWork(){
+   if(questionWork.has(questionOwner))return questionWork.get(questionOwner);
+   try{
+    const saved=JSON.parse(root.sessionStorage.getItem(questionStorage)||'null');
+    if(!Array.isArray(saved?.record?.questions)||!Array.isArray(saved.retained)||(saved.tab&&saved.tab!==questionTab))return null;
+    return {...saved,drafts:new Map(saved.drafts),requests:new Map(saved.requests)};
+   }catch{return null;}
+  }
+  const previousWork=human?earlierQuestionWork():null;
+  let questionRecord=previousWork?.record||null,answering=null,questionsOpen=previousWork?.open||false;
+  let questionComposition=null,endQuestionComposition=null;
+  let selectedQuestion=previousWork?.selected??null,questionRead=0,questionScroll=previousWork?.scroll??null;
+  let questionSource=null,draftSelection=null,carriedDrafts=previousWork?.drafts||new Map();
+  const answerRequests=previousWork?.requests||new Map(),retainedAnswers=previousWork?.retained||[];
 
   const all=()=>[...st.edits.values()];
   const live=e=>!e.gone;
@@ -585,7 +795,7 @@ const flat=text=>String(text??'').replace(/\s*[\r\n]+\s*/g,' ');
     <article class="wr-paper"><div class="wr-sheet">
      <div class="wr-conflict" data-wr-conflict hidden></div>
      <p class="wr-saved wr-saved-m" data-wr-saved role="status"></p>
-     <header class="wr-src-h" data-wr-story-heading><h1 class="wr-title">${esc(st.read?.authority?.title||st.form?.title||st.standing?.title||'')}</h1></header>
+     <header class="wr-src-h" data-wr-story-heading><h1 class="wr-title">${esc(st.read?.authority?.title||st.form?.title||st.standing?.title||'')}</h1>${root.V2Parts.teaRecordLink(st.standing)}</header>
      <p class="wr-ro" data-wr-locked role="status" hidden></p>
      <div class="wr-loose wr-props" data-wr-props></div>
      <section class="wr-questions" data-wr-questions aria-label="Article questions" hidden></section>
@@ -600,6 +810,142 @@ const flat=text=>String(text??'').replace(/\s*[\r\n]+\s*/g,' ');
    const labels=[[/title/i,'Title'],[/read the draft/i,'Draft'],[/remember/i,'Memory'],[/when.*visit|when was/i,'Visit'],[/introduce|introduced/i,'Person']];
    return labels.find(([pattern])=>pattern.test(q.title))?.[1]||q.title;
   }
+  function currentQuestion(){
+   return questionRecord?.questions.find(q=>q.index===selectedQuestion);
+  }
+  const hasSource=q=>Boolean(q?.line?.said||q?.reads?.length);
+  const sourceControl='[data-wr-question-toggle],[data-wr-question-select],[data-wr-question-source]';
+  function rememberDraftSelection(){
+   const selection=root.getSelection();
+   const draft=$('[data-wr-text]');
+   return selection&&!selection.isCollapsed&&draft?.contains(selection.anchorNode)&&draft.contains(selection.focusNode)
+    ?[selection.anchorNode,selection.anchorOffset,selection.focusNode,selection.focusOffset]:null;
+  }
+  function questionPassage(text,quote,line){
+   let body=text.replace(/^\uFEFF?---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/,'');
+   const transcript=/^##[ \t]+Full Transcript[ \t]*\r?$/m.exec(body);
+   if(transcript){
+    body=body.slice(transcript.index+transcript[0].length);
+    const nextHeading=body.search(/^#{1,2}[ \t]+\S/m);
+    if(nextHeading>=0)body=body.slice(0,nextHeading);
+   }
+   // Match complete recorded words literally, including overlapping occurrences.
+   const receipt=/^[ \t]*<!-- ar-create\.(?:source-unit|source-highlights|prepared-source):[^\r\n]* -->[ \t]*(?:\r?\n|$)/gm;
+   const searchable=body.replace(receipt,line=>line.replace(/[^\r\n]/g,' '));
+   const word=/[\p{L}\p{N}\p{M}_]/u;
+   const firstIsWord=word.test(Array.from(quote.slice(0,2))[0]??'');
+   const lastIsWord=word.test(Array.from(quote.slice(-2)).at(-1)??'');
+   let start=-1;
+   for(let candidate=searchable.indexOf(quote);candidate>=0;candidate=searchable.indexOf(quote,candidate+1)){
+    const end=candidate+quote.length;
+    const before=Array.from(searchable.slice(Math.max(0,candidate-2),candidate)).at(-1)??'';
+    const after=Array.from(searchable.slice(end,end+2))[0]??'';
+    if((firstIsWord&&word.test(before))||(lastIsWord&&word.test(after)))continue;
+    if(start>=0)return {message:'These words appear more than once. The question has no exact location.'};
+    start=candidate;
+   }
+   if(start<0)return {message:'The recorded words have changed or are missing from this source.'};
+   const end=start+quote.length;
+   if(line.who||line.at){
+    const lineStart=body.lastIndexOf('\n',start-1)+1;
+    const prefix=body.slice(lineStart,start).trimStart().replace(/^>[ \t]*/,'');
+    const bold=/^\*\*([^*]+?)(?::\*\*|\*\*:)(?:[ \t]+|$)/u.exec(prefix);
+    const plain=/^(\p{Lu}[\p{L}\p{M}'’.-]*(?: (?:\p{Lu}[\p{L}\p{M}'’.-]*|\d+)){0,2}):(?:[ \t]+|$)/u.exec(prefix);
+    const namedTime=/^([^,:\r\n]+),[ \t]*([\d:]+):(?:[ \t]+|$)/.exec(prefix);
+    const leadingTime=/^\[([\d:]+)\][ \t]*([^:\r\n]+):(?:[ \t]+|$)/.exec(prefix);
+    const turnMarkers=/^[ \t]*(?:#{1,6}[ \t]+\S|<!-- ar-create\.source-unit:|(?:>[ \t]*)?\*\*([^*\r\n]+?)(?::\*\*|\*\*:)(?:[ \t]+|$)|(?:>[ \t]*)?\[([\d:]+)(?:[ \t]*[–-][ \t]*([\d:]+))?\][ \t]*\r?$)/gmu;
+    let enclosingSpeaker=null,enclosingTime=null;
+    for(const marker of body.slice(0,lineStart).matchAll(turnMarkers)){
+     if(marker[2])enclosingTime=[marker[2],marker[3]];
+     else{
+      enclosingSpeaker=marker[1]||null;
+      enclosingTime=null;
+     }
+    }
+    const inlineSpeaker=namedTime?.[1]||leadingTime?.[2]||(bold||plain)?.[1];
+    const inlineTime=namedTime?.[2]||leadingTime?.[1];
+    const attributed=inlineSpeaker||enclosingSpeaker;
+    const timed=/^(.*?)\s*\[([\d:]+)(?:[ \t]*[–-][ \t]*([\d:]+))?\]$/.exec(attributed||'');
+    const speaker=timed?timed[1]:attributed;
+    const label=value=>value.normalize('NFC').trim().toLowerCase();
+    if(line.who&&speaker&&label(speaker)!==label(line.who))return {message:'The speaker label in this source differs from the question.'};
+    const seconds=value=>/^\d{1,2}:[0-5]\d(?::[0-5]\d)?$/.test(value)
+     ?value.split(':').reduce((sum,part)=>sum*60+Number(part),0):null;
+    let times=inlineSpeaker?null:enclosingTime;
+    if(timed)times=timed.slice(2);
+    if(inlineTime)times=[inlineTime];
+    const at=seconds(line.at),from=seconds(times?.[0]),to=seconds(times?.[1]);
+    if(at!==null&&from!==null&&(at<from||to!==null&&to>=from&&at>to))
+     return {message:'The recorded time no longer matches this passage.'};
+   }
+   const display=text=>text.replace(receipt,'').replace(/^#{1,6} /gm,'');
+   const previous=display(body.slice(0,start)),following=display(body.slice(end));
+   const before=previous.slice(-120).trimStart(),after=following.slice(0,120).trimEnd();
+   return {before:previous.length>120?'…'+before:before,quote,after:following.length>120?after+'…':after};
+  }
+  async function openQuestionSource(selection,trigger){
+   const q=currentQuestion();
+   if(!hasSource(q)||questionSource)return;
+   const openedRecord=questionRecord,key=questionKey(q);
+   const uniqueAtOpen=uniqueQuestions(openedRecord.questions).get(key)===q;
+   const scroll=doc.scrollingElement;
+   const top=scroll?.scrollTop,left=scroll?.scrollLeft;
+   const sheet=root.V2Parts.sheet({title:'Source passage',close:false,body:
+    '<button type="button" class="ar-quiet" data-v2-close>Back to question</button><div data-wr-source-result aria-live="polite"></div>',
+    onClose(){
+     questionSource=null;
+     if(gone)return;
+     if(scroll){scroll.scrollTop=top;scroll.scrollLeft=left;}
+     if(!trigger.isConnected){
+      const current=currentQuestion();
+      const sameQuestion=current&&openedRecord.path===questionRecord.path&&questionKey(current)===key
+       &&(openedRecord.hash===questionRecord.hash?current.index===q.index:uniqueAtOpen&&uniqueQuestions(questionRecord.questions).get(key)===current);
+      let target=$('[data-wr-question-toggle]');
+      if(sameQuestion&&trigger.matches('[data-wr-question-select]'))target=$(`[data-wr-question-select="${current.index}"]`)||target;
+      if(sameQuestion&&trigger.matches('[data-wr-question-source]'))target=$(`[data-wr-question="${current.index}"] [data-wr-question-source]`)||target;
+      // The dialog returns focus to its original opener synchronously on close.
+      // If that opener was replaced, use the current control after that attempt.
+      root.queueMicrotask(()=>{if(!gone&&target?.isConnected)target.focus({preventScroll:true});});
+     }
+     if(selection&&selection[0].isConnected&&selection[2].isConnected){
+      const [anchor,from,focus,to]=selection;
+      root.getSelection().setBaseAndExtent(anchor,Math.min(from,anchor.length??anchor.childNodes.length),
+       focus,Math.min(to,focus.length??focus.childNodes.length));
+     }
+    }});
+   questionSource=sheet;
+   sheet.el.querySelector('header').append(sheet.body.querySelector('[data-v2-close]'));
+   const result=sheet.body.querySelector('[data-wr-source-result]');
+   const saySource=message=>{result.textContent=message;};
+   const reads=q.reads||[],quote=q.line?.said;
+   if(reads.length!==1||!quote){
+    saySource('This question has no exact passage link.');
+    return;
+   }
+   const path=reads[0].file;
+   const active=()=>questionSource===sheet&&!gone&&!ctx.signal.aborted;
+   const read=async()=>{
+    const source=await v2.call('magazine.read',{path});
+    if(source?.path!==path||typeof source.text!=='string')throw Error('Source unavailable');
+    return source.text;
+   };
+   saySource('Opening source…');
+   try{
+    const text=await read();
+    if(!active())return;
+    let passage=questionPassage(text,quote,q.line);
+    if(!passage.message){
+     // A previously unique quote can become ambiguous while its first reply is held.
+     const latest=await read();
+     if(!active())return;
+     if(latest!==text)passage=questionPassage(latest,quote,q.line);
+    }
+    if(passage.message)saySource(passage.message);
+    else result.innerHTML='<p class="wr-quote-source">'+esc(passage.before)+'<mark>'+esc(passage.quote)+'</mark>'+esc(passage.after)+'</p>';
+   }catch{
+    if(active())saySource('The linked source is unavailable.');
+   }
+  }
   function questionHTML(q,editable){
    const id='wr-question-'+q.index;
    const label=q.text?'Your answer':q.otherLabel||'Your own answer';
@@ -612,8 +958,88 @@ const flat=text=>String(text??'').replace(/\s*[\r\n]+\s*/g,' ');
        ${q.text||q.other?`<textarea name="answer" rows="3" maxlength="2000" aria-labelledby="${id}" placeholder="${esc(label)}"></textarea>`:''}
        <div class="wr-question-actions"><button type="submit" class="${CP}">Save answer</button></div>
       </div>`:''}
+    ${hasSource(q)?'<div><button type="button" class="ar-quiet" data-wr-question-source>Show source passage</button></div>':''}
     <p class="wr-dim" role="status" data-wr-question-status></p>
    </form>`;
+  }
+  // A question's index is only stable within one ASK revision.
+  const questionKey=q=>JSON.stringify([q.title,q.context,q.reads,q.line,q.options.map(o=>[o.label,o.recommended]),
+   q.text,q.other,q.otherLabel]);
+  function uniqueQuestions(questions){
+   const index=new Map();
+   for(const question of questions){
+    const key=questionKey(question);
+    index.set(key,index.has(key)?null:question);
+   }
+   return index;
+  }
+  function answerDraft(form){
+   const field=form.elements.answer;
+   return {answer:field?.value||'',choice:form.elements.choice?.value||'',
+    selection:field?[field.selectionStart,field.selectionEnd,field.selectionDirection]:null,
+    scroll:field?.scrollTop||0,focused:!!field&&field===doc.activeElement};
+  }
+  const answerValue=draft=>draft.answer.trim()||draft.choice;
+  function questionDrafts(){
+   const drafts=new Map(carriedDrafts);
+   for(const form of page.querySelectorAll('[data-wr-question]')){
+    const draft=answerDraft(form),index=Number(form.dataset.wrQuestion);
+    if(draft.answer||draft.choice)drafts.set(index,draft);
+    else drafts.delete(index);
+   }
+   return drafts;
+  }
+  function rememberQuestions(){
+   if(!human||!questionRecord||questionComposition)return;
+   const drafts=questionDrafts();
+   const work={record:questionRecord,drafts,open:questionsOpen,selected:selectedQuestion,
+    scroll:questionScroll??root.scrollY,retained:retainedAnswers,requests:answerRequests};
+   const pending=drafts.size||retainedAnswers.length||answerRequests.size;
+   if(pending||questionsOpen)questionWork.set(questionOwner,work);
+   else questionWork.delete(questionOwner);
+   try{
+    if(pending)root.sessionStorage.setItem(questionStorage,JSON.stringify({...work,tab:questionTab,drafts:[...drafts],requests:[...answerRequests]}));
+    else root.sessionStorage.removeItem(questionStorage);
+   }catch{/* the open document can still keep the unsaved answers */}
+  }
+  function restoreAnswerPosition(field,draft,focus=draft.focused){
+   if(focus)field.focus({preventScroll:true});
+   if(draft.selection)field.setSelectionRange(...draft.selection);
+   field.scrollTop=draft.scroll;
+  }
+  function retainedQuestionAnswer({title,answer,choice},index){
+   return `<label>${esc(title)}
+    <textarea rows="2" readonly data-wr-retained-answer="${index}" aria-label="Unsaved answer for ${esc(title)}">
+${esc(answer||choice)}</textarea>
+    ${answer&&choice?`<span class="wr-dim">${esc('Selected choice: '+choice)}</span>`:''}</label>`;
+  }
+  function retainedQuestionAnswers(answers=retainedAnswers){
+   if(!answers.length)return '';
+   return `<section class="wr-question-input" data-wr-retained-answers aria-label="Unsaved answers"><p class="wr-dim">These words have not been saved as answers.</p>
+    ${answers.map(retainedQuestionAnswer).join('')}</section>`;
+  }
+  function retainLateAnswer(form,q,draft){
+   const index=retainedAnswers.push({title:q.title,answer:draft.answer,choice:draft.choice})-1;
+   const body=form.closest('[data-wr-question-body]');
+   if(!body)return;
+   const kept=body.querySelector('[data-wr-retained-answers]');
+   if(kept)kept.insertAdjacentHTML('beforeend',retainedQuestionAnswer(retainedAnswers[index],index));
+   else body.insertAdjacentHTML('beforeend',retainedQuestionAnswers());
+   return body.querySelector(`[data-wr-retained-answer="${index}"]`);
+  }
+  function paintAnswerRequest(){
+   for(const form of page.querySelectorAll('[data-wr-question]')){
+    const button=form.querySelector('[type="submit"]'),status=form.querySelector('[data-wr-question-status]');
+    if(!button||!status)continue;
+    button.disabled=!!answering;
+    if(answering&&form!==answering&&!status.textContent){
+     status.dataset.waitingForAnswer='';
+     status.textContent='Saving another answer…';
+    }else if(!answering&&status.hasAttribute('data-waiting-for-answer')){
+     status.removeAttribute('data-waiting-for-answer');
+     status.textContent='';
+    }
+   }
   }
   function paintQuestionBar(){
    const box=$('[data-wr-questions]');
@@ -621,6 +1047,7 @@ const flat=text=>String(text??'').replace(/\s*[\r\n]+\s*/g,' ');
    const questions=questionRecord.questions.filter(q=>q.text||q.options.length||q.other);
    const open=questions.filter(q=>!q.answered).length;
    const toggle=box.querySelector('[data-wr-question-toggle]');
+   if(!toggle)return;
    toggle.setAttribute('aria-expanded',String(questionsOpen));
    toggle.querySelector('[data-wr-question-count]').textContent=open?open+' open':'All answered';
    toggle.querySelector('[data-wr-question-action]').textContent=questionsOpen?'Close ×':'Review →';
@@ -631,42 +1058,90 @@ const flat=text=>String(text??'').replace(/\s*[\r\n]+\s*/g,' ');
     button.setAttribute('aria-label',q.title+(q.answered?', answered':''));
    }
    for(const form of box.querySelectorAll('[data-wr-question]'))form.hidden=Number(form.dataset.wrQuestion)!==selectedQuestion;
+   paintAnswerRequest();
   }
-  async function loadQuestions(){
+  async function loadQuestions(knownRecord){
    const box=$('[data-wr-questions]');
    if(!box)return;
+   const ticket=++questionRead;
    try{
-    const record=await v2.call('magazine.article-questions',questionScope);
-    if(gone||ctx.signal.aborted||!box.isConnected)return;
-    const entered=[...box.querySelectorAll('[data-wr-question]')].map(form=>({
-     title:form.querySelector('h3').textContent,
-     choice:form.elements.choice?.value,
-     answer:form.elements.answer?.value
-    }));
-    questionRecord=record;
+    const record=knownRecord??await v2.call('magazine.article-questions',questionScope);
+    if(questionComposition)await questionComposition;
+    if(ticket!==questionRead||gone||ctx.signal.aborted||!box.isConnected)return;
+    const previous=questionRecord;
+    const priorQuestions=previous?.questions||[];
     const questions=record.questions.filter(q=>q.text||q.options.length||q.other);
-    if(!questions.length){box.hidden=true;return;}
-    if(!questions.some(q=>q.index===selectedQuestion))selectedQuestion=(questions.find(q=>!q.answered)||questions[0]).index;
-    box.innerHTML=`<button type="button" class="${coss({variant:'ghost',size:'sm',className:'w-full justify-between h-auto py-2 px-0'})} wr-question-toggle" data-wr-question-toggle aria-expanded="false" aria-controls="wr-question-body"><span>Questions <span class="wr-dim" data-wr-question-count></span></span><span data-wr-question-action></span></button>
-     <div id="wr-question-body" data-wr-question-body hidden><div class="wr-question-nav" role="group" aria-label="Choose a question">${questions.map(q=>`<button type="button" class="${CQ}" data-wr-question-select="${q.index}" aria-controls="wr-question-${q.index}-form" aria-pressed="false">${esc(questionLabel(q))}</button>`).join('')}</div>${questions.map(q=>questionHTML(q,human&&record.editable)).join('')}</div>`;
-    for(const form of box.querySelectorAll('[data-wr-question]')){
-     const matching=entered.filter(entry=>entry.title===form.querySelector('h3').textContent);
-     if(matching.length!==1)continue;
-     const old=matching[0];
-     if(form.elements.choice&&old.choice)form.elements.choice.value=old.choice;
-     if(form.elements.answer&&old.answer)form.elements.answer.value=old.answer;
-     for(const button of form.querySelectorAll('[data-wr-question-choice]'))button.setAttribute('aria-pressed',String(button.dataset.wrQuestionChoice===form.elements.choice?.value));
+    const byIndex=new Map(priorQuestions.map(q=>[q.index,q]));
+    const byKey=uniqueQuestions(questions), priorKeys=uniqueQuestions(priorQuestions);
+    const sameFile=previous?.path===record.path;
+    const sameRevision=sameFile&&previous?.hash===record.hash;
+    const match=q=>{
+     if(!q||!sameFile)return null;
+     const key=questionKey(q);
+     if(sameRevision)return questions.find(item=>item.index===q.index&&questionKey(item)===key);
+     return priorKeys.get(key)?byKey.get(key):null;
+    };
+    const focused=match(byIndex.get(selectedQuestion));
+    const restored=new Map();
+    let retainedFocus=null;
+    for(const [index,draft] of questionDrafts()){
+     const prior=byIndex.get(index);
+     if(!prior)continue;
+     const target=match(prior);
+     if(target&&!target.answered&&human&&record.editable)restored.set(target.index,draft);
+     else if(!target?.answered||target.value!==answerValue(draft)){
+      const retainedIndex=retainedAnswers.push({title:prior.title,answer:draft.answer,choice:draft.choice})-1;
+      if(draft.focused)retainedFocus={index:retainedIndex,draft};
+     }
     }
+    const restoreRetainedFocus=()=>{
+     if(!retainedFocus)return;
+     const field=box.querySelector(`[data-wr-retained-answer="${retainedFocus.index}"]`);
+     if(field)restoreAnswerPosition(field,retainedFocus.draft);
+    };
+    carriedDrafts=new Map();
+    for(const key of answerRequests.keys()){
+     let hash;
+     try{hash=JSON.parse(key)?.[2];}catch{/* discard the unreadable request */}
+     if(hash!==record.hash)answerRequests.delete(key);
+    }
+    questionRecord=record;
+    selectedQuestion=focused?.index??(questions.find(q=>!q.answered)||questions[0])?.index??null;
+    if(!questions.length){
+     box.innerHTML=retainedQuestionAnswers();
+     box.hidden=!retainedAnswers.length;
+     restoreRetainedFocus();
+     rememberQuestions();
+     return;
+    }
+    box.innerHTML=`<button type="button" class="${coss({variant:'ghost',size:'sm',className:'w-full justify-between h-auto py-2 px-0'})} wr-question-toggle" data-wr-question-toggle aria-expanded="false" aria-controls="wr-question-body"><span>Questions <span class="wr-dim" data-wr-question-count></span></span><span data-wr-question-action></span></button>
+     <div id="wr-question-body" data-wr-question-body hidden><div class="wr-question-nav" role="group" aria-label="Choose a question">${questions.map(q=>`<button type="button" class="${CQ}" data-wr-question-select="${q.index}" aria-controls="wr-question-${q.index}-form" aria-pressed="false">${esc(questionLabel(q))}</button>`).join('')}</div>${questions.map(q=>questionHTML(q,human&&record.editable)).join('')}${retainedQuestionAnswers()}</div>`;
     box.hidden=false;
     paintQuestionBar();
+    for(const form of box.querySelectorAll('[data-wr-question]')){
+     const index=Number(form.dataset.wrQuestion),old=restored.get(index);
+     if(!old)continue;
+     if(form.elements.choice)form.elements.choice.value=old.choice;
+     if(form.elements.answer){
+      form.elements.answer.value=old.answer;
+      restoreAnswerPosition(form.elements.answer,old,old.focused&&index===selectedQuestion);
+     }
+     for(const button of form.querySelectorAll('[data-wr-question-choice]'))button.setAttribute('aria-pressed',String(button.dataset.wrQuestionChoice===old.choice));
+    }
+    restoreRetainedFocus();
+    if(questionsOpen&&focused&&questionScroll!==null)root.scrollTo(0,questionScroll);
+    questionScroll=null;
+    rememberQuestions();
    }catch(error){
-    if(gone||ctx.signal.aborted||!box.isConnected)return;
-    if(questionRecord){
+    if(ticket!==questionRead||gone||ctx.signal.aborted||!box.isConnected)return;
+    if(questionRecord&&box.querySelector('[data-wr-question-toggle]')){
      const status=box.querySelector('[data-wr-question]:not([hidden]) [data-wr-question-status]');
      if(status)status.textContent='The questions could not be refreshed. Your unsaved answers are still here.';
      return;
     }
-    box.innerHTML='<p class="wr-dim" role="status">The article’s questions could not be loaded.</p><button type="button" class="'+CQ+'" data-wr-question-retry>Try again</button>';
+    const copies=[...carriedDrafts].map(([index,draft])=>({title:questionRecord?.questions.find(q=>q.index===index)?.title||'Earlier question',...draft}));
+    box.innerHTML='<p class="wr-dim" role="status">The article’s questions could not be loaded.</p><button type="button" class="'+CQ+'" data-wr-question-retry>Try again</button>'
+     +retainedQuestionAnswers([...retainedAnswers,...copies]);
     box.hidden=false;
    }
   }
@@ -674,46 +1149,97 @@ const flat=text=>String(text??'').replace(/\s*[\r\n]+\s*/g,' ');
    const form=event.target;
    if(!form.matches('[data-wr-question]'))return;
    event.preventDefault();
-   if(!human||!questionRecord?.editable||answering)return;
+   if(!human||!questionRecord?.editable||answering||questionComposition)return;
    const index=Number(form.dataset.wrQuestion);
    const q=questionRecord.questions.find(item=>item.index===index);
-   const value=(form.elements.answer?.value.trim()||form.elements.choice?.value||'');
+   const submitted=answerDraft(form);
+   const value=answerValue(submitted);
    const status=form.querySelector('[data-wr-question-status]');
    if(!q||q.answered||!value){status.textContent='Enter an answer first.';return;}
-   const {path,hash:expectedHash}=questionRecord;
+   const submittedRecord=questionRecord;
+   const {path,hash:expectedHash}=submittedRecord;
    const key=JSON.stringify([index,value,expectedHash]);
    if(!answerRequests.has(key))answerRequests.set(key,uuid());
-   const button=form.querySelector('[type="submit"]');
-   answering=true;button.disabled=true;status.textContent='Saving answer…';
+   rememberQuestions();
+   answering=form;
+   status.textContent='Saving answer…';
+   paintAnswerRequest();
    try{
     const saved=await v2.call('magazine.ask.answer',{...questionScope,path,expectedHash,index,title:q.title,value,operationId:answerRequests.get(key)});
+    if(questionComposition)await questionComposition;
     if(gone||ctx.signal.aborted||!form.isConnected)return;
     Object.assign(q,saved.question);
     questionRecord.hash=saved.hash;
     answerRequests.delete(key);
+    const draft=answerDraft(form);
+    const kept=(draft.answer||draft.choice)&&(draft.answer!==submitted.answer||draft.choice!==submitted.choice)
+      ?retainLateAnswer(form,q,draft):null;
     form.outerHTML=questionHTML(q,true);
     paintQuestionBar();
+    if(kept)restoreAnswerPosition(kept,draft);
+    rememberQuestions();
    }catch(error){
+    const uncertain=!error.status||error.status>=500;
+    if(uncertain&&!gone&&!ctx.signal.aborted&&form.isConnected){
+     let fresh;
+     try{fresh=await v2.call('magazine.article-questions',questionScope);}catch{/* the saved answer could not be confirmed */}
+     if(gone||ctx.signal.aborted||!form.isConnected||questionRecord!==submittedRecord)return;
+     const key=questionKey(q);
+     const latest=fresh?.path===path&&Array.isArray(fresh.questions)?uniqueQuestions(fresh.questions).get(key):null;
+     if(latest?.answered&&latest.value===value&&uniqueQuestions(submittedRecord.questions).get(key)===q){
+      await loadQuestions(fresh);
+      return;
+     }
+    }
     if(!gone&&!ctx.signal.aborted&&form.isConnected){
-     status.textContent=storyWords(error)||'Your answer could not be saved. Your words are still here.';
+     status.textContent=uncertain?'Could not confirm that answer. Your words are still here.':
+      storyWords(error)||'Your answer could not be saved. Your words are still here.';
      if(error.status===409){
       const retry=doc.createElement('button');retry.type='button';retry.className=CQ;retry.dataset.wrQuestionRetry='';retry.textContent='Refresh questions';
       status.append(' ',retry);
      }
     }
-   }finally{answering=false;button.disabled=false;}
+   }finally{answering=null;if(!gone)paintAnswerRequest();}
   }
   page.addEventListener('submit',answerQuestion);
+  const answerField=event=>event.target.matches?.('[data-wr-question] textarea[name="answer"]');
+  function finishQuestionComposition(){
+   questionComposition=null;
+   const finish=endQuestionComposition;
+   endQuestionComposition=null;
+   finish?.();
+  }
+  page.addEventListener('compositionstart',event=>{
+   if(answerField(event)&&!questionComposition)questionComposition=new Promise(resolve=>{endQuestionComposition=resolve;});
+  });
+  page.addEventListener('compositionend',event=>{
+   if(answerField(event)){finishQuestionComposition();rememberQuestions();}
+  });
+  for(const type of ['input','select','scroll']){
+   page.addEventListener(type,event=>{if(answerField(event))rememberQuestions();},true);
+  }
+  page.addEventListener('pointerdown',event=>{
+   draftSelection=event.target.closest(sourceControl)?rememberDraftSelection():null;
+  });
   page.addEventListener('click',event=>{
    if(event.target.closest('[data-wr-question-retry]'))void loadQuestions();
-   if(event.target.closest('[data-wr-question-toggle]')){questionsOpen=!questionsOpen;paintQuestionBar();}
-   const selected=event.target.closest('[data-wr-question-select]');
-   if(selected){selectedQuestion=Number(selected.dataset.wrQuestionSelect);paintQuestionBar();}
+   const trigger=event.target.closest(sourceControl);
+   if(trigger){
+    const selection=event.detail?draftSelection:rememberDraftSelection();
+    draftSelection=null;
+    if(event.target.closest('[data-wr-question-toggle]'))questionsOpen=!questionsOpen;
+    const selected=event.target.closest('[data-wr-question-select]');
+    if(selected)selectedQuestion=Number(selected.dataset.wrQuestionSelect);
+    paintQuestionBar();
+    if(questionsOpen)void openQuestionSource(selection,trigger);
+    rememberQuestions();
+   }
    const choice=event.target.closest('[data-wr-question-choice]');
    if(choice){
     const form=choice.closest('[data-wr-question]');
     form.elements.choice.value=choice.dataset.wrQuestionChoice;
     for(const button of form.querySelectorAll('[data-wr-question-choice]'))button.setAttribute('aria-pressed',String(button===choice));
+    rememberQuestions();
    }
   });
   /** Why the whole page is read only, when it is for a reason other than being an assistant's: the switch, or the Magazine. */
@@ -973,7 +1499,10 @@ const flat=text=>String(text??'').replace(/\s*[\r\n]+\s*/g,' ');
    if(e.key==='Enter'&&e.target.matches?.('textarea[data-ed]')&&!e.isComposing)e.preventDefault();
   }
   const onHide=()=>{if(doc.visibilityState==='hidden'&&dirty()){clearTimeout(timer);void save();}};
-  const onUnload=()=>{if(presenceOk&&presenceSent==='true')v2.call('presence.post',{stage:'Write',scope:{kind:'draft',id:story.storyId},dirty:false,sequence:++presenceSeq,session,leaving:true}).catch(()=>{});};
+  const onUnload=()=>{
+   rememberQuestions();
+   if(presenceOk&&presenceSent==='true')v2.call('presence.post',{stage:'Write',scope:{kind:'draft',id:story.storyId},dirty:false,sequence:++presenceSeq,session,leaving:true}).catch(()=>{});
+  };
   const onResize=()=>page.querySelectorAll('textarea.wr-ed,textarea.wr-dt').forEach(fit);
   page.addEventListener('click',onClick);page.addEventListener('keydown',onKey);page.addEventListener('focusout',onFocusOut);
   page.addEventListener('input',e=>{if(e.target.matches?.('textarea[data-ed]'))onInput(e.target);});
@@ -994,6 +1523,9 @@ const flat=text=>String(text??'').replace(/\s*[\r\n]+\s*/g,' ');
     ctx.setTitle(st.standing.title||'Write');if(st.standing.look)v2.brand(st.standing.look);
     // Only navigation metadata changes. The saved words and Question bar keep their DOM,
     // including an answer being typed, its focus and selection, and any saved answers.
+    // Quick-open renders the heading before the subject's verified tea link is available.
+    const teaLink=root.V2Parts.teaRecordLink(st.standing);
+    if(teaLink)$('[data-wr-story-heading]')?.insertAdjacentHTML('beforeend',teaLink);
     const holder=doc.createElement('div');holder.innerHTML=bar({id,forms:st.forms,form:st.form,piece:st.piece,mode:'write',title:st.standing.title||''});
     for(const selector of ['.wr-back','.wr-tabs']){const current=$(selector),next=holder.querySelector(selector);if(current&&next)current.replaceWith(next);}
     const focusTitle=$('.wr-focusbar>span');if(focusTitle)focusTitle.textContent=(st.standing.title||'')+' / '+(tabNames(st.forms).get(st.form?.key)||'Article');
@@ -1024,7 +1556,8 @@ const flat=text=>String(text??'').replace(/\s*[\r\n]+\s*/g,' ');
    }catch(error){if(ctx.signal.aborted)return;plainText(error.message||'This story’s words could not be opened.');}
   }
   function leave(){
-   gone=true;clearTimeout(timer);clearTimeout(propTimer);clearInterval(presenceTimer);
+   rememberQuestions();
+   gone=true;finishQuestionComposition();questionSource?.close();clearTimeout(timer);clearTimeout(propTimer);clearInterval(presenceTimer);
    doc.removeEventListener('visibilitychange',onHide);root.removeEventListener('pagehide',onUnload);root.removeEventListener('resize',onResize);
    if(canWrite()&&dirty()&&!st.stopped){try{void save();}catch{/* kept on this device */}}
    if(presenceOk&&presenceSent==='true'){presenceSent='';v2.call('presence.post',{stage:'Write',scope:{kind:'draft',id:story.storyId},dirty:false,sequence:++presenceSeq,session,leaving:true}).catch(()=>{});}

@@ -252,7 +252,6 @@ async function theWorld(){
    s=await createServer({dataDir:config.dataDir,publicDir:path.join(repo,'public'),studyOriginalRoots:config.studyOriginalRoots,sharedArticles:true,researchEnabled:false,packageView:{syntheticFixtures:true}});
    await new Promise(r=>s.listen(0,'127.0.0.1',r));
    const base='http://127.0.0.1:'+s.address().port;
-   await fillDemo(base,{only:['straw-over-the-rows','the-first-cup','circle-of-twelve']});
    return {base};
   }catch(error){await closeWorld();throw error;}
  })();
@@ -260,7 +259,13 @@ async function theWorld(){
 }
 after(async()=>{if(worldPromise)await worldPromise.catch(()=>{});await closeWorld?.();});
 const getJSON=async(base,p)=>(await fetch(base+p)).json();
-async function subjectOf(base,slug){const st=await getJSON(base,'/api/subject/standing?parentStudyId=demo-'+slug);return {id:'demo-'+slug,binding:st.facts.bindingId,piece:st.forms.find(f=>f.kind==='article').id};}
+const demoSubjects=new Map();
+async function subjectOf(base,slug){
+ if(!demoSubjects.has(slug))demoSubjects.set(slug,fillDemo(base,{only:[slug]}));
+ await demoSubjects.get(slug);
+ const st=await getJSON(base,'/api/subject/standing?parentStudyId=demo-'+slug);
+ return {id:'demo-'+slug,binding:st.facts.bindingId,piece:st.forms.find(f=>f.kind==='article').id};
+}
 const draftOf=(base,sub)=>getJSON(base,`/api/study-draft/read?bindingId=${sub.binding}&parentStudyId=${sub.id}`);
 async function livePage(base,sub,{search='',seed=null}={}){
  const html=read('public/v2/index.html');
