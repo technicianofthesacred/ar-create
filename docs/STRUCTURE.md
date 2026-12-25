@@ -13,7 +13,7 @@ A map of this repository: what each top folder is for, how files are named, and 
 | `editorial/` | Shipped editorial content the app reads: starting `looks/` and `accounts/`, `brands/`, magazine `stages/`, and the `skills-next/` and `builds-next/` that the magazine installer copies out. | Looks, accounts, brands and editorial skills that ship with the app. |
 | `skills/` | Skills for agents working with AR Create (one folder per skill, each with `SKILL.md`). | A new agent skill. |
 | `scripts/` | Commands run by hand or by `npm run`: `demo*.mjs` (invented-data demos), `review-*.mjs` (review servers), `release*.mjs` (installing to the home), `gen-*` (generated docs), `check-package.mjs`, `test-changed.mjs`. Shared parts in `scripts/lib/`. | A new command a person or CI runs. |
-| `tests/` | The suite `npm test` and CI run: `tests/*.test.mjs` only. `*.browser.mjs` are browser journeys started by a test or by hand; `helpers/` and `fixtures/` are shared setup, demos and fakes. | Every new test. See "Tests beside the code" below. |
+| `tests/` | Most of the suite `npm test` and CI run (`tests/*.test.mjs`). `*.browser.mjs` are browser journeys started by a test or by hand; `helpers/` and `fixtures/` are shared setup, demos and fakes. | Every new test. See "Tests beside the code" below. |
 | `fixtures/` | Invented study data that `fixture-overlay.mjs` loads into a candidate server and that tests read. | Invented data only. |
 | `ui-kit/` | Source for the parts page (React and Tailwind). `src/components/` was installed by coss ui's own command and is not edited by hand. | Changes to the parts page. |
 | `docs/` | Written guidance. See the next section. | Documents. |
@@ -48,7 +48,7 @@ Root files: `AGENTS.md` is the start for every agent; `CLAUDE.md` and `GEMINI.md
 
 ## Tests beside the code
 
-About a hundred older test files sit beside the code they test (`public/document-study/*.test.mjs`, `runtime/services/*.test.mjs`, `runtime/src/**/*.test.mjs`). `npm test` and CI run only `tests/*.test.mjs`, so these do not run. On 16 December 2026, 1,057 of their 1,074 checks passed and 16 failed. Put new tests in `tests/`. Whether to bring the old ones into the suite is open in [TODO](../TODO.md).
+About a hundred older test files sit beside the code they test (`public/document-study/*.test.mjs`, `runtime/services/*.test.mjs`, `runtime/src/**/*.test.mjs`). Since 25 December 2026 `npm test` and CI run them too, and `tests/suite-covers-every-test.test.mjs` fails if a test file is ever left out. Put new tests in `tests/`.
 
 ## Never in the repository
 

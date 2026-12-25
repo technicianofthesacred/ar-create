@@ -20,8 +20,8 @@ test('edited blank collection creates independent Post and Product listing while
  const empty=await request('/api/study/outputs?'+query());assert.equal(empty.outputs.length,0);
  const rootBefore=await nativeRead(bindingId),root=await request('/api/study-draft/save',{bindingId,parentStudyId,expected:rootBefore.expected,operationId:randomUUID(),operations:[{kind:'insert',id:randomUUID(),beforeId:null,raw:'Separate collected writing is permitted here; it is not the shared learning record.'}]});
  const captures={projectId:randomUUID(),documentId:randomUUID(),outputId:randomUUID()};
- assert.throws(()=>mapper.capture(root,captures),/topology/); // Strict article validation must remain strict.
- for(const kind of ['post','product-listing']){
+ // An empty paragraph at an edge is allowed for every kind (3a25014b); changed words never are.
+ for(const kind of [undefined,'post','product-listing']){
   assert.doesNotThrow(()=>mapper.capture(root,captures,{outputKind:kind}));
   const wrong=structuredClone(root);wrong.projection.find(row=>row.raw.trim()).raw+=' forged';
   assert.throws(()=>mapper.capture(wrong,captures,{outputKind:kind}),/raw|hash|topology/);
