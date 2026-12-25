@@ -252,12 +252,14 @@ function createNativeOutputOwner({ dataDir, store, native, mapper, helpers, scop
     if(textKind(selected.output.kind)){
       const c=validateCapture(selected.private,selected.output),s=await native.read({bindingId:selected.record.wordOwner.bindingId,parentStudyId:i.parentStudyId});
       writingProof={kind:'native',bindingId:s.binding.id,parentStudyId:s.binding.parentStudyId,expected:clone(s.expected),rawHash:hash(s.raw),capturedRawHash:c.nativeProof.rawHash};
-      writingStale=writingProof.rawHash!==writingProof.capturedRawHash||!same(s.expected,c.nativeProof.expected);
-      if(mapper.freshness(c,s,p.sources,p.photos).stale)reason="The words changed after this layout was made.";
+      const readEarlier=mapper.readEarlier?.(c)===true;
+      // An earlier version's reading opens and shows as saved; it needs a refresh before it is used again.
+      writingStale=readEarlier||writingProof.rawHash!==writingProof.capturedRawHash||!same(s.expected,c.nativeProof.expected);
+      if(mapper.freshness(c,s,p.sources,p.photos).stale)reason=readEarlier&&writingProof.rawHash===writingProof.capturedRawHash?"This layout was saved by an earlier version of AR Create. Update it from the saved writing before using it.":"The words changed after this layout was made.";
       // This is recapture eligibility, never a waiver of stale evidence or approval.
       if(selected.output.kind==='article'&&(sourceStale||writingStale)&&same({...p,decisionsHash:selected.private.proof.decisionsHash},selected.private.proof))try{
         const liveProof=scopedProof(catalogue,c,selected.output,{captureMappings:true}),current=mapper.capture(s,c.scope,{photoBindings:liveProof.photos});
-        canRefreshUnchangedWriting=same({...liveProof,decisionsHash:selected.private.proof.decisionsHash},selected.private.proof)&&current.ready===true&&current.mediaReady===true&&current.nativeProof.bindingId===c.nativeProof.bindingId&&current.nativeProof.parentStudyId===c.nativeProof.parentStudyId&&current.nativeProof.rawHash===c.nativeProof.rawHash&&current.nativeProof.projectionHash===c.nativeProof.projectionHash&&!mapper.freshness(current,s,liveProof.sources,liveProof.photos).stale;
+        canRefreshUnchangedWriting=same({...liveProof,decisionsHash:selected.private.proof.decisionsHash},selected.private.proof)&&current.ready===true&&current.mediaReady===true&&current.nativeProof.bindingId===c.nativeProof.bindingId&&current.nativeProof.parentStudyId===c.nativeProof.parentStudyId&&current.nativeProof.rawHash===c.nativeProof.rawHash&&(readEarlier||current.nativeProof.projectionHash===c.nativeProof.projectionHash)&&!mapper.freshness(current,s,liveProof.sources,liveProof.photos).stale;
         canRefreshSavedWritingAndDirection=sourceStale&&writingStale&&writingProof.rawHash!==c.nativeProof.rawHash&&liveProof.decisionsHash!==selected.private.proof.decisionsHash&&same({...liveProof,decisionsHash:selected.private.proof.decisionsHash},selected.private.proof)&&current.ready===true&&current.mediaReady===true&&current.nativeProof.bindingId===c.nativeProof.bindingId&&current.nativeProof.parentStudyId===c.nativeProof.parentStudyId&&current.nativeProof.rawHash===hash(s.raw)&&same(current.nativeProof.expected,s.expected)&&!mapper.freshness(current,s,liveProof.sources,liveProof.photos).stale;
       }catch{/* Unready, marked or unsupported current wording stays held. */}
     }else{

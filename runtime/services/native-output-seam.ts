@@ -69,10 +69,19 @@ function validate(snapshot:any,_emptyBoundaries=false){
    span={start:previous,end};
   }
   if(span.start<previous)fail('Native paragraph raw spans overlap.');previous=span.end;
-  const mapped=inlineMap(row.raw);for(const key of ['safe','words','doc','blockKind','level','notes'])if(!same(row[key],mapped[key]))fail('Native projection differs from its authoritative donor mapping.');
+  const mapped=inlineMap(row.raw);for(const key of mappedKeys)if(!same((row as any)[key],(mapped as any)[key]))fail('Native projection differs from its authoritative donor mapping.');
  }
  return sources(snapshot);
 }
+const mappedKeys=['safe','words','doc','blockKind','level','notes'];
+/** A capture keeps the paragraph reading of the app version that saved it. A later
+ * version may read the same bytes differently (which paragraphs are safe to edit,
+ * for one). That is not damage: the raw words, their hashes and spans are proved
+ * separately and stay exact. */
+function readByEarlierVersion(snapshot:any){
+ return Array.isArray(snapshot?.projection)&&snapshot.projection.some((row:any)=>{if(typeof row?.raw!=='string')return false;const mapped:any=inlineMap(row.raw);return mappedKeys.some(key=>!same(row[key],mapped[key]));});
+}
+const readAgain=(snapshot:any)=>({...snapshot,projection:snapshot.projection.map((row:any)=>typeof row?.raw==='string'?{...row,...inlineMap(row.raw)}:row)});
 /** Pure captured adapter. Never creates a cooperating editable manuscript or
  * calls native/runtime save. All private material stays in the sidecar. */
 export function captureNativeOutput(snapshot:any,scope:{projectId:string;documentId:string;outputId:string},options:{outputKind?:'post'|'product-listing';photoBindings?:{nativeFile:string;sourceId:string;sourceHash:string}[]}={}){
@@ -116,7 +125,20 @@ export function nativeOutputRenderDocument(value:any):Manuscript {
  if(!value.ready||!value.output)fail('Native output capture is held; do not render a partial manuscript.');
  return freeze({schema:'ar-create.document.v1',id:value.scope.documentId,revision:value.output.manuscriptRevision,title:value.output.title,paragraphs:value.output.manuscript,outputs:[value.output]});
 }
-export function reopenNativeOutput(bytes:string){let value:any;try{value=JSON.parse(bytes)}catch{fail('Captured native output is malformed.')};const {captureHash,...payload}=value;if(value.schema!=='ar-create.native-output-probe.v1'||captureHash!==digest(stable(payload))||value.outputHash!==(value.output?digest(stable(value.output)):null))fail('Captured native output or sidecar integrity changed.');validate(value.privateSidecar.nativeSnapshot,!!value.outputKind);const derived=captureNativeOutput(value.privateSidecar.nativeSnapshot,value.scope,{photoBindings:value.privateSidecar.photoBindings,...(value.outputKind?{outputKind:value.outputKind}:{})}),published=(o:any)=>o?{...o,createdAt:undefined}:null;if(!same(value.nativeProof,derived.nativeProof)||!same(value.privateSidecar.mapping,derived.privateSidecar.mapping)||!same(published(value.output),published(derived.output))||!same(value.held,derived.held)||!same(value.privateSidecar.photoRequests,derived.privateSidecar.photoRequests)||value.mediaReady!==derived.mediaReady||value.ready!==derived.ready)fail('Output wording/structure does not match its exact native source capture.');return freeze(value);}
+export function reopenNativeOutput(bytes:string){
+ let value:any;try{value=JSON.parse(bytes)}catch{fail('Captured native output is malformed.')};const {captureHash,...payload}=value;
+ if(value.schema!=='ar-create.native-output-probe.v1'||captureHash!==digest(stable(payload))||value.outputHash!==(value.output?digest(stable(value.output)):null))fail('Captured native output or sidecar integrity changed.');
+ const saved=value.privateSidecar.nativeSnapshot,earlier=readByEarlierVersion(saved),snapshot=earlier?readAgain(saved):saved;
+ validate(snapshot,!!value.outputKind);
+ const derived=captureNativeOutput(snapshot,value.scope,{photoBindings:value.privateSidecar.photoBindings,...(value.outputKind?{outputKind:value.outputKind}:{})});
+ // An earlier reading may differ in how a paragraph was read, never in its words,
+ // identity, order, photographs or layout. Everything else is compared exactly.
+ const published=(o:any)=>o?{...o,createdAt:undefined,...(earlier?{manuscript:(o.manuscript||[]).map((p:any)=>({...p,doc:plainText(p.doc)}))}:{})}:null;
+ const proof=(p:any)=>earlier?{...p,projectionHash:undefined}:p,mapping=(rows:any)=>earlier&&Array.isArray(rows)?rows.map(({protected:_protected,transforms:_transforms,...row}:any)=>row):rows;
+ if(value.nativeProof?.projectionHash!==digest(stable(saved.projection))||!same(proof(value.nativeProof),proof(derived.nativeProof))||!same(mapping(value.privateSidecar.mapping),mapping(derived.privateSidecar.mapping))||!same(published(value.output),published(derived.output))||!same(value.held,derived.held)||!same(value.privateSidecar.photoRequests,derived.privateSidecar.photoRequests)||value.mediaReady!==derived.mediaReady||value.ready!==derived.ready)fail('Output wording/structure does not match its exact native source capture.');
+ return freeze(value);
+}
+export const nativeOutputReadEarlier=(value:any)=>readByEarlierVersion(value?.privateSidecar?.nativeSnapshot);
 export function nativeOutputFreshness(value:any,current:any,currentSources:any[],currentPhotos?:any[]){
  const captureValue=reopenNativeOutput(JSON.stringify(value));try{const proof=validate(current,!!captureValue.outputKind);if(captureValue.nativeProof.bindingId!==current.binding.id||captureValue.nativeProof.parentStudyId!==current.binding.parentStudyId||captureValue.nativeProof.rawHash!==digest(current.raw)||!same(captureValue.nativeProof.expected,current.expected)||captureValue.nativeProof.projectionHash!==digest(stable(current.projection)))return {stale:true,reason:'Exact native revision/paragraph identity changed; output retained, no native rewrite.'};if(!same(captureValue.nativeProof.sourceProof,proof))return {stale:true,reason:'Native retained source capture changed.'};if(captureValue.nativeProof.photoProof.length&&!same(captureValue.nativeProof.photoProof,currentPhotos))return {stale:true,reason:'Explicit Library photo identity/hash changed or its live proof was not supplied.'};if(proof.length){if(!Array.isArray(currentSources)||!same(proof,currentSources))return {stale:true,reason:'Current authoritative original source identities/hashes differ or were not supplied.'};}return {stale:false,reason:null};}catch(error){return {stale:true,reason:(error as Error).message};}
 }
