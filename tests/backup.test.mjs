@@ -8,7 +8,7 @@ import {promisify} from 'node:util';
 import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {save,verify,restore,listSnapshots} from '../scripts/backup.mjs';
+import {save,verify,restore,listSnapshots,measure,schedule} from '../scripts/backup.mjs';
 import {createStore} from '../runtime/store.mjs';
 
 const run=promisify(execFile),script=fileURLToPath(new URL('../scripts/backup.mjs',import.meta.url));
@@ -125,4 +125,35 @@ test("a copy carries the home's settings, and leaves out the proof that is priva
  const into=path.join(root,'restored');await restore({to,into});
  assert.equal(await readFile(path.join(into,'config','local.json'),'utf8'),'{"port":8841}');
  assert.deepEqual(await readdir(path.join(into,'config')),['local.json']);
+});
+
+test('measuring counts what a copy would hold, opens no saved file and writes nothing',async t=>{
+ const {home,to}=await place(t),before=await tree(home);
+ const m=await measure({home}),r=await save({home,to});
+ assert.deepEqual([m.files,m.bytes],[r.counts.files,r.counts.bytes]);
+ assert.deepEqual(await tree(home),before);
+});
+test('a copy for an outside disk is refused when the disk is not connected, and leaves no folder behind',async t=>{
+ const {root,home}=await place(t),disk=path.join(root,'Outside Disk'),to=path.join(disk,'copy');
+ await assert.rejects(save({home,to,disk}),/not connected/);
+ assert.equal(await lstat(disk).catch(()=>null),null);
+ await mkdir(disk);// an ordinary folder with the disk's name is not the disk
+ await assert.rejects(save({home,to,disk}),/not connected/);
+ assert.deepEqual(await readdir(disk),[]);
+ await assert.rejects(save({home,to:path.join(root,'elsewhere'),disk}),/not on the disk/);
+});
+test('a copy that would not fit stops before copying, and a later copy counts only what changed',async t=>{
+ const {home,to}=await place(t);
+ await assert.rejects(save({home,to,free:async()=>1000}),/not enough room/);
+ assert.equal((await listSnapshots(to)).length,0);
+ await save({home,to});
+ assert.equal((await save({home,to,free:async()=>1000})).counts.newFiles,0);
+});
+test('the schedule is printed once a day with its disk named, and nothing is switched on',async t=>{
+ const {root}=await place(t),home=path.join(root,'A & B');
+ const text=schedule({home,to:'/Volumes/Outside/copy',disk:'/Volumes/Outside',at:'13:05'});
+ assert.match(text,/A &amp; B\/service\/scripts\/backup\.mjs/);assert.match(text,/<string>--disk<\/string>\s*<string>\/Volumes\/Outside<\/string>/);
+ assert.match(text,/<key>Hour<\/key><integer>13<\/integer><key>Minute<\/key><integer>5<\/integer>/);
+ assert.equal((text.match(/StartCalendarInterval/g)||[]).length,1);assert.doesNotMatch(text,/RunAtLoad|KeepAlive/);
+ assert.throws(()=>schedule({home,to:'/x',disk:'/x',at:'25:00'}),/--at/);
 });

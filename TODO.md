@@ -8,9 +8,9 @@ Read from the plans, open pull requests, code and tests. "Launch" has no written
 
 1. **One real piece taken all the way by Adrian.** The path works on invented data. No record shows a real recording going from the talk to a finished Article and Carousel that he accepted by eye.
 2. **Finished work he has not looked at yet.** The steps from a recording to "It is out" (#316) and a separate yes for each piece (#317) merged on 25 December. #320, which keeps his place and words when he moves between Write and Read, is still open and changes screens, so it needs his look first.
-3. **A second copy of his saved work.** The home holds the only copies. The tool is built ([BACKUP](docs/BACKUP.md)); he has to choose where the copy lives and how often it is taken.
+3. **A second copy of his saved work.** The home holds the only copies. The tool is built and a once-a-day copy to an outside disk is prepared ([BACKUP](docs/BACKUP.md)); switching it on waits for his yes.
 4. **Private material out of the public code and its history.** Handled separately; it has to finish before the repository is shown to anyone.
-5. **Checks that catch a break before he does.** The 105 test files that never ran are in the suite as of this list. One known security warning is left: a specially made web page could freeze the app while it reads the page in (parse5, through jsdom 25). Moving to jsdom 27.0.1 closes it and was tried on 25 December: about five old tests need adjusting to it first.
+5. **Checks that catch a break before he does.** The 105 test files that never ran are in the suite as of this list. The last known security warning is closed by moving parse5 alone to 8.1.1.
 
 ## Next useful checkpoint
 
