@@ -29,7 +29,7 @@ async function page({url='http://local.test/v2/index.html',answers={},storage={}
  // A stand-in for the browser's EventSource, to send the page changes as the server's stream would.
  w.EventSource=class{constructor(u){this.url=u;this.l={};sources.push(this);}addEventListener(t,f){(this.l[t]||=[]).push(f);}close(){this.closed=true;}emit(t,data){for(const f of this.l[t]||[])f({data:JSON.stringify(data)});}};
  for(const [k,v] of Object.entries(storage))w.localStorage.setItem(k,v);
- const commands=[['needs-you','GET','/api/needs-you',true],['subject-places','GET','/api/subject-places',true],['study-draft.catalog','GET','/api/study-draft/catalog',true],['look','GET','/api/look',true],['subject-places.save','POST','/api/subject-places/save',false],['needs-you.answer','POST','/api/needs-you/answer',false],['subjects.standing','GET','/api/subjects/standing',true],['concept.sources.search','POST','/api/concept/sources/search',true]]
+ const commands=[['find','GET','/api/find',true],['needs-you','GET','/api/needs-you',true],['subject-places','GET','/api/subject-places',true],['study-draft.catalog','GET','/api/study-draft/catalog',true],['look','GET','/api/look',true],['subject-places.save','POST','/api/subject-places/save',false],['needs-you.answer','POST','/api/needs-you/answer',false],['subjects.standing','GET','/api/subjects/standing',true],['concept.sources.search','POST','/api/concept/sources/search',true]]
   .map(([name,method,route,readOnly])=>({name,method,route,readOnly,schema:{},actors:['any']}));
  w.fetch=async(input,options={})=>{const u=new URL(String(input),w.location.href);calls.push({path:u.pathname+u.search,options});
   const answer=u.pathname==='/api/capabilities'?{commands}:answers[u.pathname]??{};const [status,body]=Array.isArray(answer)?answer:[200,answer];
@@ -151,33 +151,36 @@ test('Capture is the sample sheet with four tiles, each opening in place; search
  assert.ok(doc.querySelector('dialog.v2-sheet [name=q]'),'Find opens its own box');
 });
 
-test('Find in the top bar finds subjects by name and Library items by their words, and opens them',async()=>{
- const {w,doc,calls}=await page({answers:{
-  '/api/subjects/standing':{subjects:[{id:'p1',title:'Invented garden of patience',archived:false},{id:'p2',title:'Invented cups',archived:false},{id:'p9',title:'Invented old garden plan',archived:true}]},
-  '/api/concept/sources/search':{query:'garden',results:[{sourceId:'src-1',title:'Invented voice note from a garden',quote:'The garden is quiet at dawn.',start:3}],scanned:4,skipped:[],truncated:false},
- }});
+test('Find in the top bar shows one list, best match first, says what each thing is, and opens it',async()=>{
+ const {w,doc,calls}=await page({answers:{'/api/find':{schema:'ar-create.find.v1',query:'garden',matched:5,looked:9,unread:0,truncated:false,missing:[],results:[
+  {kind:'story',id:'p1',title:'Invented garden of patience',start:4,quote:'**The garden** ==is quiet== at dawn.'},{kind:'idea',id:'t1',title:'Invented idea about gardens',start:null,quote:''},
+  {kind:'subject',id:'p2',title:'Invented garden cups',start:null,quote:''},{kind:'library',id:'src-1',title:'Invented voice note',start:3,quote:'We sat in the garden.'},{kind:'photo',id:'ph-1',title:'garden-gate',start:null,quote:''}]}}});
  doc.querySelector('[data-v2-ask]').click();
  const sheet=doc.querySelector('dialog.v2-sheet'),form=sheet.querySelector('form');
  assert.equal(sheet.querySelector('h2').textContent,'Find');assert.match(sheet.textContent,/cannot answer questions/i);
  const q=sheet.querySelector('[name=q]');q.value='garden';form.dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));await settle(60);
- const subjects=[...sheet.querySelectorAll('[data-v2-find-subject] a')].map(a=>[a.getAttribute('href'),a.textContent]);
- assert.deepEqual(subjects,[['#/subject/p1','Invented garden of patience']],'by name, never an archived subject, never one that does not match');
- const items=[...sheet.querySelectorAll('[data-v2-find-item] a')];
- assert.equal(items.length,1);assert.match(items[0].textContent,/Invented voice note from a garden/);
- assert.match(items[0].getAttribute('href'),/^\/document-study\/index\.html\?section=library/,'a Library item opens the Library in Advanced');
- assert.match(sheet.textContent,/The garden is quiet at dawn\./);
- const search=calls.find(c=>c.path==='/api/concept/sources/search');assert.deepEqual(JSON.parse(search.options.body),{query:'garden'},'the existing search command, the same as the CLI\'s library search');
- // Choosing a subject closes the box and goes there.
- sheet.querySelector('[data-v2-find-subject] a').click();assert.equal(doc.querySelector('dialog.v2-sheet'),null);
+ const rows=[...sheet.querySelectorAll('[data-v2-find-item] a')];
+ assert.deepEqual(rows.map(a=>[a.querySelector('b').textContent,a.querySelector('.v2-find-kind').textContent]),[['Invented garden of patience','Story'],['Invented idea about gardens','Idea'],['Invented garden cups','Subject'],['Invented voice note','Library, opens in Advanced'],['garden-gate','Photo, opens in Advanced']],'the order the app gave, each named');
+ assert.deepEqual(rows.slice(0,3).map(a=>a.getAttribute('href')),['#/subject/p1','#/research/topic/t1','#/subject/p2']);
+ for(const a of rows.slice(3))assert.match(a.getAttribute('href'),/^\/document-study\/index\.html\?section=library/);
+ assert.match(rows[0].textContent,/The garden is quiet at dawn/,'formatting marks are not shown');
+ assert.ok(calls.some(c=>c.path.startsWith('/api/find')),'one search, the same as the CLI\'s find words');
+ sheet.querySelector('[data-v2-find-item] a').click();assert.equal(doc.querySelector('dialog.v2-sheet'),null);
  // The key shown in the bar opens it.
  doc.dispatchEvent(new w.KeyboardEvent('keydown',{key:'k',ctrlKey:true,bubbles:true}));assert.ok(doc.querySelector('dialog.v2-sheet [name=q]'),'Ctrl or Cmd with K opens Find');
 });
 
 test('Find says plainly when nothing matches, and when the search is refused',async()=>{
- const {w,doc}=await page({answers:{'/api/subjects/standing':{subjects:[]},'/api/concept/sources/search':[400,{error:'Supply an explicit nonempty literal query.'}]}});
+ const {w,doc}=await page({answers:{'/api/find':{results:[],missing:[]}}});
  doc.querySelector('[data-v2-ask]').click();const sheet=doc.querySelector('dialog.v2-sheet');
  sheet.querySelector('[name=q]').value='zzz';sheet.querySelector('form').dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));await settle(60);
- assert.match(sheet.textContent,/Nothing found for "zzz"|could not search the Library/i);
+ assert.match(sheet.textContent,/Nothing found for "zzz"/);
+ const bad=await page({answers:{'/api/find':[503,{error:'Nothing could be read to search.'}]}});bad.doc.querySelector('[data-v2-ask]').click();const other=bad.doc.querySelector('dialog.v2-sheet');
+ other.querySelector('[name=q]').value='zzz';other.querySelector('form').dispatchEvent(new bad.w.Event('submit',{bubbles:true,cancelable:true}));await settle(60);
+ assert.match(other.textContent,/The search did not work\. Nothing could be read to search\./);assert.doesNotMatch(other.textContent,/Nothing found/,'a failed search never says there is nothing');
+ const part=await page({answers:{'/api/find':{results:[],missing:['library']}}});part.doc.querySelector('[data-v2-ask]').click();const half=part.doc.querySelector('dialog.v2-sheet');
+ half.querySelector('[name=q]').value='zzz';half.querySelector('form').dispatchEvent(new part.w.Event('submit',{bubbles:true,cancelable:true}));await settle(60);
+ assert.match(half.textContent,/could not look in your library/);assert.doesNotMatch(half.textContent,/Nothing found/);
 });
 
 test('the shell reads its desk and Needs you once on load, and a reset that is the first read is not a second one',async()=>{
@@ -441,13 +444,13 @@ test('the desk keeps to one row: what does not fit is taken out (nothing hidden 
 });
 
 test('Find shows each Library snippet from a whole word, without a stray quote or dash at either end',async()=>{
- const {w,doc}=await page({answers:{'/api/subjects/standing':{subjects:[]},'/api/concept/sources/search':{results:[
-  {sourceId:'a',title:'Invented one',quote:'rden is quiet at dawn. The leaf is ready.',context:'The garden is quiet at dawn. The leaf is ready.',start:6},
-  {sourceId:'b',title:'Invented two',quote:'"teapot for guests". Speaker: slowly -',context:'About "teapot for guests". Speaker: slowly - ',start:7},
+ const {w,doc}=await page({answers:{'/api/find':{results:[
+  {kind:'library',id:'a',title:'Invented one',quote:'rden is quiet at dawn. The leaf is ready.',context:'The garden is quiet at dawn. The leaf is ready.',start:6},
+  {kind:'library',id:'b',title:'Invented two',quote:'"teapot for guests". Speaker: slowly -',context:'About "teapot for guests". Speaker: slowly - ',start:7},
  ]}}});
  doc.querySelector('[data-v2-ask]').click();const sheet=doc.querySelector('dialog.v2-sheet');
  sheet.querySelector('[name=q]').value='ot';sheet.querySelector('form').dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));await settle(60);
- const small=[...sheet.querySelectorAll('[data-v2-find-item] small')].map(s=>s.textContent);
+ const small=[...sheet.querySelectorAll('[data-v2-find-item] small:not(.v2-find-kind)')].map(s=>s.textContent);
  assert.equal(small[0],'is quiet at dawn. The leaf is ready.','the cut word is dropped');
  assert.equal(small[1],'teapot for guests". Speaker: slowly','a stray quote and dash are trimmed at the ends');
 });
