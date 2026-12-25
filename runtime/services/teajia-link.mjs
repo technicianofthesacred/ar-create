@@ -35,6 +35,8 @@ const MAX_MEDIA_BYTES = 25 * 1024 * 1024;
 const MAX_OFFER_PHOTO_BYTES = 12 * 1024 * 1024;
 const MAX_PER_CHECK = 25;
 const MAX_BLOCKS = 119, MAX_BLOCK_CHARS = 600;
+const MAX_WISDOM_CLAIM_USES = 200;
+const WISDOM_CLAIM_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*:[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const UUID = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const KINDS = new Set(['words', 'chat', 'photo', 'film', 'link']);
 const BLOCK_TYPES = new Set(['intro', 'paragraph', 'section_heading', 'quote']);
@@ -57,6 +59,32 @@ export class LinkError extends Error { constructor(message, status = 400) { supe
 const fail = (message, status = 400) => { throw new LinkError(message, status); };
 /** Spaces, line breaks and curly quotes do not change whose words they are. */
 export const normalise = (value) => String(value).replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/\s+/g, ' ').trim();
+
+/** Explicit references to reviewed public Wisdom claims. No source text is part of a reference. */
+function articleWisdomClaimUses(value, blockCount) {
+  if (value === undefined) return [];
+  if (!Array.isArray(value) || value.length > MAX_WISDOM_CLAIM_USES) {
+    fail(`Send at most ${MAX_WISDOM_CLAIM_USES} Wisdom claim references in a list.`);
+  }
+  const seen = new Set();
+  return value.map((reference, index) => {
+    const label = `Wisdom claim reference ${index + 1}`;
+    if (!reference || typeof reference !== 'object' || Array.isArray(reference)) fail(`${label} must be an object.`);
+    const fields = ['block_index', 'claim_id', 'rev_used', 'use_kind'];
+    if (Object.keys(reference).some(field => !fields.includes(field))) fail(`${label} contains an unexpected field.`);
+    const { block_index, claim_id, rev_used, use_kind } = reference;
+    if (!Number.isSafeInteger(block_index) || block_index < 0 || block_index >= blockCount) {
+      fail(`${label} must point to an existing body block.`);
+    }
+    if (typeof claim_id !== 'string' || !WISDOM_CLAIM_ID.test(claim_id)) fail(`${label} needs a claim ID written as page:section.`);
+    if (!Number.isSafeInteger(rev_used) || rev_used < 1) fail(`${label} needs the positive revision used in the draft.`);
+    if (use_kind !== 'prose') fail(`${label} must cite prose.`);
+    const key = `${block_index}|${claim_id}`;
+    if (seen.has(key)) fail(`${label} repeats a claim on the same body block.`);
+    seen.add(key);
+    return { block_index, claim_id, rev_used, use_kind };
+  });
+}
 
 /** One kept thing as Teajia hands it, in AR Create's own words. Unknown kinds are refused, never guessed. */
 export function readKept(entry) {
@@ -85,10 +113,9 @@ export function keptNote(kept) {
   return lines.join('\n').trimEnd() + '\n';
 }
 const safeName = (value) => normalise(value).replace(/[\\/:*?"<>|#^[\]]/g, '').slice(0, 60).trim();
-export function keptName(kept, at) {
-  const day = String(kept.saidAt && Number.isFinite(Date.parse(kept.saidAt)) ? kept.saidAt : at).slice(0, 10);
-  const first = safeName(kept.words.split(/\s+/).slice(0, 8).join(' ')) || safeName(kept.about[0]?.name || '') || kept.kind;
-  return `${day} ${first}`;
+/** His own first words lead the title; the Library already shows the date beside it. */
+export function keptName(kept) {
+  return safeName(kept.words.split(/\s+/).slice(0, 8).join(' ')) || safeName(kept.about[0]?.name || '') || kept.kind;
 }
 
 /** A Teajia connector call: JSON-RPC tools/call over HTTPS. Answers the tool's own object, or throws its words. */
@@ -192,7 +219,7 @@ export function createTeajiaLink({ dataDir, readKey, local, fetcher = globalThis
   /** Files one kept thing into the Library, whole. Answers the Library receipt. */
   async function file(kept) {
     const folder = `${KEPT_FOLDER}/${String(kept.saidAt && Number.isFinite(Date.parse(kept.saidAt)) ? kept.saidAt : iso(now())).slice(0, 7)}`;
-    const name = keptName(kept, iso(now()));
+    const name = keptName(kept);
     if (kept.kind === 'photo' && kept.media) {
       let response;
       try { response = await fetcher(kept.media, { redirect: 'follow', signal: AbortSignal.timeout(60_000) }); } catch { fail('The photo could not be fetched.', 502); }
@@ -276,12 +303,12 @@ export function createTeajiaLink({ dataDir, readKey, local, fetcher = globalThis
    * Offers one piece to Teajia, where it lands only in Adrian's own view.
    *   {operationId, kind:'photo', sourceId, productId}
    *   {operationId, kind:'note', sourceId, productId, words}   (his exact words from the source)
-   *   {operationId, kind:'article', sourceId, title, subtitle?, blocks:[{type, text}]}
+   *   {operationId, kind:'article', sourceId, title, subtitle?, blocks:[{type, text}], wisdomClaimUses?}
    * The same operationId answers the same record again; a different input under it is refused.
    */
   async function offer(input = {}) {
     if (!input || typeof input !== 'object' || Array.isArray(input)) fail('Send the offer as an object.');
-    const allowed = { photo: ['operationId', 'kind', 'sourceId', 'productId'], note: ['operationId', 'kind', 'sourceId', 'productId', 'words'], article: ['operationId', 'kind', 'sourceId', 'title', 'subtitle', 'blocks'] }[input.kind];
+    const allowed = { photo: ['operationId', 'kind', 'sourceId', 'productId'], note: ['operationId', 'kind', 'sourceId', 'productId', 'words'], article: ['operationId', 'kind', 'sourceId', 'title', 'subtitle', 'blocks', 'wisdomClaimUses'] }[input.kind];
     if (!allowed) fail('kind is photo, note or article.');
     const extra = Object.keys(input).filter((k) => !allowed.includes(k));
     if (extra.length) fail(`Unknown fields: ${extra.join(', ')}.`);
@@ -332,6 +359,13 @@ export function createTeajiaLink({ dataDir, readKey, local, fetcher = globalThis
         source = { id: input.sourceId, hash: read.hash };
         tool = TOOLS.article;
         args = { title, ...(input.subtitle ? { subtitle: input.subtitle.trim() } : {}), body: blocks };
+        const claimUses = articleWisdomClaimUses(input.wisdomClaimUses, blocks.length);
+        if (claimUses.length) {
+          if (!(await teajia.accepts(tool, 'wisdom_claim_uses'))) {
+            fail('This Teajia connector cannot receive Wisdom claim references yet.', 409);
+          }
+          args.wisdom_claim_uses = claimUses;
+        }
       }
       if (await teajia.accepts(tool, 'ar_source_id')) Object.assign(args, { ar_source_id: source.id, ar_source_hash: source.hash });
       const record = { operationId: input.operationId.toLowerCase(), fingerprint, kind: input.kind, source, productId: input.productId || null, title: input.title || null, phase: 'offering', createdAt: before?.createdAt || iso(now()) };

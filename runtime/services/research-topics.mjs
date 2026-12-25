@@ -27,6 +27,13 @@ const ASSISTANT_REFS=Object.freeze({conversation:['source','recording'],'fact-ch
 const MAX_SCAN_SOURCES=1000,MAX_SCAN_BYTES=40*1024*1024,QUOTE=140;
 const STATES=Object.freeze(['new','ready','quiet']);
 const STATE_SAY=Object.freeze({ready:'Has something to say',quiet:'Gone quiet'});
+// Where an idea stands on the idea board (public/v3/screens/ideas.js). Kept on the topic once it is moved; until then it
+// is Idea, or Drafting once the topic is used in a subject. A series is a name and a part number: its parts move together.
+export const STAGES=Object.freeze(['idea','drafting','made','posted']);
+// What an idea becomes, one or more of these, so an Instagram post is an idea like any other. Its photos are Library
+// pictures, the front one first.
+export const FORMS=Object.freeze(['article','reel','post']);
+const MAX_SERIES=80,MAX_PART=99,MAX_PHOTOS=40;
 const KEEP_OPS=50,WEEK=7*24*3600*1000,MAX_SOURCES=1000,MAX_POINTERS=200,MAX_LEFT=100,MAX_NAME=200,MAX_NOTE=280,MAX_TAKE=400,MAX_FOLDER=8;
 const fail=(message,status=400)=>{throw new StateError(message,status);};
 const actorNow=()=>currentActor()?.actor||'unknown(in-process)';
@@ -71,6 +78,15 @@ function cleanFindings(value){
  if(!Array.isArray(value)||value.length>MAX_POINTERS)fail('findings is a list of up to '+MAX_POINTERS+' {parentStudyId, pointId}.');
  return value.map(v=>{object(v,'Each finding');only(v,['parentStudyId','pointId']);return {parentStudyId:subjectId(v.parentStudyId),pointId:line(v.pointId,'pointId',200)};});
 }
+/** A series: {name, part}, or null to take the topic out of its series. */
+function cleanSeries(value){
+ if(value===null)return null;
+ object(value,'series');only(value,['name','part']);
+ const name=words(value.name,'A series name',MAX_SERIES);
+ if(!Number.isInteger(value.part)||value.part<1||value.part>MAX_PART)fail('series.part is a whole number from 1 to '+MAX_PART+'.');
+ return {name,part:value.part};
+}
+const cleanForms=value=>{if(!Array.isArray(value)||value.some(v=>!FORMS.includes(v)))fail('forms is a list of '+FORMS.join(', ')+'.');return FORMS.filter(f=>value.includes(f));};
 const SETTINGS=Object.freeze({opensTopics:['propose','off']});
 function cleanSettings(value,before={}){
  object(value,'settings');only(value,Object.keys(SETTINGS));
@@ -78,7 +94,7 @@ function cleanSettings(value,before={}){
  return out;
 }
 
-const topicContent=t=>({kind:t.kind,collectionId:t.collectionId,subject:t.subject,tag:t.tag,name:t.name,origin:t.origin,status:t.status,state:t.state,note:t.note,groupId:t.groupId,suggestedGroupId:t.suggestedGroupId,subjects:t.subjects,proposedSubjects:t.proposedSubjects||[],sourceIds:t.sourceIds,answers:t.answers,findings:t.findings,take:t.take,left:t.left});
+const topicContent=t=>({kind:t.kind,collectionId:t.collectionId,subject:t.subject,tag:t.tag,name:t.name,origin:t.origin,status:t.status,state:t.state,note:t.note,groupId:t.groupId,suggestedGroupId:t.suggestedGroupId,subjects:t.subjects,proposedSubjects:t.proposedSubjects||[],sourceIds:t.sourceIds,answers:t.answers,findings:t.findings,take:t.take,left:t.left,...(t.stage?{stage:t.stage}:{}),...(t.series?{series:t.series}:{}),...(t.forms?.length?{forms:t.forms}:{}),...(t.photos?.length?{photos:t.photos}:{})});
 const groupContent=g=>({name:g.name,folder:g.folder,sources:g.sources,unticked:g.unticked,settings:g.settings});
 const topicHash=t=>digest(stableJson(topicContent(t)));
 const groupHash=g=>digest(stableJson(groupContent(g)));
@@ -242,7 +258,8 @@ export function createResearchTopics({dataDir,owners={}}={}){
   return {id:t.id,kind:t.kind,name:nameOf(w,t),saved:t.revision>0,revision:t.revision,origin:{kind:t.origin?.kind||null,label:t.origin?.label||'',say:originSay(w,t),ref:t.origin?.ref||null,at:madeAt},
    status:t.status,state:t.state,stateSay:wait.now.length&&t.state!=='ready'?(wait.now[0].kind==='keep'?'Waiting for you':'Something to decide'):STATE_SAY[t.state]||'',note:t.note,
    groupId:t.groupId,suggestedGroupId:t.suggestedGroupId&&t.suggestedGroupId!==t.groupId?t.suggestedGroupId:null,sourceCount:sourceIdsOf(w,t).length,usedIn:uses.filter(u=>u.status==='used').map(u=>({parentStudyId:u.parentStudyId,title:u.title})),
-   hasSomethingToSay:t.status!=='let-go'&&ready,waiting:wait.now.length,madeThisWeek:!!madeAt&&Date.now()-Date.parse(madeAt)<WEEK,madeForYou:t.status!=='let-go'&&(t.status==='proposed'||!!t.proposedBy)&&!!madeAt&&Date.now()-Date.parse(madeAt)<WEEK,proposedBy:t.proposedBy||null};
+   hasSomethingToSay:t.status!=='let-go'&&ready,waiting:wait.now.length,madeThisWeek:!!madeAt&&Date.now()-Date.parse(madeAt)<WEEK,madeForYou:t.status!=='let-go'&&(t.status==='proposed'||!!t.proposedBy)&&!!madeAt&&Date.now()-Date.parse(madeAt)<WEEK,proposedBy:t.proposedBy||null,
+   stage:t.stage||(uses.some(u=>u.status==='used')?'drafting':'idea'),stageSet:!!t.stage,series:t.series?{name:t.series.name,part:t.series.part}:null,forms:[...(t.forms||[])],photos:[...(t.photos||[])]};
  }
  /** scan: wait a moment for the background look at each subject's own research, so the list can include the ones that have
      some. Reads that only need topics with a record (a group's, a subject's) never wait for it. */
@@ -276,6 +293,16 @@ export function createResearchTopics({dataDir,owners={}}={}){
    return {schema:LIST,topics:picked.sort((a,b)=>a.name.localeCompare(b.name)),groups,
     counts:{all:live.length,week:live.filter(r=>r.madeForYou).length,saying:live.filter(r=>r.hasSomethingToSay).length,none:live.filter(r=>!r.groupId).length,gone:rows.length-live.length},
     ...(w.unreadable.length?{unreadable:w.unreadable}:{})};
+  });
+ }
+ /** The ideas: every topic in a group filed under the Ideas folder, with the hash a change needs. Its second folder name
+     is its stream (Tea, Art). The idea board (runtime/services/idea-board.mjs) lays these out. */
+ function ideas(input={}){
+  object(input);only(input,[]);
+  return direct(async()=>{
+   const w=await world(),groups=w.groups.filter(g=>g.folder[0]==='Ideas'),byId=new Map(groups.map(g=>[g.id,g]));
+   const topics=[...w.stored.values()].filter(t=>byId.has(t.groupId)&&t.status!=='let-go').map(t=>({...summary(w,t),hash:topicHash(t),stream:byId.get(t.groupId).folder[1]||byId.get(t.groupId).name}));
+   return {groups:groups.map(g=>({id:g.id,name:g.name,stream:g.folder[1]||g.name})),topics};
   });
  }
  /** One topic with what it points to resolved through the existing research owners. */
@@ -350,7 +377,7 @@ export function createResearchTopics({dataDir,owners={}}={}){
  }
  /** File a topic: its name, group, suggested group, state and note, its sources (pointers), answers and findings, or leave a waiting thing for later. */
  function save(input){
-  const fields=['name','groupId','suggestedGroupId','state','note','sourceIds','answers','findings','leave','unleave','origin'];
+  const fields=['name','groupId','suggestedGroupId','state','note','sourceIds','answers','findings','leave','unleave','origin','stage','series','forms','photos'];
   object(input);
   if(!fields.some(k=>Object.hasOwn(input,k)))fail('Name at least one of '+fields.join(', ')+'.');
   // Leaving a waiting thing for later, or bringing it back, is his: an assistant must not hide what waits for him.
@@ -371,6 +398,11 @@ export function createResearchTopics({dataDir,owners={}}={}){
    if(Object.hasOwn(input,'groupId')&&next.groupId&&next.suggestedGroupId===next.groupId)next.suggestedGroupId=null;
    if(Object.hasOwn(input,'state')){if(!STATES.includes(input.state))fail('state is one of '+STATES.join(', ')+'.');next.state=input.state;}
    if(Object.hasOwn(input,'note'))next.note=line(input.note,'note',MAX_NOTE);
+   if(Object.hasOwn(input,'stage')){if(input.stage!==null&&!STAGES.includes(input.stage))fail('stage is one of '+STAGES.join(', ')+', or null.');if(input.stage===null)delete next.stage;else next.stage=input.stage;}
+   if(Object.hasOwn(input,'series'))next.series=cleanSeries(input.series);
+   if(next.series===null)delete next.series;
+   if(Object.hasOwn(input,'forms')){next.forms=cleanForms(input.forms);if(!next.forms.length)delete next.forms;}
+   if(Object.hasOwn(input,'photos')){next.photos=await cleanPhotos(input.photos,t.photos||[]);if(!next.photos.length)delete next.photos;}
    if(Object.hasOwn(input,'answers')){if(!Array.isArray(input.answers)||input.answers.length>MAX_POINTERS||input.answers.some(a=>!UUID.test(a||'')))fail('answers is a list of research answer ids.');next.answers=[...new Set(input.answers)];}
    if(Object.hasOwn(input,'findings'))next.findings=cleanFindings(input.findings);
    if(Object.hasOwn(input,'origin')){if(!humanNow())fail('Where a topic came from is changed only by Adrian. An assistant says it once, when it proposes the topic.',403);if(t.revision>0&&t.origin&&!['subject','library'].includes(t.origin.kind))fail('Where a topic came from is kept as it was first said.',409);next.origin={...await checkOrigin(cleanOrigin(input.origin)),at:t.origin?.at||new Date().toISOString()};}
@@ -409,6 +441,12 @@ export function createResearchTopics({dataDir,owners={}}={}){
    return next;
   });
  }
+ /** An idea's photos: pictures the Library holds. One already on the idea may stay even if its file has gone. */
+ async function cleanPhotos(value,had=[]){
+  const ids=uuidList(value,'photos',MAX_PHOTOS),fresh=ids.filter(id=>!had.includes(id));
+  if(fresh.length&&typeof owners.sources==='function'){const known=new Set((await owners.sources(fresh)).filter(s=>!s.missing).map(s=>s.id)),gone=fresh.filter(id=>!known.has(id));if(gone.length)fail('Not in the Library: '+gone.join(', ')+'.',404);}
+  return ids;
+ }
  /** Where a topic came from. He may say it plainly; an assistant may never say he started it, and must name the real
      record it came from (the conversation, the fact check, the things he saved, the note), which is looked up. */
  async function checkOrigin(origin){
@@ -432,7 +470,9 @@ export function createResearchTopics({dataDir,owners={}}={}){
  }
  /** An assistant proposes a topic (from a conversation, a fact check, things he saved, his note): he keeps it or lets it go. */
  function propose(input){
-  begin(input,['operationId','name','origin','sourceIds','note','groupId','suggestedGroupId','subjects','answers','findings']);
+  begin(input,['operationId','name','origin','sourceIds','note','groupId','suggestedGroupId','subjects','answers','findings','series','forms','photos']);
+  const forms=input.forms===undefined?[]:cleanForms(input.forms);
+  const series=input.series===undefined||input.series===null?null:cleanSeries(input.series);
   const name=words(input.name,'A topic name',MAX_NAME),cleaned=cleanOrigin(input.origin);
   const sourceIds=input.sourceIds===undefined?[]:uuidList(input.sourceIds,'sourceIds'),subjects=input.subjects===undefined?[]:[...new Set(input.subjects.map(subjectId))];
   return serial(async()=>{
@@ -440,9 +480,9 @@ export function createResearchTopics({dataDir,owners={}}={}){
    const existing=loadTopic(id);if(existing){if(replayed(existing,input))return {...summary(w,existing),hash:topicHash(existing),replayed:true};fail('This operationId already made a topic.',409);}
    for(const k of ['groupId','suggestedGroupId'])if(input[k]!=null){const g=w.groups.find(x=>x.id===input[k]);if(!g)fail('There is no group '+input[k]+'.',404);}
    if(input.findings!==undefined)cleanFindings(input.findings);
-   const human=humanNow();
+   const human=humanNow(),photos=input.photos===undefined?[]:await cleanPhotos(input.photos);
    const record={id,kind:'proposal',collectionId:null,subject:null,tag:null,name,origin:{...origin,at:new Date().toISOString()},status:human?'kept':'proposed',state:'new',note:input.note===undefined?'':line(input.note,'note',MAX_NOTE),
-    groupId:input.groupId??null,suggestedGroupId:input.suggestedGroupId??null,subjects,sourceIds,answers:input.answers?[...new Set(input.answers)]:[],findings:input.findings?cleanFindings(input.findings):[],take:null,left:[],proposedBy:human?null:actorNow()};
+    groupId:input.groupId??null,suggestedGroupId:input.suggestedGroupId??null,subjects,sourceIds,answers:input.answers?[...new Set(input.answers)]:[],findings:input.findings?cleanFindings(input.findings):[],take:null,left:[],proposedBy:human?null:actorNow(),...(series?{series}:{}),...(forms.length?{forms}:{}),...(photos.length?{photos}:{})};
    const written=commit(topicsDir(),null,record,input,human?'started':'proposed',{schema:TOPIC});
    return {...summary(await world(),written),hash:topicHash(written),operationId:input.operationId};
   });
@@ -573,6 +613,6 @@ export function createResearchTopics({dataDir,owners={}}={}){
  }
 
  // Every door answers with a promise, a refusal included.
- const methods={list,read,forSubject,save,take,letGo,undo,keep,propose,start,link,groups,readGroup,saveGroup,groupSources,ask:askSources};
+ const methods={list,ideas,read,forSubject,save,take,letGo,undo,keep,propose,start,link,groups,readGroup,saveGroup,groupSources,ask:askSources};
  return Object.freeze({...Object.fromEntries(Object.entries(methods).map(([k,fn])=>[k,async input=>fn(input)])),forgetResearch});
 }

@@ -2,6 +2,7 @@ import {mkdir,lstat,readFile,open,unlink} from 'node:fs/promises';
 import {existsSync} from 'node:fs';
 import path from 'node:path';
 import {createHash,randomUUID} from 'node:crypto';
+import {execFile} from 'node:child_process';
 import {structuredMarkdown} from './src/workspaces/structured-markdown.mjs';
 import {renderCarouselWords} from './src/workspaces/shared-carousel-words.mjs';
 
@@ -32,11 +33,23 @@ export function articleBytes(project){
  return {raw,companion:json({schema:'ar-create.article-bundle.v1',carouselWordsVersion:1,projectId:project.id,documentId:project.document?.id||null,projectHash:articleHash(json(project)),markdownHash:articleHash(raw),project})};
 }
 
+const START_TOLERANCE_MS=5000;
+const ownStart=()=>Math.round(Date.now()-process.uptime()*1000);
+/** When a process started, in milliseconds, read from ps (to the second); null when it cannot be told. */
+export function processStart(pid){
+ return new Promise(resolve=>{
+  if(!Number.isSafeInteger(pid)||pid<=0)return resolve(null);
+  execFile('ps',['-o','lstart=','-p',String(pid)],{env:{...process.env,LC_ALL:'C',LANG:'C'},timeout:5000},(error,stdout)=>{
+   const time=error?NaN:Date.parse(String(stdout).trim());resolve(Number.isFinite(time)?time:null);
+  });
+ });
+}
+
 /** A cooperating store owner, not an arbitrary editor/process synchronizer. */
 export async function createArticlePersistence({dataDir,atomicWrite,StateError,fault}){
  dataDir=path.resolve(dataDir);
  const journal=path.join(dataDir,'article-publication.pending.json'),ownerFile=path.join(dataDir,'article-owner.json');
- const owner={schema:'ar-create.article-owner.v1',pid:process.pid,id:randomUUID()};
+ const owner={schema:'ar-create.article-owner.v1',pid:process.pid,id:randomUUID(),startedAt:ownStart()};
  const fail=message=>{throw new StateError(message,409);};
  async function safeDirectory(directory){
   const relative=path.relative(dataDir,directory);if(relative.startsWith('..')||path.isAbsolute(relative))fail('Article path is outside owned storage.');
@@ -52,7 +65,10 @@ export async function createArticlePersistence({dataDir,atomicWrite,StateError,f
   try{await atomicWrite(ownerFile,json(owner),{exclusive:true});}
   catch(error){if(error.code!=='EEXIST')throw error;
    const current=JSON.parse((await bytes(ownerFile)).toString());if(current.schema!==owner.schema||!Number.isSafeInteger(current.pid))fail('Article owner record needs inspection.');
-   let alive=true;try{process.kill(current.pid,0);}catch(error){if(error.code==='ESRCH')alive=false;else throw error;}
+   let alive=true;try{process.kill(current.pid,0);}catch(error){if(error.code==='ESRCH')alive=false;else if(error.code!=='EPERM')throw error;}
+   // After a crash or a power cut the recorded number can belong to some other program. The record is stale when
+   // that program started at a different time from the owner that wrote it. Unknown start times keep the refusal.
+   if(alive&&current.pid!==process.pid&&Number.isFinite(current.startedAt)){const started=await processStart(current.pid);if(started!==null&&Math.abs(started-current.startedAt)>START_TOLERANCE_MS)alive=false;}
    if(alive)fail('Shared articles already have a cooperating store owner. Close that owner before starting another writer.');
    await unlink(ownerFile);await atomicWrite(ownerFile,json(owner),{exclusive:true});
   }

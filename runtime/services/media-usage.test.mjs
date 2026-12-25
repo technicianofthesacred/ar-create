@@ -71,4 +71,13 @@ test('each actually rendered reuse of one article slot has its own guarded occur
  const result=await f.service.read(f.input),rows=result.sources.find(s=>s.sourceId===f.asset.id).occurrences.filter(o=>o.kind==='article');assert.equal(rows.length,3);assert.equal(new Set(rows.map(o=>o.id)).size,3);assert.equal(rows.filter(o=>o.location.slot==='cover').length,2);
 });
 
+test('one piece that fails its own saved proof is unavailable, and the others still say where their photographs are used',async t=>{
+ const f=await fixture(t),broken={rootBindingId:randomUUID(),parentStudyId:'broken-piece'};
+ const service=fault=>createMediaUsage({outputs:{read:input=>{if(input.rootBindingId===broken.rootBindingId)throw fault;return f.factory.owner.read(input);}},library:f.library,articleSpec:outputSpec,carouselTemplates:IG.T,listScopes:async()=>[f.group,broken]});
+ const view=await service(Error('Native projection differs from its authoritative donor mapping.')).readGlobal({sourceIds:[f.asset.id]});
+ assert.equal(view.sources[0].occurrences.length,5);assert.equal(view.coverage.status,'unavailable');
+ assert.equal(view.coverage.roots.find(r=>r.scope.parentStudyId==='broken-piece').status,'unavailable');
+ await assert.rejects(service(new TypeError('a code fault')).readGlobal({sourceIds:[f.asset.id]}),/a code fault/);
+ await assert.rejects(service(Object.assign(Error('disk'),{status:500})).readGlobal({sourceIds:[f.asset.id]}),/disk/);
+});
 test('global Library usage reuses exact native owners, deduplicates roots and keeps unknown dependencies honest',async t=>{const f=await fixture(t),before=inventory(f.dataDir),service=createMediaUsage({outputs:f.factory.owner,library:f.library,articleSpec:outputSpec,carouselTemplates:IG.T,listScopes:async()=>[f.group,f.group]});const view=await service.readGlobal({sourceIds:[f.asset.id,f.unused.id]});assert.equal(view.schema,'ar-create.library-usage.v1');assert.equal(view.coverage.complete,false);assert.equal(view.coverage.roots.length,1);assert.match(view.coverage.claim,/citations.*Magazine.*unknown/);assert.equal(view.sources[0].occurrences.length,5);assert.equal(view.sources[1].occurrences.length,0);const o=view.sources[0].occurrences[0];assert.equal((await service.resolve({...f.group,sourceId:f.asset.id,occurrenceId:o.id,expectedUsageHash:o.rootUsageHash})).id,o.id);assert.deepEqual(inventory(f.dataDir),before);await assert.rejects(service.readGlobal({sourceIds:[f.asset.id],parentStudyId:'caller'}),/fields/i);});

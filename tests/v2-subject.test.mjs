@@ -374,7 +374,7 @@ test('an unknown subject says so and offers Home; a missing step state is never 
  const base=await server(t);
  const {doc}=await page(base,'#/subject/not-a-subject');
  await until(()=>/could not be found/.test(doc.querySelector('.subj h1')?.textContent||''));
- assert.ok(doc.querySelector('.subj a[href="#/"]'));
+ assert.ok(doc.querySelector('.subj a[href="#/home"]'));
 });
 
 test('the subject shows where a recording is, from the real recordings; its ways in open the Capture sheet when there is one and Material in Advanced when there is not',{timeout:300000},async t=>{

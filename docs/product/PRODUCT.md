@@ -670,3 +670,10 @@ and headings while preserving source attribution, exact original references,
 saved decisions, writing and Undo. Transcript speech, paragraph glyphs and output
 artwork retain their specific typographic roles. Requirements are not release proof;
 see Delivery's candidate and installed evidence.
+
+
+### 24 December 2026 — The Ideas board is the first screen
+
+Adrian saw the board drawn with his own ideas and approved it: "Yes, please do build it like in the picture, it looks great."
+One home for every idea, tea and art, whatever it becomes; Instagram is one of the things an idea becomes, never a second list.
+Ideas told to any Claude land on the board. Home moves to Desk. Agents add and propose; stages, letting go and his words stay his.

@@ -397,7 +397,7 @@ test('a missing piece, another subject\'s piece and words kept elsewhere are sai
  pg=await page({hash:'#/check/s1',answers:base({'/api/subject/standing':{...standing,forms:[]}})});await ready(pg.doc);
  assert.match(pg.doc.querySelector('.ck3-none').textContent,/no Article yet/);
  pg=await page({hash:'#/check/nobody?piece=o1',answers:base({'/api/subject/standing':[404,{error:'No such subject.'}]})});await ready(pg.doc);
- assert.ok(pg.doc.querySelector('.ck3-none a[href="#/"]'),'an unknown subject offers Home');assert.doesNotMatch(pg.doc.querySelector('.ck3-none').textContent,/Back to the subject/);
+ assert.ok(pg.doc.querySelector('.ck3-none a[href="#/desk"]'),'an unknown subject offers the Desk');assert.doesNotMatch(pg.doc.querySelector('.ck3-none').textContent,/Back to the subject/);
 });
 
 test('without Write\'s shared helpers, Check says so plainly and does not fail',async()=>{

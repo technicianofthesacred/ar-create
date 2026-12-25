@@ -13,8 +13,8 @@ import {createServer} from '../runtime/server.mjs';
 const require=createRequire(new URL('../runtime/package.json',import.meta.url)),{JSDOM,VirtualConsole}=require('jsdom');
 const repo=path.resolve(import.meta.dirname,'..'),v3dir=path.join(repo,'public/v3'),v2dir=path.join(repo,'public/v2');
 const read=file=>fs.readFileSync(path.join(repo,file),'utf8');
-const SCREENS=['home','subject','slides','carousel','looks','research','write','read','check'];
-const ROUTES={home:'',needs:'needs-you','subject':'subject/:id',slides:'slides/:id',carousel:'carousel/:id',looks:'looks',research:'research','research-group':'research/group/:id','research-topic':'research/topic/:id',write:'write/:id',read:'read/:id',check:'check/:id'};
+const SCREENS=['ideas','home','subject','story','slides','carousel','looks','research','write','read','check'];
+const ROUTES={ideas:'',home:'desk',needs:'needs-you','subject':'subject/:id',story:'story/:id',slides:'slides/:id',carousel:'carousel/:id',looks:'looks',research:'research','research-group':'research/group/:id','research-topic':'research/topic/:id',write:'write/:id',read:'read/:id',check:'check/:id'};
 const scriptsOf=html=>[...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map(m=>m[1]);
 const stylesOf=html=>[...html.matchAll(/<link rel="stylesheet" href="([^"]+)">/g)].map(m=>m[1]);
 const fileOf=(src,dir)=>src.startsWith('/')?path.join(repo,'public',src):path.join(dir,src);
@@ -69,7 +69,7 @@ after(async()=>{if(world)await world.close();});
 // Screens version three has built are its own files (screens/<name>.js); every other screen is version two's file as it is.
 // Research's list is version three's; a group and a topic keep version two's look, so its sheet stays beside the new one.
 const KEEPS_V2_STYLES={research:['/v2/screens/research.css']};
-const OWN={home:['screens/needs-you.js','screens/home-start.js','screens/home.js'],research:['screens/research.js'],looks:['screens/looks.js'],slides:['screens/slides.js'],carousel:['screens/carousel.js'],write:['screens/write-page.js','screens/write-margin.js','screens/write-words.js','screens/write-ask.js','screens/write-versions.js','screens/write.js'],read:['screens/read.js'],check:['screens/check-words.js','screens/check.js'],
+const OWN={ideas:['screens/ideas.js'],story:['screens/story.js'],home:['screens/needs-you.js','screens/home-start.js','screens/home.js'],research:['screens/research.js'],looks:['screens/looks.js'],slides:['screens/slides.js'],carousel:['screens/carousel.js'],write:['screens/write-page.js','screens/write-margin.js','screens/write-words.js','screens/write-ask.js','screens/write-versions.js','screens/write.js'],read:['screens/read.js'],check:['screens/check-words.js','screens/check.js'],
  // The subject is version two's page with version three's own parts: the one column it opens on, which of its steps is the one that needs him, the page a transcript is read on, and the lines he keeps there.
  subject:['screens/subject-transcript.js','screens/subject-kept.js','screens/subject-facts.js','screens/subject-out.js','screens/subject-lessons.js','screens/subject-steps.js','screens/subject-intake.js','screens/subject-photos.js','/v2/screens/subject.js']};
 const OWN_STYLES={research:['/v2/screens/research.css','screens/research.css','screens/research-topic.css'],home:['screens/home.css','screens/home-start.css','screens/needs-you.css'],subject:['/v2/screens/subject.css','screens/subject-intake.css','screens/subject-transcript.css','screens/subject-kept.css','screens/subject-facts.css','screens/subject-out.css','screens/subject-lessons.css']};
@@ -103,14 +103,16 @@ test('two files claiming one route, or one id, are refused',async()=>{
  assert.equal(w.v2.screens().length,Object.keys(ROUTES).length,'nothing was added');
 });
 
-test('the router inside the frame: each route opens from its address, unknown addresses go Home, places are marked',async()=>{
+test('the router inside the frame: each route opens from its address, unknown addresses go to Ideas, places are marked',async()=>{
  const {w,doc}=await page({url:'http://local.test/v3/index.html#/research'});
  assert.equal(w.v2.route().id,'research');
  assert.equal(doc.querySelector('.v3-places [aria-current]').dataset.v3Place,'research');
  assert.equal(doc.querySelector('.v3-phone [aria-current]').dataset.v3Place,'research');
  await goHash(w,'#/looks');assert.equal(w.v2.route().id,'looks');
  await goHash(w,'#/nowhere/at/all');await settle();
- assert.equal(w.location.hash,'#/');assert.equal(w.v2.route().id,'home');
+ assert.equal(w.location.hash,'#/');assert.equal(w.v2.route().id,'ideas');
+ await goHash(w,'#/home');assert.equal(w.v2.route().id,'home','an address saved when Home was first opens the Desk');
+ assert.equal(doc.querySelector('.v3-places [aria-current]').textContent,'Desk');
  assert.equal(w.location.pathname,'/v3/index.html','he never leaves version three');
 });
 
@@ -126,7 +128,7 @@ test('"Version two" opens the same place in version two, keeping the subject, th
  two().dispatchEvent(new w.Event('pointerdown',{bubbles:true}));
  assert.equal(two().getAttribute('href'),'/v2/index.html#/read/s1?piece=o2');
  await goHash(w,'#/carousel/p1');assert.equal(two().getAttribute('href'),'/v2/index.html#/slides/p1','the Carousel page is only here: its slides are in the slide studio');
- await goHash(w,'#/');assert.equal(two().getAttribute('href'),'/v2/index.html');
+ for(const h of ['#/','#/desk']){await goHash(w,h);assert.equal(two().getAttribute('href'),'/v2/index.html');}
 });
 
 // The two bars, one clean line (step 4, 15 December 2026).
@@ -140,7 +142,7 @@ test('on a phone the top bar holds the mark, a Find field and the theme switch; 
  assert.ok(doc.querySelector('dialog[data-v2-find]'),'the Find field opens Find, as the computer\'s button does');
  assert.deepEqual([...band.querySelectorAll('.v3-other')].map(a=>a.textContent),['Version two','Advanced']);
  assert.deepEqual([...band.querySelectorAll('.v3-wide')].map(e=>e.hasAttribute('data-v2-ask')?'find':e.hasAttribute('data-v2-needs')?'needs':e.hasAttribute('data-v2-capture')?'capture':'?'),['find','needs','capture'],'what leaves the top bar on a phone: Needs you and Capture are in the phone bar');
- assert.deepEqual([...doc.querySelectorAll('[data-v3-phone]>*')].map(e=>e.textContent.replace(/\d+$/,'')),['Home','Research','Capture','Needs you']);
+ assert.deepEqual([...doc.querySelectorAll('[data-v3-phone]>*')].map(e=>e.textContent.replace(/\d+$/,'')),['Ideas','Desk','Research','Capture','Needs you']);
  const css=read('public/v3/shell/frame.css').replace(/\/\*[\s\S]*?\*\//g,'');
  // The master button style is an important rule in the first layer, so what leaves the phone's bar leaves in that layer.
  assert.match(css,/@layer ar-master\{@media \(max-width:850px\)\{\.v3-band\[data-v3-band\] a\.v3-wide,\.v3-band\[data-v3-band\] button\.v3-wide,\.v3-band\[data-v3-band\] a\.v3-other\{display:none!important\}\}\}/);
@@ -255,8 +257,9 @@ test('late Research and Looks responses leave the next screen and its address al
   assert.equal(w.v2.route().id,'looks');
   assert.equal(doc.querySelector('[data-rs-main]'),null);
   await goHash(w,hash);
-  const problem=await until(()=>doc.querySelector('[data-rs-main] .v2-msg[data-tone="bad"]'));
-  assert.ok(problem.textContent.trim(),'the active group still shows the error');
+  const problem=await until(()=>doc.querySelector('[data-rs-main] .v2-none'));
+  assert.equal(problem.querySelector('h1').textContent,'This group could not be found');
+  assert.equal(problem.querySelector('a').getAttribute('href'),'#/research','the active group still says so, with the way back');
   look.resolve();
   await settle();
   assert.equal(w.location.hash,hash,'a late Looks response keeps the Research address');
@@ -265,13 +268,26 @@ test('late Research and Looks responses leave the next screen and its address al
  }finally{group.resolve();look.resolve();}
 });
 
+test('a page that is not there says so in one title, with one real way on and none of the server\'s words',async()=>{
+ const {base}=await theWorld();
+ const {w,doc}=await page({url:base+'/v3/index.html#/desk',base});
+ for(const [hash,title,back] of [['#/subject/nope','This subject could not be found','#/desk'],['#/write/nope','This subject could not be found','#/desk'],['#/read/nope','This subject could not be found','#/desk'],['#/check/nope','This subject could not be found','#/desk'],['#/story/nope','This subject could not be found','#/desk'],['#/research/topic/nope','This topic could not be found','#/research']]){
+  await goHash(w,hash);const none=await until(()=>doc.querySelector('#v2-main .v2-none'));
+  assert.equal(none.querySelector('h1').textContent,title,hash);assert.deepEqual([...none.querySelectorAll('a')].map(a=>a.getAttribute('href')),[back],hash);
+  assert.doesNotMatch(none.textContent,/\bid\b/,hash);await goHash(w,'#/desk');
+ }
+ const frame=fs.readFileSync(path.join(repo,'public/v3/shell/frame.css'),'utf8'),write=fs.readFileSync(path.join(repo,'public/v3/screens/write.css'),'utf8');
+ assert.match(frame,/\.v3-chip span\{[^}]*line-height:var\(--lh-snug\)/,'a name that is cut at its side keeps the bottoms of its letters');
+ assert.match(write,/\.wr \.wr-back span\{[^}]*line-height:var\(--lh-snug\)/);
+});
+
 test('every version two screen opens and draws inside the frame against the real server, and a link drawn by a borrowed screen stays in version three',async()=>{
  const {base}=await theWorld();
  const standing=await (await fetch(base+'/api/subject/standing?parentStudyId=hk')).json();
  const piece=(standing.forms||[]).find(f=>f.kind==='article')?.id;
  const {w,doc,errors}=await page({url:base+'/v3/index.html#/',base});
- await until(()=>w.v2.route()?.id==='home'&&doc.getElementById('v2-main').children.length);
- const routes=[['home','#/'],['subject','#/subject/hk'],['research','#/research'],['research-group','#/research/group/none'],['research-topic','#/research/topic/none'],['looks','#/looks'],['slides','#/slides/none'],
+ await until(()=>w.v2.route()?.id==='ideas'&&doc.getElementById('v2-main').children.length);
+ const routes=[['ideas','#/'],['home','#/desk'],['subject','#/subject/hk'],['research','#/research'],['research-group','#/research/group/none'],['research-topic','#/research/topic/none'],['looks','#/looks'],['slides','#/slides/none'],
   ['write','#/write/hk'+(piece?'?piece='+encodeURIComponent(piece):'')],['read','#/read/hk'+(piece?'?piece='+encodeURIComponent(piece):'')],['check','#/check/hk'+(piece?'?piece='+encodeURIComponent(piece):'')]];
  for(const [id,hash] of routes){
   await goHash(w,hash);

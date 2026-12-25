@@ -4,8 +4,7 @@
 .v2-page.wr{max-width:none;padding:0;gap:0;align-content:start;--bar:46px}
 .wr .wr-wait,.wr .wr-dim{color:var(--fg-muted);font-size:var(--size-ui);overflow-wrap:anywhere}
 .wr .wr-wait{padding:44px var(--v2-gutter)}
-.wr .wr-none{padding:44px var(--v2-gutter);display:grid;gap:14px;max-width:560px}
-.wr .wr-none p{font-size:var(--size-body);overflow-wrap:anywhere}
+.wr .wr-none-go{margin-top:16px}
 
 /* the band: the frame's band (public/v3/shell/frame.css) and this piece bar are one solid surface with one clear edge under
    it, as in the approved sample. The piece bar takes the frame's own band colour, so the two never differ. The writing
@@ -15,7 +14,7 @@ html:has(.v2-page.wr){--wr-band:var(--v3-band)}
 /* the bar: one line and a fixed height on a computer, two fixed lines on a phone, in every state */
 .wr .wr-bar{position:sticky;top:var(--v2-top);z-index:20;display:flex;align-items:center;flex-wrap:nowrap;gap:12px;height:var(--bar);padding:0 28px;background:var(--wr-band,var(--bg));border-bottom:1px solid var(--edge-strong);min-width:0;overflow:hidden}
 .wr .wr-back{display:inline-flex;align-items:center;gap:6px;height:32px;min-width:0;max-width:260px;flex:none;padding:0 8px 0 0;font:600 var(--size-ui)/var(--lh-solid) var(--font-ui);color:var(--fg-main);white-space:nowrap}
-.wr .wr-back span{min-width:0;padding-block:3px;overflow:hidden;text-overflow:ellipsis}
+.wr .wr-back span{min-width:0;line-height:var(--lh-snug);overflow:hidden;text-overflow:ellipsis}
 .wr .wr-back .v2-ic{width:16px;height:16px}
 .wr .wr-tabs,.wr .wr-seg{display:flex;flex-wrap:nowrap;align-self:stretch;align-items:stretch;flex:none;min-width:0}
 .wr .wr-tabs a,.wr .wr-seg>*{position:relative;display:flex;align-items:center;gap:6px;padding:0 10px;font:600 var(--size-ui)/var(--lh-solid) var(--font-ui);color:var(--fg-muted);white-space:nowrap}
@@ -191,7 +190,7 @@ html:has(.v2-page.wr){--wr-band:var(--v3-band)}
  .wr .wr-tabs a{max-width:132px}
  .wr .wr-tabs a[aria-current]::after,.wr .wr-seg>[aria-current]::after{left:8px;right:8px}
  .wr .wr-ro{margin-top:-6px}
- .wr .wr-work{grid-template-columns:minmax(0,1fr);min-height:0}
+ .wr .wr-work{grid-template-columns:minmax(0,1fr)}
  .wr .wr-work[data-src="closed"] .wr-src{display:none}
  .wr .wr-src{position:fixed;inset:auto 0 calc(64px + env(safe-area-inset-bottom,0px)) 0;top:auto;height:56dvh;z-index:34;border:1px solid var(--edge-strong);border-radius:16px 16px 0 0;box-shadow:var(--c3-shadow);padding:18px 20px 24px}
  .wr .wr-sheet{padding:24px max(18px,env(safe-area-inset-left,0px)) 130px}
@@ -294,7 +293,7 @@ body:has(.wr-w.wr-focus) .v3-band{display:none}
 @media (max-width:1100px){.wr-w .wr-sheet,.wr-w .wr-sheet:not(:has(.wr-margin:not(:empty))){grid-template-columns:minmax(0,660px)}.wr-w .wr-work{grid-template-columns:262px minmax(0,1fr)}}
 @media (max-width:850px){
  .wr-w .wr-work{grid-template-columns:minmax(0,1fr)}
- .wr-w .wr-paper{border:0;min-height:0}
+ .wr-w .wr-paper{border:0}
  .wr-w .wr-sheet{padding:28px 18px 130px}
  .wr-w .wr-src{background:var(--surface-card);inset:auto 0 calc(60px + env(safe-area-inset-bottom,0px)) 0}
  body:has(.wr-w) .v3-phone{display:none}

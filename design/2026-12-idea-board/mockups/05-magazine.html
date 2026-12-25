@@ -1,0 +1,24 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="base.css"><script src="data.js"></script><style>
+body{background:#f6f3ec}
+main{padding:44px 64px}
+.mast{display:flex;align-items:end;border-bottom:2px solid var(--ink);padding-bottom:18px;margin-bottom:28px}
+.mast h1{font:500 64px/0.95 'Cormorant Garamond',serif;letter-spacing:-.01em}.mast .r{margin-left:auto;text-align:right;color:var(--quiet);font-size:13px}
+.mast .say{width:380px;margin-top:10px;height:42px}
+.g{display:grid;grid-template-columns:2fr 1fr 1fr;grid-auto-rows:220px;gap:22px}
+.it{position:relative;overflow:hidden;border-radius:4px;color:#fff;display:flex;flex-direction:column;justify-content:flex-end;padding:20px;background-size:cover;background-position:center}
+.it:before{content:'';position:absolute;inset:0;background:linear-gradient(transparent 35%,rgba(10,8,6,.72))}
+.it>*{position:relative}.it .k{font-size:11px;letter-spacing:.16em;text-transform:uppercase;opacity:.85}.it b{font:500 26px/1.1 'Cormorant Garamond',serif;margin-top:6px}.it p{font:italic 15px Lora,serif;opacity:.9;margin-top:4px}
+.it.big{grid-row:span 2}.it.big b{font-size:48px}.it.big q{font:italic 19px/1.4 Lora,serif;max-width:520px;margin-top:12px;opacity:.95}
+.it .w{position:absolute;top:16px;left:16px;background:#fffefb;color:var(--accent);font-size:11.5px;border-radius:999px;padding:4px 10px;font-weight:600}
+.it.wide{grid-column:span 2}
+.it .l{display:flex;gap:10px;font-size:11.5px;opacity:.8;margin-top:8px}
+.series{grid-column:span 3;display:grid;grid-template-columns:200px repeat(4,1fr);gap:0;background:var(--paper);border:1px solid var(--hair);border-radius:4px;overflow:hidden;height:220px}
+.series .t{padding:22px}.series .t b{font:500 34px 'Cormorant Garamond',serif;display:block}.series .t small{color:var(--quiet);font-size:13px}
+.series .p{background-size:cover;position:relative;display:flex;align-items:end;padding:16px;color:#fff}.series .p:before{content:'';position:absolute;inset:0;background:linear-gradient(transparent 40%,rgba(0,0,0,.6))}.series .p span{position:relative;font:500 22px 'Cormorant Garamond',serif}
+</style></head><body><script>document.write(band())</script><main>
+<div class="mast"><div><h1>Ideas, Winter issue</h1></div><div class="r">10 ideas · 3 waiting for you<div class="say">Say an idea<span class="mic"></span></div></div></div>
+<div class="g" id="g"></div></main><script>
+const [mac,sto,soc,w1,w2,w3,w4,cha,old,deer]=IDEAS;
+const it=(i,c='')=>`<div class="it ${c}" style="background-image:${img(i.img)}">${i.wait?'<span class="w">Waiting for you</span>':''}<span class="k">${i.s} · ${i.st}</span><b>${i.t}</b><p>${i.a}</p>${c=='big'?`<q>${i.q}</q>`:''}<div class="l">${links(i)}</div></div>`;
+document.getElementById('g').innerHTML=it(mac,'big')+it(deer)+it(sto)+it(soc)+it(cha)+`<div class="series"><div class="t"><small>A series in four parts</small><b>Water</b><small>Water, kettle, cup, pot. They move together.</small></div>${[w1,w2,w3,w4].map(i=>`<div class="p" style="background-image:${img(i.img)}"><span>${i.part}. ${i.t}</span></div>`).join('')}</div>`+it(old,'wide')+`<div style="border:1px dashed var(--edge);border-radius:4px;display:grid;place-items:center;color:var(--quiet);font:italic 20px Lora,serif">Your next idea goes here</div>`;
+</script></body></html>

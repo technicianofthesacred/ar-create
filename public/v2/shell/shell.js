@@ -324,7 +324,7 @@
   // Helpers a screen offers the others: v2.shared.<screen id> = {...}. The only part of v2 a screen may write to.
   shared:{},
   // the shared pieces
-  ui:Object.freeze({ring:P.ring,step:P.step,notBuilt:P.notBuilt,sheet:P.sheet,say:P.say,undo:P.undo,reorder:P.reorder,icon:P.icon,esc:P.esc}),
+  ui:Object.freeze({ring:P.ring,step:P.step,notBuilt:P.notBuilt,none:P.none,subjectGone:P.subjectGone,NO_SUBJECT:P.NO_SUBJECT,sheet:P.sheet,say:P.say,undo:P.undo,reorder:P.reorder,icon:P.icon,esc:P.esc}),
  });
  root.v2=v2;
  if(doc.readyState==='loading')doc.addEventListener('DOMContentLoaded',start);else setTimeout(start,0);

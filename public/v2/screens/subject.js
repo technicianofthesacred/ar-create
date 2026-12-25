@@ -669,7 +669,7 @@
    if(f.words?.count)bits.push(`<span><b>${Number(f.words.count).toLocaleString('en-GB')}</b> ${f.words.count===1?'word':'words'}</span>`);
    const steps=current().steps.filter(x=>x.state!=='unknown'),done=steps.filter(x=>x.state==='done').length;
    if(steps.length)bits.push(`<span><b>${done} of ${steps.length}</b> steps done</span>`);
-   if(s.asks)bits.push(`<a class="subj-link" href="#/">${plural(s.asks,'question')} waiting on you${icon('chev')}</a>`);
+   if(s.asks)bits.push(`<a class="subj-link" href="#/home">${plural(s.asks,'question')} waiting on you${icon('chev')}</a>`);
    const nx=steps.find(x=>x.state==='flag')||steps.find(x=>x.state==='next');
    if(nx)bits.push(`<button type="button" class="subj-link" data-subj-step="${esc(nx.id)}">Next: ${esc(nx.name)}${icon('chev')}</button>`);
    return bits.length?`<p class="subj-glance" data-subj-glance>${bits.join('')}</p>`:'';
@@ -691,7 +691,8 @@
 
   function paintMissing(error){
    page.removeAttribute('data-intake');
-   page.innerHTML=`<header class="subj-head"><h1>This subject could not be found</h1></header><p class="subj-quiet">${esc(error?.message||'Nothing in the records has this name.')}</p><p><a class="v2-out" href="#/">Home${icon('right')}</a></p>`;
+   const desk=!!root.v3Frame,gone=v2.ui.subjectGone(error);
+   page.innerHTML=v2.ui.none({...(gone?v2.ui.NO_SUBJECT:{title:'This subject could not be opened',lines:[error?.message||'Try again in a moment.']}),actions:[{href:v2.href(desk?'desk':'home'),label:desk?'Back to the Desk':'Back to Home'}]});
   }
 
   // ---------- every step, one under another ----------
