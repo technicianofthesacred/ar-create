@@ -99,7 +99,7 @@ async function walk(browser, width) {
     await button('Save answer', step()).click(); await held.waitFor({state: 'detached'});
     const yes = n => step().getByRole('button', {name: 'Yes', exact: true}).nth(n);
     for (const n of [0, 1]) {await yes(n).click(); await p.waitForFunction(k => document.querySelectorAll('.subj-step.zoomed [aria-pressed=true],.subj-step.zoomed [aria-checked=true]').length > k, n);}
-    if (phone) await button('Yes, release this').evaluate(e => {scrollBy(0, Math.max(0, e.getBoundingClientRect().bottom + 90 - innerHeight));}); /* clear of the bar at the foot */ await show('give-yes', {1: yes(0), 2: yes(1), 3: button('Yes, release this')});
+    if (phone) await button('Yes, release this').evaluate(e => {let box = e.parentElement; while (box && !(box.scrollHeight > box.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(box).overflowY))) box = box.parentElement; (box || document.scrollingElement).scrollBy({top: Math.max(0, e.getBoundingClientRect().bottom + 90 - innerHeight), behavior: 'instant'});}); /* clear of the bar at the foot */ await show('give-yes', {1: yes(0), 2: yes(1), 3: button('Yes, release this')});
     await button('Yes, release this').click(); await step().getByText('Your yes is kept.', {exact: false}).waitFor(); await button('Say it is out', step()).click();
 
     const where = p.getByLabel('Where it went'); await where.fill('The spring newsletter');
