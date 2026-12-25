@@ -683,3 +683,4 @@ Ideas told to any Claude land on the board. Home moves to Desk. Agents add and p
 Adrian chose the cautious rule, "Stop me", for an article that quotes someone who has not been asked, and chose its place from three pictures: the top of the list in Check.
 A voice quoted from a recording in use holds the piece until he answers for that person: ask them, no need to ask with a reason, or his own voice. Only he answers.
 This extends "Every way out respects the consent hold" (3 November). A yes given before it stands until that record changes. People named, pictured or retold without quote marks are still his to list.
+The recordings can be written in any common way of naming who speaks, and a Magazine story is read from its own files. A quote the app can put nobody to is listed at the top of Check as exactly that: it holds nothing, and never passes for nobody quoted.
