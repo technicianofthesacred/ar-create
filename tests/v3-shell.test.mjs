@@ -103,14 +103,15 @@ test('two files claiming one route, or one id, are refused',async()=>{
  assert.equal(w.v2.screens().length,Object.keys(ROUTES).length,'nothing was added');
 });
 
-test('the router inside the frame: each route opens from its address, unknown addresses go to Ideas, places are marked',async()=>{
+test('the router inside the frame: each route opens from its address, an unknown address says so and offers Ideas, places are marked',async()=>{
  const {w,doc}=await page({url:'http://local.test/v3/index.html#/research'});
  assert.equal(w.v2.route().id,'research');
  assert.equal(doc.querySelector('.v3-places [aria-current]').dataset.v3Place,'research');
  assert.equal(doc.querySelector('.v3-phone [aria-current]').dataset.v3Place,'research');
  await goHash(w,'#/looks');assert.equal(w.v2.route().id,'looks');
  await goHash(w,'#/nowhere/at/all');await settle();
- assert.equal(w.location.hash,'#/');assert.equal(w.v2.route().id,'ideas');
+ assert.equal(doc.querySelector('#v2-main h1').textContent,'This page could not be found');assert.equal(w.location.hash,'#/nowhere/at/all','the address he typed stays, to be corrected');
+ assert.equal(doc.querySelector('#v2-main .v2-none a').getAttribute('href'),'#/');assert.equal(doc.querySelector('.v3-places [aria-current]'),null);
  await goHash(w,'#/home');assert.equal(w.v2.route().id,'home','an address saved when Home was first opens the Desk');
  assert.equal(doc.querySelector('.v3-places [aria-current]').textContent,'Desk');
  assert.equal(w.location.pathname,'/v3/index.html','he never leaves version three');

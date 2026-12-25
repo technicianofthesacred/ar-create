@@ -313,7 +313,7 @@
   screen,href,go,route:()=>active?{id:active.screen.id,params:{...active.ctx.params},query:{...active.ctx.query},path:active.ctx.path}:null,
   screens:()=>screens.map(s=>({id:s.id,route:s.route})),
   // commands and changes
-  call:(name,input,options)=>client.call(name,input,options),
+  call:(name,input,options)=>client.call(name,input,options),isAsset:u=>client.isAsset(u),asset:(u,options)=>client.asset(u,options),
   on:(filter,fn)=>live.on(filter,fn),
   expect:record=>({expectedRevision:record?.revision??0,...(typeof record?.hash==='string'?{expectedHash:record.hash}:{})}),
   actor:()=>client.actor(),isHuman:()=>client.isHuman(),actorName:C.actorName,Error:C.V2Error,
