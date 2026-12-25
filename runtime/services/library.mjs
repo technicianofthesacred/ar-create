@@ -8,7 +8,7 @@ import { StateError, MAX_BODY_BYTES } from '../store.mjs';
 import { readFolder, splitFrontmatter, slugifyName, readMeta, kindFor } from './wordforge-sources.mjs';
 import { normalizeSourceUrl } from './source-identity.mjs';
 import { createScraper } from './wordforge-firecrawl.mjs';
-import { atomicWrite, readJson, digest, safeRel, regular, resolveInside, ensurePrivateDirectory, systemAliasPath } from './files.mjs';
+import { atomicWrite, readJson, digest, safeRel, regular, resolveInside, ensurePrivateDirectory, systemAliasPath, durableReplace } from './files.mjs';
 import {assertUnusedSourceId} from './source-references.mjs';
 
 // A repeated quartet regex exhausts V8's stack on large recordings. Scan the
@@ -56,6 +56,23 @@ export function createLibrary({ dataDir, connections = [], legacyState = () => (
     roots.push({id:originalCatalog.id,name:originalCatalog.name||originalCatalog.id,path:systemAliasPath(originalCatalog.path),writable:false,originalCatalog:true});
   }
   const indexFile = path.join(dataDir, 'library-index.json');
+  const spareIndexFile = path.join(dataDir, 'library-index.backup.json');
+  if (!inspectionOnly) recoverIndex();
+  /** A Library index that cannot be read is set aside, never deleted, and the copy kept at the last save takes its place. */
+  function recoverIndex() {
+    if (!fs.lstatSync(indexFile, { throwIfNoEntry: false }) || indexReads(indexFile)) return;
+    if (!indexReads(spareIndexFile)) return; // nothing to go back to: the load below refuses and keeps the damaged file
+    const aside = path.join(dataDir, `library-index.damaged-${new Date().toISOString().replace(/[:.]/g, '-')}.json`);
+    fs.copyFileSync(indexFile, aside, fs.constants.COPYFILE_EXCL);
+    durableReplace(indexFile, fs.readFileSync(spareIndexFile));
+    console.error(`The Library index could not be read. The copy from the last save is in use; the damaged one is kept as ${path.basename(aside)}.`);
+  }
+  function indexReads(file) {
+    try { regular(file); const value = JSON.parse(fs.readFileSync(file, 'utf8')); return !!value && ['sources', 'collections', 'evidence'].every(key => Array.isArray(value[key])); }
+    catch (error) { if (error instanceof StateError) throw error; if (error instanceof SyntaxError || error.code === 'ENOENT') return false; throw error; }
+  }
+  /** After a save: the same bytes again, so one damaged file is never the only one. The save itself already stands. */
+  function keepSpareIndex(bytes) { try { durableReplace(spareIndexFile, bytes); } catch (error) { console.error('The spare Library index could not be written:', error.message); } }
   let index = inspectionOnly ? { revision: 0, sources: [], collections: [], evidence: [], legacyImported: [] } : readJson(indexFile, { revision: 0, sources: [], collections: [], evidence: [], legacyImported: [] });
   if (!Array.isArray(index.sources) || !Array.isArray(index.collections) || !Array.isArray(index.evidence)) throw new Error('Invalid library index; files preserved.');
   // Old indexes acquire an empty optional edge registry without copying policy
@@ -65,7 +82,7 @@ export function createLibrary({ dataDir, connections = [], legacyState = () => (
   const folderMetadata = new Map();
   let pending = Promise.resolve();
   function serial(fn) { const op = pending.then(fn); pending = op.catch(() => {}); return op; }
-  function persist() { index.revision++; atomicWrite(indexFile, JSON.stringify(index, null, 2)); }
+  function persist() { index.revision++; const bytes = JSON.stringify(index, null, 2); atomicWrite(indexFile, bytes); keepSpareIndex(bytes); }
   function persistCollectionRelationship(change) {
     const previous=structuredClone(index.collectionRelationships),revision=index.revision;
     try { change(); persist(); }
@@ -242,7 +259,7 @@ export function createLibrary({ dataDir, connections = [], legacyState = () => (
     next.revision=value.revision+1;const receipt={operationId:input.operationId,fingerprint:commandHash,relationshipId:record.id,resultRevision:next.revision,deduplicated};next.typedRelationshipOperations.push(receipt);validateTypedIndex(next);
     const bytes=JSON.stringify(next,null,2);await serial(()=>{
       const current=loadTyped();if(current.hash!==loaded.hash||current.value.revision!==value.revision)typedFail('Library changed; refresh its revision and index hash before saving.');
-      try{resolveInside(dataDir,'library-index.json',{missing:true});atomicWrite(indexFile,bytes,loaded.bytes===null?{exclusive:true}:{expectedHash:loaded.hash});index=next;}
+      try{resolveInside(dataDir,'library-index.json',{missing:true});atomicWrite(indexFile,bytes,loaded.bytes===null?{exclusive:true}:{expectedHash:loaded.hash});index=next;keepSpareIndex(bytes);}
       catch(error){try{index=readJson(indexFile,value);}catch{index=value;}throw error;}
     });
     return {revision:next.revision,indexHash:digest(bytes),relationship:await typedView(next,record),receipt:structuredClone(receipt),deduplicated};
@@ -380,8 +397,31 @@ export function createLibrary({ dataDir, connections = [], legacyState = () => (
     }
     return result;
   }
+  // Opening a page of photographs works out a hash for each. They are saved together a moment later, or by the next scan,
+  // not once per picture. Until then the index in memory stays exactly what is on disk.
+  const newHashes = new Map(); let hashTimer = null;
+  function rememberHash(id, stamp, hash) {
+    newHashes.set(id, { stamp, hash }); if (hashTimer) return;
+    hashTimer = setTimeout(() => { hashTimer = null; serial(() => { if (fs.existsSync(indexFile) && takeHashes()) persist(); })
+      .catch(error => console.error('New file hashes were not saved; they are worked out again when needed:', error.message)); }, 400);
+    hashTimer.unref?.();
+  }
+  function takeHashes() {
+    let changed = false;
+    for (const [id, entry] of newHashes) {
+      const source = index.sources.find(item => item.id === id); if (!source || source.hash || source.fileStamp !== entry.stamp) continue;
+      source.hash = entry.hash; source.hashStatus = 'verified'; if (source.pipelineStates) source.pipelineStates.retention.hash = entry.hash; changed = true;
+    }
+    newHashes.clear(); return changed;
+  }
+  /** Is this the very file the last scan saw? Then showing it needs no new scan of every folder. */
+  function unchangedSource(id) {
+    const source = index.sources.find(item => item.id === id);
+    if (!source || source.missing || rootById(source.rootId).available !== true) return false;
+    try { return fileStamp(fs.lstatSync(checkedFile(source))) === source.fileStamp; } catch { return false; }
+  }
   function refresh() {
-    const before = JSON.stringify(index); importLegacy();for(const source of index.sources)delete source.originalReferences;
+    const before = JSON.stringify(index); takeHashes(); importLegacy();for(const source of index.sources)delete source.originalReferences;
     if (folderMetadata.size > 20000) folderMetadata.clear();
     const managedSnapshots = terminalSnapshotPaths();
     for (const source of index.sources) { if (source.rootId === 'library' && managedSnapshots.has(path.join(roots[0].path, source.rel_path))) source.managedTerminalSnapshot = true; else delete source.managedTerminalSnapshot; }
@@ -544,7 +584,7 @@ export function createLibrary({ dataDir, connections = [], legacyState = () => (
   },publish:(loaded,next)=>{
     const current=loadTyped();if(current.hash!==loaded.hash||current.value.revision!==loaded.value.revision)typedFail('Library changed before folder publication; refresh.');
     const bytes=JSON.stringify(next,null,2);
-    try{resolveInside(dataDir,'library-index.json',{missing:true});atomicWrite(indexFile,bytes,loaded.bytes===null?{exclusive:true}:{expectedHash:loaded.hash});index=next;}
+    try{resolveInside(dataDir,'library-index.json',{missing:true});atomicWrite(indexFile,bytes,loaded.bytes===null?{exclusive:true}:{expectedHash:loaded.hash});index=next;keepSpareIndex(bytes);}
     catch(error){try{index=readJson(indexFile,loaded.value);}catch{index=loaded.value;}throw error;}
     return {value:next,bytes,hash:digest(bytes)};
   }});
@@ -767,6 +807,9 @@ export function createLibrary({ dataDir, connections = [], legacyState = () => (
     folders: async(input={})=>{if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).some(k=>k!=='domain'))throw new StateError('Unsupported folder fields; use explicit filing identities.',400);if(!['library','media'].includes(input.domain))throw new StateError('Choose library or media folders.',400);await serial(refresh);return filing.read(input);},changeFolders: input=>filing.change(input),changePhotoFolders:(input,options)=>filing.changePhoto(input,options),
     setConnections: (entries, beforeCommit = () => {}) => serial(() => { const configured=configuredRoots(entries);beforeCommit();roots.splice(2,roots.length-2,...configured,...roots.filter(root=>root.retainedCatalog||root.originalCatalog));folderMetadata.clear();return refresh(); }),
     reconnectPreview: input => serial(()=>reconnectPreview(input)), reconnectMoved: input => serial(()=>reconnectMoved(input)),
+    // Did Adrian himself read this recording's transcript through and put exactly these bytes to use? Answered at once from the
+    // recording's own record; an assistant's review, a later change or anything unreadable is a no.
+    confirmedByHim: (id,expectedHash) => {try{const source=sourceById(id);if(source.provenance?.kind!=='canonical-recording-source'||source.hash!==expectedHash)return false;const s=recordingSourceSnapshot?.({...source,path:checkedFile(source)});return !!s?.coherent&&s.reviewStatus==='reviewed'&&String(s.reviewedBy||'').startsWith('human:');}catch{return false;}},
     // Existing indexed identity + current physical bytes; no scan, index save or extraction.
     snapshot: (id,{includeBody=false}={}) => serial(async()=>{
       const source=sourceById(id),file=checkedFile(source),stat=regular(file);
@@ -778,7 +821,7 @@ export function createLibrary({ dataDir, connections = [], legacyState = () => (
       return {...publicSource(source),path:file,hash,raw,text,body:text,...(transcript?.managed?{transcriptState:{managed:true,...transcript}}:{})};
     }),
     tree: () => serial(refresh), read: (id,options) => serial(() => read(id,options)),
-    blob: (id, original = false) => serial(async () => { refresh(); const source = original ? index.sources.find(s => s.id === id) : sourceById(id); if (!source) throw new StateError('Source was not found.', 404); let file; if (original) { if (!source.originalFile) throw new StateError('This connected file remains at its original location.', 404); file = resolveInside(path.join(dataDir, 'source-originals'), path.basename(source.originalFile)); regular(file); } else { file = checkedFile(source); if (!source.hash) {source.hash=await streamHash(file);source.hashStatus='verified';if(source.pipelineStates)source.pipelineStates.retention.hash=source.hash;persist();} } return { file, source: publicSource(source) }; }),
+    blob: (id, original = false) => serial(async () => { if (original || !unchangedSource(id)) refresh(); const source = original ? index.sources.find(s => s.id === id) : sourceById(id); if (!source) throw new StateError('Source was not found.', 404); let file; if (original) { if (!source.originalFile) throw new StateError('This connected file remains at its original location.', 404); file = resolveInside(path.join(dataDir, 'source-originals'), path.basename(source.originalFile)); regular(file); } else { file = checkedFile(source); if (!source.hash) {let known=newHashes.get(source.id);if(known?.stamp!==source.fileStamp){known={stamp:source.fileStamp,hash:await streamHash(file)};rememberHash(source.id,known.stamp,known.hash);}return {file,source:{...publicSource(source),hash:known.hash,hashStatus:'verified'}};} } return { file, source: publicSource(source) }; }),
     folder: input => serial(() => { makeFolder(input.rootId, input.folder); return refresh(); }),
     retainAlbumPhoto: input => serial(() => { refresh(); const source=savedFile('library',input.folder,input.name,input.bytes,input.provenance); persist(); refresh(); return publicSource(source); }),
     // A streamed upload: the file is on disk already and its hash was taken on the way in. The same bytes already in that

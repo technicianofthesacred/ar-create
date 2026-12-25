@@ -38,6 +38,7 @@ export const SUGAR = Object.freeze({
   subject: { places: 'subject-places', place: 'subject-places.save', reorder: 'subject-places.reorder', folders: 'subject-places.folders.get', folder: 'subject-places.folders.post' },
   standing: { subject: 'subject.standing', all: 'subjects.standing' },
   find: { words: 'find' },
+  guide: { all: 'agent.guide', story: 'agent.guide' },
   story: { page: 'story-page', turn: 'story-page.turn' },
   research: { topics: 'research-topics', topic: 'research-topics.read', subject: 'research-topics.subject', save: 'research-topics.save', propose: 'research-topics.propose', link: 'research-topics.link', groups: 'research-topics.groups', group: 'research-topics.group', 'group-save': 'research-topics.group.save', 'group-sources': 'research-topics.group.sources', ask: 'research-topics.ask' },
   draft: { catalog: 'study-draft.catalog', read: 'study-draft.read', open: 'study-draft.open', create: 'study-draft.create-collection', save: 'study-draft.save', undo: 'study-draft.undo', check: 'study-draft.check.get', inspect: 'study-draft.inspect.get', proposals: 'study-ai.requests' },
@@ -75,6 +76,8 @@ export const SUGAR = Object.freeze({
 // aid, not a quote check: `library search` stays the exact one).
 // `standing subject <id>` says where one subject stands: its forms in order, each step's state and the one next step;
 // `standing all` gives every subject's station, ring, next step and forms in one read (kept fresh as changes arrive).
+// `guide all` gives the step guide (what Adrian gives and what an agent does at each step, with the commands in order);
+// `guide story <id>` lays that story's standing over it: each step's state now and the next step. Start every piece of work here.
 // `simmer board <subject>`, `simmer material <subject>`; `simmer intake|propose|name --input` get a fresh operationId
 // unless the input names one (name one yourself when you may retry: a retry with the same id adds nothing twice).
 // `research topics [--input {group?, saying?, week?, subject?}]` lists research topics; `research topic <id>` reads one with what it
@@ -84,7 +87,7 @@ export const SUGAR = Object.freeze({
 // `story page <id>` reads a subject's living page: what it is about, the one thing now with his answers (and the first words
 // of what he just spoke), the story so far and what it has become. `story turn --input {parentStudyId, expectedRevision,
 // expectedHash, about?, lines?, now?, becomes?}` turns the page (a fresh operationId unless the input names one). Answering is his.
-export const SUGAR_POSITIONAL = Object.freeze({ 'find words': 'query', 'standing subject': 'parentStudyId', 'story page': 'parentStudyId', 'magazine story': 'id', 'simmer board': 'subject', 'simmer material': 'subject', 'words check': 'jobId', 'words recognise': 'jobId', 'instagram plan': 'id', 'look read': 'id', 'account read': 'id', 'asset list': 'id', 'template read': 'id', 'research topic': 'id', 'research group': 'id', 'research subject': 'parentStudyId' });
+export const SUGAR_POSITIONAL = Object.freeze({ 'find words': 'query', 'standing subject': 'parentStudyId', 'guide story': 'parentStudyId', 'story page': 'parentStudyId', 'magazine story': 'id', 'simmer board': 'subject', 'simmer material': 'subject', 'words check': 'jobId', 'words recognise': 'jobId', 'instagram plan': 'id', 'look read': 'id', 'account read': 'id', 'asset list': 'id', 'template read': 'id', 'research topic': 'id', 'research group': 'id', 'research subject': 'parentStudyId' });
 const freshOperation = () => ({ operationId: randomUUID() });
 export const SUGAR_DEFAULTS = Object.freeze({ 'story turn': freshOperation, 'magazine propose': freshOperation, 'simmer intake': freshOperation, 'simmer propose': freshOperation, 'simmer name': freshOperation, 'needs raise': freshOperation, 'words add': freshOperation, 'words import': freshOperation, 'words decide': freshOperation, 'words answer': freshOperation, 'look save': freshOperation, 'account save': freshOperation, 'asset add': freshOperation, 'instagram template': freshOperation, 'template propose': freshOperation, 'subject place': freshOperation, 'subject reorder': freshOperation, 'subject folder': freshOperation, 'research save': freshOperation, 'research propose': freshOperation, 'research link': freshOperation, 'research group-save': freshOperation, 'research group-sources': freshOperation });
 const FLAGS = ['--url', '--actor', '--input', '--section', '--config', '--plan', '--say', '--look', '--account'];

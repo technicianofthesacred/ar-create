@@ -30,3 +30,5 @@ span.subj-tr-keep{padding:calc((var(--lead) - 1.5em)/2) var(--s2) 0 0}
  .subj .subj-tr button.subj-tr-keep{margin-block:0}
  @layer ar-master{.subj .subj-tr button.subj-tr-keep{padding:0!important;justify-content:center!important;white-space:normal!important;line-height:1.2!important}}
 }
+/* The way on from the kept lines stands clear of the last line. */
+.subj-tr [data-kl-on]{margin-top:24px}

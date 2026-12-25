@@ -163,7 +163,7 @@
      const S=v2.shared.writeStory;
      if(S&&await S.storyHasNoDraft(st.story)){
       if(ctx.signal.aborted)return;
-      st.none=true;frame();$('[data-rd-text]').innerHTML='<p class="rd3-empty" role="status">This story has no draft yet, so there are no words to read. A draft is started in the Magazine.</p>';$('[data-rd-foot]').innerHTML=magazine();return;
+      st.none=true;frame();$('[data-rd-text]').innerHTML='<p class="rd3-empty" role="status">This story has no draft yet, so there are no words to read. The first draft is written with an assistant, in the Magazine.</p>';$('[data-rd-foot]').innerHTML=magazine();return;
      }
      try{read=await readDraft();}
      catch(error){

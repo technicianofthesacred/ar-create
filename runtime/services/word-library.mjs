@@ -15,6 +15,7 @@ import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import {StateError} from '../store.mjs';
+import {durableReplace} from './files.mjs';
 import {currentActor,isHuman} from './actor.mjs';
 import {LIBRARY_SCHEMA,CATEGORIES,CATEGORY_LABELS,PROMPT_TOKENS,isCJK,norm,squash,buildPrompt} from './word-prompt.mjs';
 
@@ -151,8 +152,7 @@ export function createWordLibrary({dataDir,now=()=>Date.now(),onChange=null}={})
  const store=state=>{
   state.revision+=1;state.updatedAt=iso(now());
   fs.mkdirSync(dir,{recursive:true,mode:0o700});
-  const tmp=file+'.'+process.pid+'.'+crypto.randomUUID()+'.tmp';
-  fs.writeFileSync(tmp,JSON.stringify(state,null,1),{mode:0o600});fs.renameSync(tmp,file);
+  durableReplace(file,JSON.stringify(state,null,1));
  };
  const write=fn=>serial(async()=>{const state=load(),result=await fn(state);if(result?.dirty){store(state);notify(result.kind||'changed',{revision:state.revision});}return result?.value??result;});
  const byKey=(state,spelling)=>state.entries.find(e=>norm(e.spelling)===norm(spelling));

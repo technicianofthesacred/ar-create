@@ -28,3 +28,5 @@
 .v3-home .h3-start-phone>button{justify-self:start}
 /* one filled button at a time: while he is naming one, that press is the one */
 .v3-home:has([data-start-form]:not([hidden])) .h3-new{visibility:hidden}
+/* on a phone the two quiet buttons stand under the line, so their words begin where its words begin */
+@media (max-width:850px){.v3-home .h3-start-acts{margin-left:-10px}}

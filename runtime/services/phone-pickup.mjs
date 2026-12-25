@@ -15,12 +15,13 @@
 // The pickup key (AR_PICKUP_TOKEN) is read at the moment it is needed, from the environment and then from Infisical.
 // It is never written to disk, logged, returned or put in an error message.
 //
-// This file uses only Node built-ins so the whole flow can be tested with a fake phone site and a fake transcriber.
+// This file uses only Node built-ins and the app's own safe file writer, so the whole flow can be tested with a fake phone site and a fake transcriber.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { execFile } from 'node:child_process';
+import { durableReplace } from './files.mjs';
 
 export const KEY_NAME = 'AR_PICKUP_TOKEN';
 export const DEFAULT_BASE_URL = 'https://mandalacodes.com';
@@ -30,7 +31,8 @@ export const AUTO_CHECK_MIN_GAP_MS = 12 * 3600e3;
 const MANUAL_COOLDOWN_MS = 10_000;
 const KEY_CACHE_MS = 10 * 60_000;
 const NO_KEY_CACHE_MS = 15_000;
-const MAX_AUDIO_BYTES = 25 * 1024 * 1024;
+const MAX_AUDIO_BYTES = 64 * 1024 * 1024; // what the Library takes in one file
+const CALL_MS = 60_000, AUDIO_MS = 10 * 60_000; // a long recording over a slow connection needs more than a minute
 const MAX_NEW_PER_CHECK = 5;
 const MAX_ATTEMPTS = 3;
 const UUID = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
@@ -101,8 +103,7 @@ export function createPhonePickup({ dataDir, readKey, fetcher = globalThis.fetch
 
   const writeJson = (file, value) => {
     fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
-    const temp = `${file}.${process.pid}.${crypto.randomUUID()}.tmp`;
-    fs.writeFileSync(temp, JSON.stringify(value, null, 1), { mode: 0o600 }); fs.renameSync(temp, file);
+    durableReplace(file, JSON.stringify(value, null, 1));
   };
   const readJson = (file) => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return null; } };
   const recordFile = (id) => { if (!UUID.test(id || '')) throw new Error('Unknown recording.'); return path.join(segmentsDir, `${id}.json`); };
@@ -112,8 +113,8 @@ export function createPhonePickup({ dataDir, readKey, fetcher = globalThis.fetch
   const readState = () => readJson(stateFile) || {};
   const INFLIGHT = new Set(['downloaded', 'importing', 'imported', 'transcribing', 'transcribed']);
 
-  async function call(key, route, init = {}) {
-    const response = await fetcher(origin + route, { ...init, headers: { ...(init.headers || {}), Authorization: `Bearer ${key}`, Accept: 'application/json' }, redirect: 'error', signal: AbortSignal.timeout(60_000) });
+  async function call(key, route, init = {}, waitMs = CALL_MS) {
+    const response = await fetcher(origin + route, { ...init, headers: { ...(init.headers || {}), Authorization: `Bearer ${key}`, Accept: 'application/json' }, redirect: 'error', signal: AbortSignal.timeout(waitMs) });
     return response;
   }
   const refusal = (response) => response.status === 401 ? 'key-refused' : response.status === 503 ? 'phone-not-ready' : 'phone-error';
@@ -125,8 +126,9 @@ export function createPhonePickup({ dataDir, readKey, fetcher = globalThis.fetch
       if (record.phase === 'seen') {
         const ready = await local.ready();
         if (!ready?.ready) { record.note = ready?.problem || 'Transcription is not connected on this Mac.'; saveRecord(record); return 'waiting-engine'; }
-        const response = await call(key, record.audioPath);
-        if (!response.ok) throw stop(refusal(response));
+        const response = await call(key, record.audioPath, {}, AUDIO_MS);
+        if ([401, 503].includes(response.status)) throw stop(refusal(response));
+        if (!response.ok) throw new Error('The phone site could not hand over this recording.'); // the others still go on
         const bytes = Buffer.from(await response.arrayBuffer());
         if (!bytes.length || bytes.length > MAX_AUDIO_BYTES) throw new Error('The audio was empty or too large.');
         record.audioSha256 = sha256(bytes); record.phase = 'importing'; saveRecord(record);
@@ -189,7 +191,8 @@ export function createPhonePickup({ dataDir, readKey, fetcher = globalThis.fetch
     };
   }
 
-  /** Give up on one recording politely: tell the phone site to stop offering it. The phone's draft is untouched. */
+  /** Give up on one recording politely: tell the phone site to stop offering it. The phone's draft is untouched. Only for
+      a recording already kept in the Library here: until then the phone site holds the only copy, so it must go on offering it. */
   async function setAside(record, key, reason) {
     try {
       const response = await call(key, `/api/oracle/pickup/segments/${record.segmentId}/transcript`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ outcome: 'skipped', reason: String(reason).slice(0, 280) }) });
@@ -207,7 +210,8 @@ export function createPhonePickup({ dataDir, readKey, fetcher = globalThis.fetch
     } catch (error) {
       if (error.pickup) throw error;
       record.attempts = (record.attempts || 0) + 1; record.error = String(error.message || 'This recording could not be finished.').slice(0, 280);
-      if (error.permanent || record.attempts >= MAX_ATTEMPTS) {
+      if (!record.sourceId && record.attempts >= MAX_ATTEMPTS) { record.phase = 'failed'; saveRecord(record); summary.failed += 1; summary.problems.add(record.error); }
+      else if (error.permanent || record.attempts >= MAX_ATTEMPTS) {
         if (await setAside(record, key, `The Mac could not improve this one: ${record.error}`)) summary.skipped += 1; else { record.phase = 'failed'; saveRecord(record); summary.failed += 1; }
       } else { saveRecord(record); summary.failed += 1; summary.problems.add(record.error); }
     }
@@ -299,10 +303,10 @@ export function createPhonePickup({ dataDir, readKey, fetcher = globalThis.fetch
                 if (newOnes >= MAX_NEW_PER_CHECK) continue;
                 newOnes += 1; summary.started += 1;
                 record = saveRecord({ segmentId: item.id, phase: 'seen', audioPath: item.audioPath, mimeType: item.mimeType, durationMs: item.durationMs, recordedAt: item.recordedAt, hexagramNumber: item.hexagramNumber, draftChars: String(item.draft?.text || '').length, attempts: 0, firstSeenAt: iso(now()) });
-              } else if (['posted', 'skipped', 'gone'].includes(record.phase)) {
+              } else if (['posted', 'skipped', 'gone'].includes(record.phase) && !(record.phase === 'skipped' && !record.sourceId)) {
                 // Still listed although handled: the phone site will stop offering it once it has recorded our answer.
                 continue;
-              } else if (record.phase === 'failed') { record.phase = 'seen'; record.attempts = 0; record.error = null; }
+              } else if (['failed', 'skipped'].includes(record.phase)) { record.phase = record.sourceId ? 'imported' : 'seen'; record.attempts = 0; record.error = null; }
               await advanceOne(record, key, summary);
             }
             await takeHandoffs(key, summary);
