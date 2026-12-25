@@ -151,8 +151,8 @@ test('a copy that would not fit stops before copying, and a later copy counts on
 });
 test('the schedule is printed once a day with its disk named, and nothing is switched on',async t=>{
  const {root}=await place(t),home=path.join(root,'A & B');
- const text=schedule({home,to:'/Volumes/Outside/copy',disk:'/Volumes/Outside',at:'13:05'});
- assert.match(text,/A &amp; B\/service\/scripts\/backup\.mjs/);assert.match(text,/<string>--disk<\/string>\s*<string>\/Volumes\/Outside<\/string>/);
+ const text=schedule({home,to:'/outside/copy',disk:'/outside',at:'13:05'});
+ assert.match(text,/A &amp; B\/service\/scripts\/backup\.mjs/);assert.match(text,/<string>--disk<\/string>\s*<string>\/outside<\/string>/);
  assert.match(text,/<key>Hour<\/key><integer>13<\/integer><key>Minute<\/key><integer>5<\/integer>/);
  assert.equal((text.match(/StartCalendarInterval/g)||[]).length,1);assert.doesNotMatch(text,/RunAtLoad|KeepAlive/);
  assert.throws(()=>schedule({home,to:'/x',disk:'/x',at:'25:00'}),/--at/);

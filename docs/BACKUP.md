@@ -21,8 +21,8 @@ node "$HOME_DIR/service/scripts/backup.mjs" save --home "$HOME_DIR" --to "<a fol
 Two commands get a schedule ready. Neither copies or switches on anything.
 
 ```sh
-node backup.mjs measure  --home "$HOME_DIR" --disk "/Volumes/<disk>"
-node backup.mjs schedule --home "$HOME_DIR" --to "/Volumes/<disk>/AR Create second copy" --disk "/Volumes/<disk>" --at 13:00
+node backup.mjs measure  --home "$HOME_DIR" --disk "<the disk>"
+node backup.mjs schedule --home "$HOME_DIR" --to "<the disk>/AR Create second copy" --disk "<the disk>" --at 13:00
 ```
 
 - `measure` says how big a first copy would be, from names and sizes alone, and how much room the disk has.
