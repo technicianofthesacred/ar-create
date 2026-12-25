@@ -1,4 +1,23 @@
-# AR Create — private code repository
+# AR Create
+
+AR Create is Adrian's writing studio. It takes a talk, a recording, photos or notes, and helps turn them into an article, a carousel, a script or a post.
+
+## In plain words
+
+**What you can do**
+
+- **Gather:** put in recordings, transcripts, photos, links and notes.
+- **Research:** check facts and collect what else is worth knowing.
+- **Create:** choose the story and write it. The AI prepares and suggests; the author decides every word.
+- **Share:** prepare the finished piece. Nothing is sent or published without the author.
+
+**How to open it.** It runs on Adrian's Mac, not on the internet. With it running, open http://127.0.0.1:8841/ in a browser on that Mac.
+
+**Where the work is kept.** Recordings, drafts and photos stay on the Mac. This place holds only the program, and private work must never be saved here.
+
+**How it connects.** Finished tea stories go to Teajia. i64OS links to AR Create.
+
+## For whoever works on the code
 
 **Agents start at [AGENTS.md](AGENTS.md), then [docs/START.md](docs/START.md).** Product intent is [What we are building](docs/product/PRODUCT.md); what works today is [docs/status/CURRENT.md](docs/status/CURRENT.md); open work is [TODO.md](TODO.md).
 
@@ -36,4 +55,4 @@ Read the [section brief index](docs/product/sections/README.md) before changing 
 
 Repository history was extracted only from the reviewed i64 `apps/ar-create` subtree. See [repository provenance and preservation](docs/history/REPOSITORY-PROVENANCE.md) and [i64 host integration](docs/I64-INTEGRATION.md). Private data/configuration remain outside Git. The installed runtime/data have moved to the separately verified permanent home; source/history extraction did not migrate originals.
 
-Use the [developer workspace index](docs/WORKSPACE.md) to find code, the twelve briefs, synthetic examples, host/config boundaries and external ownership receipts.
+[Where things live](docs/STRUCTURE.md) maps every top folder and says where a new file goes. Use the [developer workspace index](docs/WORKSPACE.md) to find code, the twelve briefs, synthetic examples, host/config boundaries and external ownership receipts.

@@ -6,7 +6,7 @@ export const KEY='k'.repeat(40);
 export const PHOTO=Buffer.from([0xff,0xd8,0xff,0xe0,1,2,3,4]);
 
 /** A Teajia connector with the three keep tools and the two offer tools; every write is preview then confirm. */
-export async function startTeajia({entries=[],keepDoor=true,acceptsArFields=true}={}){
+export async function startTeajia({entries=[],keepDoor=true,acceptsArFields=true,acceptsWisdomClaims=false}={}){
  const waiting=new Map(entries.map(e=>[e.kept_id,{...e}]));
  const seen={calls:[],confirms:[],unauthorised:0,photoFetches:0};
  const tickets=new Map();
@@ -17,7 +17,7 @@ export async function startTeajia({entries=[],keepDoor=true,acceptsArFields=true
   if(req.headers.authorization!=='Bearer '+KEY){seen.unauthorised++;res.writeHead(401,{'content-type':'application/json'});res.end('{"error":"unauthorized"}');return;}
   const body=JSON.parse(Buffer.concat(chunks).toString('utf8'));
   const answer=result=>{res.writeHead(200,{'content-type':'application/json'});res.end(JSON.stringify({jsonrpc:'2.0',id:body.id,result}));};
-  if(body.method==='tools/list'){answer({tools:tools.map(name=>({name,inputSchema:{type:'object',properties:{confirm:{},...(acceptsArFields?{ar_source_id:{},ar_source_hash:{}}:{})}}}))});return;}
+  if(body.method==='tools/list'){answer({tools:tools.map(name=>({name,inputSchema:{type:'object',properties:{confirm:{},...(acceptsArFields?{ar_source_id:{},ar_source_hash:{}}:{}),...(name==='create_article_draft'&&acceptsWisdomClaims?{wisdom_claim_uses:{}}:{})}}}))});return;}
   const {name,arguments:args}=body.params;seen.calls.push({name,args});
   const out=value=>answer({content:[{type:'text',text:JSON.stringify(value)}],structuredContent:value});
   if(!tools.includes(name)){res.writeHead(200,{'content-type':'application/json'});res.end(JSON.stringify({jsonrpc:'2.0',id:body.id,error:{code:-32601,message:'Unknown tool: '+name}}));return;}

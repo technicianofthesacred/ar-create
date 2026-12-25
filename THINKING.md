@@ -38,3 +38,18 @@ Direction and design conversations for AR Create that produced decisions, reject
 **What this entry exists to prevent:** Future Claude: do not re-propose labelled reading sections, compressed AI-style distillations, digesting at taking in, free tags, or mixing interpretation into a source's levels without addressing the reasons above. The rules live in docs/research/wisdom-bank/WISDOM-BANK.md.
 
 ---
+
+## 2026-12-19 — The idea board as the home, and a graph underneath it
+
+**Topic:** Adrian's handoff made the idea board AR Create's landing home. Over the evening he asked for many visual directions, chose the infinite canvas (a knowledge graph you zoom) mixed with working views, and raised MNSTRY Atelier as a possible foundation under AR Create and i64 OS.
+
+**Convergent answer:** One graph of ideas and everything that feeds them, read from AR Create's existing records, shown one ring at a time on a zoomable canvas, with Lanes and Journey as lenses. Atelier's pattern (typed files, named links, audience, bounded slices) is adopted; the package first runs on a separate Git knowledge folder that AR Create writes into. Plan: docs/plans/2026-12-19-idea-board.md.
+
+**Rejected paths, with reasons:**
+- A simplified board only: loses the depth of the network he wants.
+- Atelier installed under the whole vault at once: the vault holds his only copies, i64 OS already writes front matter there, Atelier expects Git and is v0.5.
+- A separate graph database: links stay records with a reason (as in the wisdom bank entry above).
+
+**The honest tensions left unresolved:** which rendering sets the look (14, 15, 16 recommended); one shared vocabulary across i64 OS, AR Create and Atelier; whether keep should gain an Undo.
+
+**Concrete next moves, in order:** the graph read with tests; the canvas as the first screen; then the build order in the plan. Work resumes in Codex.

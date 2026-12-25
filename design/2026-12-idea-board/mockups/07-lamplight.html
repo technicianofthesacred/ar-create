@@ -1,0 +1,23 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="base.css"><script src="data.js"></script><style>
+body{background:#141310;color:#e7e1d3}.mock{color:#6d6a5f}
+.hero{position:relative;height:520px;background:url(img/hall.jpg) center/cover;display:flex;align-items:flex-end;padding:56px 64px}
+.hero:before{content:'';position:absolute;inset:0;background:linear-gradient(90deg,rgba(14,12,10,.92) 0,rgba(14,12,10,.55) 55%,rgba(14,12,10,.2)),linear-gradient(transparent 60%,#141310)}
+.hero>*{position:relative}.k{font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:#c9a874}
+.hero h1{font:500 64px/1.02 Lora,serif;margin:12px 0 10px;max-width:700px}.hero p{font:italic 20px/1.5 Lora,serif;color:#d8cfbd;max-width:560px}
+.hero .l{display:flex;gap:16px;color:#a39e8e;font-size:13px;margin-top:16px}
+.hero .bt{display:flex;gap:10px;margin-top:26px}.b{height:42px;padding:0 20px;border-radius:999px;display:inline-flex;align-items:center;font-size:14px;border:1px solid #4a463c}.b.p{background:#e7e1d3;color:#141310;border:0;font-weight:600}
+.hero .say{position:absolute;right:64px;top:40px;width:400px;background:rgba(20,19,16,.7);border-color:#3a372f;color:#8f8a7c}.hero .say .mic{background:#e7e1d3}.hero .say .mic:after{border-color:#141310}
+main{padding:10px 64px 40px}
+h2{font:500 22px Lora,serif;margin:20px 0 16px;display:flex;gap:12px;align-items:baseline}h2 small{font:13px 'Plus Jakarta Sans';color:#8f8a7c}
+.row{display:grid;grid-template-columns:repeat(5,1fr);gap:18px}
+.c .ph{height:170px;border-radius:10px;position:relative}.c b{font:500 18px Lora,serif;display:block;margin-top:12px}.c small{color:#8f8a7c;font-size:12.5px}
+.c .w{position:absolute;left:10px;top:10px;background:#c9a874;color:#141310;font-size:11px;border-radius:999px;padding:3px 9px;font-weight:600}
+.c.art .ph{box-shadow:inset 0 -3px 0 #c9a874}
+</style></head><body><script>document.write(band(1))</script>
+<div class="hero"><div class="say">Say an idea<span class="mic"></span></div><div><span class="k">Make next · Tea · waiting for you</span><h1>Macau tea awards</h1><p>“The room went quiet when they poured the winner.” My night at the first awards.</p><div class="l"><span>2 voice notes</span><span>14 photos</span><span>3 clips</span><span>said 19 Dec</span></div><div class="bt"><span class="b p">Keep and start an article</span><span class="b">Make a carousel</span><span class="b">Cut a video</span><span class="b">Not now</span></div></div></div>
+<main><h2>Also on the table <small>9 more ideas</small></h2><div class="row" id="r1"></div><h2>Water <small>a series in four parts</small></h2><div class="row" id="r2" style="grid-template-columns:repeat(4,1fr)"></div></main>
+<script>
+const c=i=>`<div class="c ${i.s}"><div class="ph" style="background-image:${img(i.img)}">${i.wait?'<span class="w">Waiting</span>':''}</div><b>${i.series?i.part+'. ':''}${i.t}</b><small>${i.a} · ${i.st}</small></div>`;
+document.getElementById('r1').innerHTML=IDEAS.filter(i=>!i.series&&!i.next).map(c).join('');
+document.getElementById('r2').innerHTML=IDEAS.filter(i=>i.series).map(c).join('');
+</script></body></html>

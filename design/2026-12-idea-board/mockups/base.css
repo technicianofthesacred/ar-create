@@ -1,0 +1,17 @@
+@import url(fonts/local.css);
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--desk:#efede6;--paper:#fffefb;--ink:#2d302a;--quiet:#5e6257;--faint:#a39e8e;--hair:#e2e0d8;--edge:#cfcdc3;--tea:#3f5b45;--tea-soft:#dfe7dc;--art:#b27a2e;--art-soft:#f2e3c8;--accent:#7a5a30}
+body{position:relative;padding-bottom:28px;font-family:'Plus Jakarta Sans',sans-serif;color:var(--ink);background:var(--desk);width:1440px;min-height:1000px;-webkit-font-smoothing:antialiased}
+.serif{font-family:Lora,serif}
+.ph{background-size:cover;background-position:center}
+.mock{position:absolute;right:20px;bottom:10px;font-size:11px;color:var(--faint);letter-spacing:.02em}
+.band{height:56px;display:flex;align-items:center;gap:28px;padding:0 32px;border-bottom:1px solid var(--hair);background:var(--paper);font-size:14px}
+.band .logo{width:22px;height:22px;border-radius:6px;background:var(--ink)}
+.band a{color:var(--quiet);text-decoration:none}.band a.on{color:var(--ink);font-weight:600}
+.band .grow{flex:1}
+.pill{display:inline-flex;align-items:center;height:30px;padding:0 14px;border:1px solid var(--edge);border-radius:999px;font-size:13px;color:var(--ink);background:transparent}
+.pill.on{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block}
+.say{display:flex;align-items:center;gap:12px;height:48px;padding:0 8px 0 20px;border-radius:999px;background:var(--paper);border:1px solid var(--edge);font-size:15px;color:var(--faint)}
+.say .mic{margin-left:auto;width:34px;height:34px;border-radius:50%;background:var(--ink);display:grid;place-items:center}
+.say .mic:after{content:'';width:8px;height:14px;border-radius:4px;border:2px solid #fff}

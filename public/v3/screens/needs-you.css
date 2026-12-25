@@ -75,4 +75,7 @@
  .v3-ny .n3-list.n3-three{grid-template-columns:minmax(0,1fr)}
  .v3-ny .n3-q,.v3-ny .n3-three .n3-q{padding:12px 12px 10px}
  .v3-ny .n3-a,.v3-ny .n3-three .n3-a{padding:10px 12px}
+ /* "Answer later" has one place: a line of its own under the answers */
+ .v3-ny .n3-a .n3-grow{flex:0 0 100%;margin-top:-8px}
+ .v3-ny .n3-a .n3-ghost{margin-left:-10px}
 }

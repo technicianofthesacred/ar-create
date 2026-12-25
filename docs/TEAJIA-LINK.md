@@ -1,3 +1,14 @@
+---
+title: "How AR Create keeps things from Teajia and offers pieces back"
+kg:
+  id: ar-create:teajia-link
+  type: document
+  status: active
+  audience: private
+  relations:
+    depends_on: ["teajia:ar-create-link"]
+---
+
 # The Teajia link: AR Create keeps, Teajia shows
 
 Adrian, 16 December 2026: AR Create keeps and shapes everything he shares (his words from Claude threads and voice, photos, films, links); Teajia shows the finished pieces. "This actually needs to connect to AR Create. AR Create's role is to do this and to be interconnected." The Teajia side is written in Teajia's `docs/agents/AR-CREATE-CONTENT-MACHINE.md`.
@@ -10,7 +21,7 @@ Adrian, 16 December 2026: AR Create keeps and shapes everything he shares (his w
 
 ## How it works (pull, never push)
 
-Teajia and every cloud Claude thread cannot reach this Mac, so the Mac asks, only when told to (no timer).
+Teajia and every cloud Claude thread cannot reach this Mac, so the Mac asks: when told to, and when Adrian opens the Ideas board (at most once in ten minutes, and nothing while the board is closed).
 
 | Step | Who | Tool |
 |---|---|---|
@@ -20,13 +31,15 @@ Teajia and every cloud Claude thread cannot reach this Mac, so the Mac asks, onl
 | Teajia is told, with the Library id and hash, and drops its copy | AR Create | Teajia `mark_kept_taken` (preview, then confirm) |
 | A finished piece is offered back; it lands only in his own view | `teajia offer` | Teajia `offer_photograph`, `offer_tea_note`, `create_article_draft` |
 
+**An idea he tells Claude, from any thread or his phone, becomes a card on the Ideas board.** The thread keeps his exact words with `keep_this`, `about.type` `idea`, `about.name` a short title, and `about.id` a hint: the stream, then a slash and what it becomes, joined by `+` (`tea/article+reel`, `art/post`; all of it optional). It is filed like any kept words and then added to the board, once, pointing at that note. A photo kept the same way becomes the idea's photo.
+
 Teajia keeps an untaken entry until AR Create has it. An entry AR Create cannot read stays on Teajia; one it fails to file three times is set aside and shown in `teajia kept`.
 
 ## Offers
 
 - **His words on a tea**: `{operationId, kind:"note", sourceId, productId, words}`. The words must be found exactly in the source. They land as a new sitting in his own tasting journal for that tea (`offer_tea_note`), private until he shares or stars it there.
 - **Photo of a tea**: `{operationId, kind:"photo", sourceId, productId}`. The Library photo goes as its own bytes (never re-graded) to `offer_photograph` with `share:"offered"`. It joins the shop's offered photographs, where Adrian places it, makes it lead, passes or hides it.
-- **Article draft**: `{operationId, kind:"article", sourceId, title, subtitle?, blocks:[{type, text}]}`. Every block except a `section_heading` must be found exactly (spaces and curly quotes aside) in the source it names, so only his words leave as his. An assistant's own sentences stay proposals inside AR Create. Blocks are at most 600 characters (Teajia's limit). It lands as a private draft; publishing stays his on Teajia.
+- **Article draft**: `{operationId, kind:"article", sourceId, title, subtitle?, blocks:[{type, text}]}`. Every block except a `section_heading` must be found exactly (spaces and curly quotes aside) in the source it names, so only his words leave as his. An assistant's own sentences stay proposals inside AR Create. Blocks are at most 600 characters (Teajia's limit). It lands as a private draft; publishing stays his on Teajia. A reviewed article may include `wisdomClaimUses` with `{block_index, claim_id, rev_used, use_kind: "prose"}` for each public Wisdom claim it cites. Count body blocks from zero. Teajia receives the claim identifiers and revisions with the selected article blocks, while the unselected original stays in the Library. A connector must advertise support before AR Create offers an article with references.
 - Both carry `ar_source_id` and `ar_source_hash` when Teajia's tool accepts them, so the piece is traceable to the original. The same `operationId` answers the same record again; a different input under it is refused.
 
 Never send a tea's source or supplier, prices or costs, or other people's private details. Tea photos stay true colour as shot.

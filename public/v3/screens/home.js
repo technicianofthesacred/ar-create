@@ -1,4 +1,4 @@
-/* Version three: Home, in the approved look (design/2026-11-write/NOTES.md, third pass). It is a copy of version two's Home:
+/* Version three: the Desk (Home until Ideas became the first screen; its files and classes keep that name), in the approved look (design/2026-11-write/NOTES.md, third pass). It is a copy of version two's Home:
    Home answers three things in order: what needs him (the first three questions in full, each on its own paper, with
    its answers as buttons), what he is working on (On your desk), and where everything else is (Everything), on the
    app's real records only. The full Needs you list has its own route and its own file (screens/needs-you.js), and the
@@ -111,15 +111,15 @@
  const FOCUS_KEYS=['data-pin','data-v2-up','data-v2-down','data-row-menu','data-group-by','data-view','data-arrange','data-archived','data-show-all','data-home-find','data-file-in','data-file-more','data-needs-open','data-unarchive'];
 
  /* ======================= the screen ======================= */
- v2.screen({id:'home',title:'Home',route:'',
+ v2.screen({id:'home',title:'Desk',route:'desk',
   render:()=>`<div class="v2-page v3-home" data-home>
- <header><div><h1 class="h3-title">Home</h1><p class="h3-quiet">${esc(today())}</p></div><button type="button" class="${CP} h3-pri h3-new" data-home-new>${icon('plus')}New subject</button></header>
+ <header><div><h1 class="h3-title">Desk</h1><p class="h3-quiet">${esc(today())}</p></div><button type="button" class="${CP} h3-pri h3-new" data-home-new>${icon('plus')}New subject</button></header>
  <div class="h3-start" data-home-start></div>
  <div class="h3-needs-slot" data-home-needs hidden></div>
  <section class="h3-desk" data-home-desk aria-labelledby="h3-desk-h" hidden></section>
  <section class="h3-file" data-home-file aria-labelledby="h3-file-h" hidden></section>
  <section class="h3-all" data-home-all aria-labelledby="h3-all-h"><div class="h3-sec-h"><h2 class="h3-title" id="h3-all-h">Everything</h2></div><p class="h3-quiet" data-home-loading>Reading your subjects…</p></section>
- <p class="h3-adv"><a class="h3-act" data-home-advanced href="${esc(v2.advanced({section:'home'}))}" title="The existing workspace">Advanced</a></p>
+ <p class="h3-adv"><a class="h3-act" href="#/looks">Looks</a><a class="h3-act" data-home-library href="${esc(v2.advanced({section:'library'}))}">Library</a><a class="h3-act" data-home-advanced href="${esc(v2.advanced({section:'home'}))}" title="The existing workspace">Advanced</a></p>
 </div>`,
   async mount(el,ctx){
    const root=el.querySelector('[data-home]');if(!root)return;
@@ -236,11 +236,13 @@
    const sourceIdsOf=plan=>[...(plan?.material?.transcripts||[]),...(plan?.material?.photos||[])].map(x=>x?.sourceId).filter(Boolean);
    async function readUnfiled(){
     unfiledRead=true;unfiledStale=false;
-    const [tree,used,plans]=await Promise.all([quiet(v2.call('sources.tree',{})),quiet(v2.call('library.source-projects',{})),quiet(v2.call('instagram.plans',{}))]);
+    const [tree,used,plans,board]=await Promise.all([quiet(v2.call('sources.tree',{})),quiet(v2.call('library.source-projects',{})),quiet(v2.call('instagram.plans',{})),quiet(v2.call('ideas',{}))]);
     if(ctx.signal.aborted)return;
     const library=(tree?.roots||[]).find(r=>r?.id==='library'),top=library?.tree?.files;
     if(!Array.isArray(top)||!used||!Array.isArray(used.projects)){unfiled=[];return keepFocus(paintFile);}
     const taken=new Set(used.projects.flatMap(p=>p.sourceIds||[]));
+    // An idea's words and photos are on the Ideas board, so they are not waiting to be filed.
+    for(const i of board?.ideas||[])for(const id of [i.origin?.ref?.id,...(i.photos||[])])if(id)taken.add(id);
     const planList=(plans?.plans||[]).filter(p=>p&&typeof p.id==='string').slice(0,PLAN_CAP);
     for(const plan of await Promise.all(planList.map(p=>quiet(v2.call('instagram.plan.get',{id:p.id})))))for(const id of sourceIdsOf(plan))taken.add(id);
     let rest=top.filter(f=>f&&typeof f.id==='string'&&f.id&&!f.missing&&!taken.has(f.id));
@@ -453,7 +455,7 @@ ${all.length?`<div class="h3-tools">
   <div class="h3-seg" role="group" aria-label="View">${[['rows','Rows'],['covers','Covers']].map(([k,l])=>`<button type="button" class="h3-nav" data-view="${k}" aria-pressed="${ui.view===k}">${l}</button>`).join('')}</div>
 </div>`:''}
 ${empty}<div class="h3-groups" data-home-groups>${list}</div>
-${all.length&&ui.group==='folder'?`<div class="h3-foot"><button type="button" class="${CB} h3-btn" data-new-folder>${icon('plus')}New folder</button><span class="h3-quiet">Drag a folder to change the order, or a subject onto a folder to move it.</span></div>`:''}${archive}`;
+${all.length&&ui.group==='folder'?`<div class="h3-foot"><button type="button" class="${CB} h3-btn" data-new-folder>${icon('plus')}New folder</button><span class="h3-quiet h3-by-drag">Drag a folder to change the order, or a subject onto a folder to move it.</span><span class="h3-quiet h3-by-touch">A folder’s arrows change the order. A subject’s menu moves it to a folder.</span></div>`:''}${archive}`;
     if(!arrange)return;
     // Rows use the full drag surface and Alt+arrow. Covers and folders also show move buttons.
     // The new order is read from the screen at the moment of the move.

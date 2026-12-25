@@ -79,6 +79,8 @@ const flat=text=>String(text??'').replace(/\s*[\r\n]+\s*/g,' ');
  /** Finds the piece's words: the subject's standing, its forms, the Article asked for (the first when none is named), and
      the draft that owns its words. {standing, forms, form, piece, bindingId, native}. native is false when the words are
      owned elsewhere (a Magazine story), and bindingId is then null. Write, Read and Check all find a piece this way. */
+ /** The page when the subject itself is not there: Read and Check draw the same one. */
+ function noSubject(page){page.innerHTML=v2.ui.none({...v2.ui.NO_SUBJECT,cls:'wr-none',actions:[{href:v2.href('desk'),label:'Back to the Desk'}]});}
  async function locate(id,pieceId){
   const standing=await v2.call('subject.standing',{parentStudyId:id});
   const forms=standing.forms||[],articles=forms.filter(f=>f.kind==='article');
@@ -161,7 +163,7 @@ const flat=text=>String(text??'').replace(/\s*[\r\n]+\s*/g,' ');
     <span class="wr-right">${right}</span>
    </div>`;
  }
- v2.shared.write=Object.freeze({rowsOf,minimalDiff,buildOps,flat,proposalView,savedLabel,locate,bar,storyOf,storyRows});
+ v2.shared.write=Object.freeze({rowsOf,minimalDiff,buildOps,flat,proposalView,savedLabel,locate,noSubject,bar,storyOf,storyRows});
 
 
  let live=null;// the open screen, so leaving it can save and clean up
@@ -357,13 +359,13 @@ const flat=text=>String(text??'').replace(/\s*[\r\n]+\s*/g,' ');
   clk.presenceTimer=setInterval(()=>{presence(true);void W.offerNext();},60000);// a tab that closed a moment ago may let go of its key late
 
   // ---------- opening ----------
-  function plain(text,withLink=true){
-   page.innerHTML=`<div class="wr-none"><p role="status">${esc(text)}</p><p><a class="wr-btn" href="${esc(v2.href('subject/:id',{id}))}">${icon('back')}Back to the subject</a>${withLink?` <a class="wr-btn" href="${esc(adv('write'))}">Open in Advanced${icon('out')}</a>`:''}</p></div>`;
+  function plain(text,withLink=true,title='This piece could not be opened'){
+   page.innerHTML=v2.ui.none({title,lines:[text],cls:'wr-none',actions:[{href:v2.href('subject/:id',{id}),label:'Back to the subject'},...(withLink?[{href:adv('write'),label:'Open in Advanced',kind:'quiet',out:true}]:[])]});
   }
   async function ready(){
    try{
     if(!await locate())return;
-    if(st.missing){plain('This piece is not one of this subject’s Articles, or it does not exist. Go back to the subject to choose one.',false);return;}
+    if(st.missing){plain('It is not one of this subject’s Articles, or it does not exist.',false,'This piece could not be found');return;}
     if(!st.form&&!st.starting){shell0('This subject has no Article yet, so there is nothing to write here.');return;}
     if(!st.bindingId){shell0('The words of this piece are not kept where Write can open them. They open in Advanced.');return;}
     const read=await readDraft();if(ctx.signal.aborted)return;
@@ -411,7 +413,7 @@ const flat=text=>String(text??'').replace(/\s*[\r\n]+\s*/g,' ');
     // Words are saved but the Article was never made (a reload or a closed tab between the two): make it now.
     if(st.starting&&st.human&&!dirty()&&!st.conflict&&st.rows.some(r=>r.words.trim()))void startArticle();
     void W.offerNext();for(const ms of [3000,12000])clk['offer'+ms]=setTimeout(()=>void W.offerNext(),ms);
-   }catch(error){if(ctx.signal.aborted)return;plain(error.message||'This piece could not be opened.');}
+   }catch(error){if(ctx.signal.aborted)return;if(v2.ui.subjectGone(error)){noSubject(page);return;}plain(error.message||'This piece could not be opened.');}
   }
   /** A new Article opens on an empty page. The lines he kept are what it is written from, so they open beside it; on a phone,
       where they would cover the page, a line says they are there. */
@@ -520,7 +522,7 @@ const flat=text=>String(text??'').replace(/\s*[\r\n]+\s*/g,' ');
  }
  /** The Magazine's own words for a refusal (the app's general line for a 409 says the page is out of date, which is not the case). */
  const storyWords=error=>String(error?.body?.error||error?.message||'');
- const NO_DRAFT='This story has no draft yet, so there are no words here. The first draft is written with an assistant, in the Magazine. When it is there you can read and check it here.';
+ const NO_DRAFT='This story has no draft yet, so there are no words here. The first draft is written with an assistant, in the Magazine.';
  v2.shared.writeStory=Object.freeze({placeEdit,counterpartOf,proposalChanges,markupIn,keptEntries,keptUnsaved,storyHasNoDraft,storyWords,NO_DRAFT,STORY_KEY});
 
  function openStory(page,ctx,found){
@@ -992,8 +994,8 @@ const flat=text=>String(text??'').replace(/\s*[\r\n]+\s*/g,' ');
   presenceTimer=setInterval(()=>presence(true),60000);
 
   // ---------- opening ----------
-  function plainText(text,withLink=true){
-   page.innerHTML=`<div class="wr-none"><p role="status">${esc(text)}</p><p><a class="wr-btn" href="${esc(v2.href('subject/:id',{id}))}">${icon('back')}Back to the subject</a>${withLink?` <a class="wr-btn" href="${esc(adv('write'))}">Open in Advanced${icon('out')}</a>`:''}</p></div>`;
+  function plainText(text,withLink=true,title='This piece could not be opened'){
+   page.innerHTML=v2.ui.none({title,lines:[text],cls:'wr-none',actions:[{href:v2.href('subject/:id',{id}),label:'Back to the subject'},...(withLink?[{href:adv('write'),label:'Open in Advanced',kind:'quiet',out:true}]:[])]});
   }
   async function refreshStanding(){
    try{
@@ -1012,9 +1014,9 @@ const flat=text=>String(text??'').replace(/\s*[\r\n]+\s*/g,' ');
    try{
     ctx.setTitle(st.standing.title||'Write');if(st.standing.look)v2.brand(st.standing.look);
     ctx.setAdvanced({subject:id,piece:story.pieceId,section:'write'});
-    if(ctx.query.piece&&!st.form){plainText('This piece is not one of this subject’s Articles, or it does not exist. Go back to the subject to choose one.',false);return;}
+    if(ctx.query.piece&&!st.form){plainText('It is not one of this subject’s Articles, or it does not exist.',false,'This piece could not be found');return;}
     let read;
-    const none=async()=>{st.none=true;shell();$('[data-wr-text]').innerHTML=`<p class="wr-dim" role="status">${esc('This story has no draft yet, so there are no words to write on here. The first draft is written with an assistant, in the Magazine. When it is there you can read and check it here.')}</p>`;$('.wr-todo')?.remove();};
+    const none=async()=>{st.none=true;shell();$('[data-wr-text]').innerHTML=`<div class="wr-none-in"><p class="wr-dim" role="status">${esc('This story has no draft yet, so there are no words to write on here. The first draft is written with an assistant, in the Magazine.')}</p><div class="wr-none-go"><a class="ar-secondary" href="${esc(v2.advanced({}))}">Open the Magazine in Advanced${icon('out')}</a></div></div>`;$('.wr-todo')?.remove();};
     try{read=found.initialRead||await readStory();}
     catch(error){
      if(ctx.signal.aborted)return;
@@ -1030,7 +1032,7 @@ const flat=text=>String(text??'').replace(/\s*[\r\n]+\s*/g,' ');
     shell();stash();void loadQuestions().then(()=>{if(found.refreshStanding&&!gone&&!ctx.signal.aborted)void refreshStanding();});
     if(kept.length&&dirty()){say('Your unsaved words from earlier are back.','info');schedule(300);}
     presence(true);loadProps();
-   }catch(error){if(ctx.signal.aborted)return;plainText(error.message||'This story’s words could not be opened.');}
+   }catch(error){if(ctx.signal.aborted)return;if(v2.ui.subjectGone(error)){noSubject(page);return;}plainText(error.message||'This story’s words could not be opened.');}
   }
   function leave(){
    gone=true;clearTimeout(timer);clearTimeout(propTimer);clearInterval(presenceTimer);

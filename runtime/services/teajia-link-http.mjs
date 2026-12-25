@@ -50,7 +50,18 @@ export function forgetLink(dataDir){instances.delete(dataDir);}
 
 const readBody=request=>new Promise((resolve,reject)=>{let size=0;const chunks=[];request.on('data',c=>{size+=c.length;if(size>256*1024){reject(new StateError('The offer is too large.',413));request.destroy();}else chunks.push(c);});request.on('end',()=>{try{resolve(chunks.length?JSON.parse(Buffer.concat(chunks).toString('utf8')):{});}catch{reject(new StateError('Send JSON.',400));}});request.on('error',reject);});
 
-export async function handleTeajiaLink(request,response,{dataDir,events,library,checkWrite,options}){
+/** Ideas he told Claude go on to the idea board once they are in the Library. A problem there is said, never lost: the
+    Library already holds his words, and the next check tries the board again. */
+async function withIdeas(result,link,ideas,library){
+ if(typeof ideas!=='function')return result;
+ try{
+  const {keptWords}=await import('./idea-board-http.mjs');
+  const r=await ideas(link.kept(),async sourceId=>keptWords((await library.read(sourceId)).text));
+  return {...result,ideas:r.added,...(r.problems?{problems:[...(result.problems||[]),r.problems+' kept '+(r.problems===1?'idea is':'ideas are')+' in the Library but not on the idea board yet.']}:{})};
+ }catch(error){console.error(error);return {...result,ideas:0,problems:[...(result.problems||[]),'The idea board could not take what was kept. It is in the Library.']};}
+}
+
+export async function handleTeajiaLink(request,response,{dataDir,events,library,checkWrite,options,ideas}){
  const url=new URL(request.url||'/','http://local.invalid');
  if(url.pathname!==PREFIX&&!url.pathname.startsWith(PREFIX+'/'))return false;
  const link=linkFor({dataDir,events,library,options});
@@ -70,7 +81,7 @@ export async function handleTeajiaLink(request,response,{dataDir,events,library,
   checkWrite?.();requireWriteActor();
   const input=await readBody(request);
   request.arInput=input;
-  if(route==='/check'){if(Object.keys(input).length)fail('check takes no fields.');send(200,await link.check());return true;}
+  if(route==='/check'){if(Object.keys(input).some(k=>k!=='operationId'))fail('check takes no fields.');send(200,await withIdeas(await link.check(),link,ideas,library));return true;}
   send(200,await link.offer(input));
  }catch(error){send(Number.isInteger(error.status)&&error.status>=400&&error.status<600?error.status:500,{error:error.status?error.message:'The Teajia link could not run. Nothing was changed.'});}
  return true;

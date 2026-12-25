@@ -1,0 +1,32 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="base.css"><script src="data.js"></script><style>
+main{padding:36px 48px}
+.hd{display:flex;align-items:center;gap:20px;margin-bottom:10px}.hd h1{font:500 32px Lora,serif}.hd .say{margin-left:auto;width:440px}
+.steps{display:grid;grid-template-columns:300px repeat(5,1fr);gap:0;font-size:11.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--faint);padding:18px 0 10px;border-bottom:1px solid var(--hair)}
+.row{display:grid;grid-template-columns:300px repeat(5,1fr);align-items:center;border-bottom:1px solid var(--hair);min-height:112px;position:relative}
+.row .id{display:flex;gap:14px;align-items:center;padding-right:20px}.row .id .ph{width:72px;height:72px;border-radius:10px;flex:none}
+.row b{font:500 18px Lora,serif;display:block}.row small{color:var(--quiet);font-size:12.5px}
+.cell{height:100%;display:flex;align-items:center;padding:0 10px;position:relative}
+.cell:before{content:'';position:absolute;left:0;right:0;top:50%;height:2px;background:var(--hair)}
+.row .cell.done:before{background:var(--tea)}.row.art .cell.done:before{background:var(--art)}
+.chip{position:relative;background:var(--paper);border:1px solid var(--hair);border-radius:10px;padding:8px 10px;font-size:12px;display:flex;gap:8px;align-items:center;max-width:100%}
+.chip .t{width:34px;height:34px;border-radius:6px;background-size:cover;flex:none}
+.chip.wave .t{background:repeating-linear-gradient(90deg,var(--tea) 0 2px,transparent 2px 5px);background-size:auto;opacity:.6}
+.chip.now{border-color:var(--accent);box-shadow:0 0 0 3px #efe3cf}
+.chip.todo{background:transparent;border-style:dashed;color:var(--faint)}
+.seal{font-size:11px;color:var(--accent);font-weight:600}
+</style></head><body><script>document.write(band())</script><main>
+<div class="hd"><h1>The journey of each idea</h1><span class="pill on">All 10</span><span class="pill">Waiting for you 3</span><span class="pill">Series</span><div class="say">Say an idea<span class="mic"></span></div></div>
+<div class="steps"><span>Idea</span><span>Spoken</span><span>Gathered</span><span>Drafted</span><span>Made</span><span>Posted</span></div>
+<div id="rows"></div></main><script>
+const stage={Idea:1,Drafting:3,Made:4,Posted:5};
+const rows=IDEAS.filter(i=>!i.series||i.part==1);
+document.getElementById('rows').innerHTML=rows.map(i=>{const n=stage[i.st]+(i.ph>4&&i.st=='Idea'?1:0);
+ const cells=[
+  `<div class="chip wave"><span class="t"></span>${i.rec||1} voice note${(i.rec||1)>1?'s':''}<br>${i.when}</div>`,
+  `<div class="chip"><span class="t" style="background-image:${img(i.img)}"></span>${i.ph} photos${i.vid?', '+i.vid+' clips':''}</div>`,
+  `<div class="chip"><span class="t" style="background:#f1ede3"></span>Article draft<br>1,240 words</div>`,
+  `<div class="chip"><span class="t" style="background-image:${img(i.img)}"></span>Carousel<br>8 slides</div>`,
+  `<div class="chip"><span class="t" style="background:#e5ded0"></span>Teajia<br>Posted 3 Dec</div>`];
+ const nexts=['Gather photos','Start a draft','Make a carousel','Post it'];
+ return `<div class="row ${i.s}"><div class="id"><div class="ph" style="background-image:${img(i.img)}"></div><div>${i.wait?'<span class="seal">Waiting for you</span>':''}<b>${i.series?'Water, a series of 4':i.t}</b><small>${i.series?'Water · Kettle · Cup · Pot':i.a}</small></div></div>${cells.map((c,k)=>`<div class="cell ${k<n?'done':''}">${k<n?c:k==n?`<div class="chip now">${nexts[k-1]||'Next'}</div>`:'<div class="chip todo">·</div>'}</div>`).join('')}</div>`}).join('');
+</script></body></html>
