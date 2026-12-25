@@ -60,7 +60,7 @@ import {createStudyPhotos,studyPhotoPreviewInput} from './services/study-photos.
 import {createStudyOwnedPhotoBindings} from './services/study-owned-photo-bindings.mjs';
 import {createConceptWork} from './services/concept-work.mjs';
 import {createConsentDesk} from './services/consent-desk.mjs';
-import {createQuotedVoices} from './services/quoted-voices.mjs';
+import {createQuotedVoices,storyMaterial} from './services/quoted-voices.mjs';
 import {createStudyHumanDirection} from './services/study-human-direction.mjs';
 import {createStudyResearchChoices} from './services/study-research-choices.mjs';
 import {createStudyQuoteLinks} from './services/study-quote-links.mjs';
@@ -382,7 +382,7 @@ export async function createServer({ dataDir = path.join(root, 'data'), i64osDir
     for(const link of links)if(link.ids.includes(id)){let story=null;try{story=magazineVault.projects.byFile(link.path);}catch{}if(story?.storyId)out.add(story.storyId);}
     out.delete(id);return [...out];
   };
-  const consentDesk=createConsentDesk({dataDir,library,aliases:consentAliases,...(studyDrafts?{quotedIn:createQuotedVoices({drafts:studyDrafts})}:{})});
+  const consentDesk=createConsentDesk({dataDir,library,aliases:consentAliases,...(studyDrafts?{quotedIn:createQuotedVoices({drafts:studyDrafts,story:id=>storyMaterial(magazineVault,id)})}:{})});
   const magazineVault=createMagazineVault({...magazineConfig,dataDir,consentDesk,events,journal,leases,editorialRoot:path.join(root,'..','editorial'),intakeEngine:recordings.magazineIntake});
   // createStore holds the one-owner record for this folder when shared articles are on, so no other app can be mid-save here.
   if(sharedArticles&&studyDrafts)for(const item of studyDrafts.settleAfterStop()){

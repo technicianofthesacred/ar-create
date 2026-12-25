@@ -337,6 +337,10 @@ test('Magazine: a desk saved only under the app\'s own project id still holds Ma
   const hashOf = rel => sha(fs.readFileSync(path.join(f.vault, rel)));
   // The desk exists ONLY under the app's project id. Nothing is saved under mag-clay-teacher.
   const appScope = {parentStudyId: 'app-project-clay', pieceKey: 'main'}, d = desk(cli, appScope), maya = await d.addPerson('Maya', ['pictured']);
+  // The draft quotes Mira from its own recording. Answering for her once, under the app's id, answers for the story too.
+  assertHeld(await cli(['call', 'magazine.send'], {path: DEV, piece: 'clay-teacher', expectedHash: hashOf(DEV), operationId: randomUUID()}, ADRIAN), {who: ['Mira is quoted and has not been asked'], scope: {parentStudyId: 'mag-clay-teacher', pieceKey: 'main'}});
+  const read = (await cli(['call', 'consent.desk'], appScope)).result; assert.deepEqual(read.quoted.pending.map(v => v.name), ['Mira'], 'an original nobody has opened is read where it is');
+  assert.equal((await cli(['call', 'consent.voices.answer'], {...appScope, operationId: randomUUID(), expectedRevision: read.revision, expectedHash: read.hash, voiceKey: read.quoted.pending[0].key, as: 'not-needed', reason: 'She agreed on the recording'}, ADRIAN)).exitCode, 0);
   const underStory = await cli(['call', 'consent.desk'], {parentStudyId: 'mag-clay-teacher', pieceKey: 'main'}); assert.deepEqual([underStory.result.revision, underStory.result.people], [0, []], 'nothing is saved under the story id');
   const send = () => cli(['call', 'magazine.send'], {path: DEV, piece: 'clay-teacher', expectedHash: hashOf(DEV), operationId: randomUUID()}, ADRIAN);
   assertHeld(await send(), {who: ['Maya has not been asked yet'], scope: appScope});
