@@ -8,6 +8,18 @@
    the marks, the template drawings and the type specimens (.l3-specimen, .l3-logo b, .l3-seal, .l3-word) keep the
    look's faces and sizes. Everything around them is the app's. */
 
+/* The faces the specimens are set in; the browser fetches one only when a specimen uses it. */
+@font-face{font-family:'Caudex';src:url('/assets/fonts/Caudex-Regular.ttf') format('truetype');font-weight:400;font-display:swap}
+@font-face{font-family:'Cormorant Garamond';src:url('/assets/fonts/cormorant-garamond-400-normal-latin.woff2') format('woff2');font-weight:400;font-display:swap}
+@font-face{font-family:'Cormorant Garamond';src:url('/assets/fonts/cormorant-garamond-500-normal-latin.woff2') format('woff2');font-weight:500;font-display:swap}
+@font-face{font-family:'Lora';src:url('/assets/fonts/lora-400-normal-latin.woff2') format('woff2');font-weight:400;font-display:swap}
+@font-face{font-family:'Lora';src:url('/assets/fonts/lora-700-normal-latin.woff2') format('woff2');font-weight:700;font-display:swap}
+@font-face{font-family:'EB Garamond';src:url('/document-study/assets/eb-garamond-400-normal.ttf') format('truetype');font-weight:400;font-display:swap}
+@font-face{font-family:'EB Garamond';src:url('/document-study/assets/eb-garamond-500-normal.ttf') format('truetype');font-weight:500;font-display:swap}
+@font-face{font-family:'Shippori Mincho';src:url('/document-study/assets/shippori-mincho-700-normal.ttf') format('truetype');font-weight:700;font-display:swap}
+@font-face{font-family:'Shippori Mincho';src:url('/document-study/assets/shippori-mincho-800-normal.ttf') format('truetype');font-weight:800;font-display:swap}
+@font-face{font-family:'Noto Serif TC';src:url('/document-study/assets/noto-serif-tc-900-normal.ttf') format('truetype');font-weight:900;font-display:swap}
+
 .v3-looks{color:var(--fg-main);font:400 var(--size-ui)/var(--lh-ui) var(--font-ui)}
 .v3-looks.v2-page{max-width:1180px;padding:28px 28px 96px;gap:0}
 .v3-looks>*{min-width:0}

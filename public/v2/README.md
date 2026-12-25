@@ -43,7 +43,7 @@ read, check, media, arrange, audience, share, outputs. `piece` is an output id. 
 `/document-study/index.html?instagram=<plan id>`.
 
 **Shared pieces** (`v2.ui`): `ring(p,{label})` the one progress ring, 0 to 1; `step(state)` a step's marker (done,
-now, flag, todo, wait); `notBuilt(what,{advanced})` says plainly that a part is not built yet; `sheet({title, body})`
+now, flag, todo, wait); `notBuilt(what,{advanced})` says plainly that a part is not built yet; `none({title,lines,actions})` is the page with nothing to show; `sheet({title, body})`
 a dialog, returns `{el, body, close}`; `say(text,{tone})` the one message line; `undo(text, run)` the message with
 Undo; `reorder(container,{item, onMove(from,to), label})` drag plus Move up and Move down (and Alt with an arrow key);
 `icon(name)`; `esc(text)` (escape every record's text you put in markup). The frame also offers `v2.brand(lookId)`,

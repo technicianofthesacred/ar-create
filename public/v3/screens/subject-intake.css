@@ -10,6 +10,7 @@
 .subj-in-sub{margin-top:var(--s1);font-size:var(--size-detail);color:var(--fg-muted)}
 .subj-in-story{margin-top:var(--s2,8px)}
 .subj-in-story[hidden]{display:none}
+@layer ar-master{.subj .subj-in-story a.subj-link{display:inline-flex!important;align-items:center!important;min-height:var(--ctl-h)!important}}
 .subj-in-story svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
 .subj-in-card{margin-top:var(--s2);padding:var(--s5);border:1px solid var(--edge);border-radius:var(--r-surface);background:var(--surface-card)}
 .subj-in-card.first{margin-top:var(--s5)}

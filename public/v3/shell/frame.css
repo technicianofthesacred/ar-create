@@ -34,7 +34,7 @@
 /* A subject with a cover picture shows it; one without shows its name only. */
 .v3-chip{max-width:168px;flex:none;padding:0 10px 0 8px}
 .v3-chip>img{width:18px;height:18px;border-radius:6px;flex:none;background:var(--v3-edge);object-fit:cover}
-.v3-chip span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.v3-chip span{min-width:0;line-height:var(--lh-snug);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .v3-chip[aria-current]::after{left:8px}
 .v3-grow{flex:1 1 0;min-width:0}
 .v3-band kbd{font:400 var(--size-detail)/var(--lh-solid) var(--font-ui);color:var(--fg-muted)}
