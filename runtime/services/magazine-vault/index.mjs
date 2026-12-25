@@ -25,6 +25,7 @@ import {renderTable, replaceTable, installMarkers, findTable} from './status.mjs
 import {createMagazineProjects, statusEntries} from './projects.mjs';
 import {planTidy} from './tidy.mjs';
 import {createReconcile} from './reconcile.mjs';
+import {editorialRootFor} from '../editorial-rules.mjs';
 import {createMagazineIntake} from './intake.mjs';
 import {createMagazineChecks} from './checks.mjs';
 
@@ -611,7 +612,7 @@ export function createMagazineVault({vaultRoot = null, filesRoot = null, drops =
   function brandRead({id} = {}) {
     if (typeof id !== 'string' || !/^[a-z0-9][a-z0-9_-]{0,40}$/.test(id)) throw new StateError('Name the brand (for example teajia).', 400);
     if (!editorialRoot) throw new StateError('No editorial folder is configured.', 503);
-    const file = path.join(editorialRoot, 'brands', id + '.md'), st = fs.lstatSync(file, {throwIfNoEntry: false});
+    const rel = path.join('brands', id + '.md'), file = path.join(editorialRootFor(rel, editorialRoot), rel), st = fs.lstatSync(file, {throwIfNoEntry: false});
     if (!st || !st.isFile() || st.isSymbolicLink()) throw new StateError(`No brand profile named ${id}.`, 404);
     const bytes = fs.readFileSync(file); return {id, text: bytes.toString('utf8'), hash: sha256(bytes), path: 'editorial/brands/' + id + '.md'};
   }
