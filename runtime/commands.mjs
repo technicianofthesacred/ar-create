@@ -10,7 +10,8 @@ import {ACCOUNTS_COMMANDS, ACCOUNTS_BODY} from './commands/accounts.mjs';
 import {TEMPLATES_COMMANDS, TEMPLATES_HUMAN_ONLY, TEMPLATES_BODY} from './commands/templates.mjs';
 import {TRANSCRIPT_CHECK_COMMANDS, TRANSCRIPT_CHECK_HUMAN_ONLY, TRANSCRIPT_CHECK_BODY} from './commands/transcript-check.mjs';
 import {PHONE_PICKUP_COMMANDS, PHONE_PICKUP_HUMAN_ONLY, PHONE_PICKUP_BODY} from './commands/phone-pickup.mjs';
-import {IDEA_BOARD_COMMANDS, IDEA_BOARD_BODY} from './commands/idea-board.mjs';
+import {IDEA_BOARD_COMMANDS, IDEA_BOARD_HUMAN_ONLY, IDEA_BOARD_BODY} from './commands/idea-board.mjs';
+import {MOMENTS_COMMANDS, MOMENTS_HUMAN_ONLY, MOMENTS_BODY} from './commands/moments.mjs';
 import {TEAJIA_LINK_COMMANDS, TEAJIA_LINK_HUMAN_ONLY, TEAJIA_LINK_BODY} from './commands/teajia-link.mjs';
 import {SUBJECT_LINES_COMMANDS, SUBJECT_LINES_HUMAN_ONLY, SUBJECT_LINES_BODY} from './commands/subject-lines.mjs';
 import {STORY_PAGE_COMMANDS, STORY_PAGE_HUMAN_ONLY, STORY_PAGE_BODY} from './commands/story-page.mjs';
@@ -166,7 +167,7 @@ const BODY = {
 };
 function section(route) {
   const r = route.replace(/^\/api\//, '');
-  if (/^(words|phone-pickup)(\/|$)/.test(r)) return 'transcript';
+  if (/^(words|phone-pickup|moments)(\/|$)/.test(r)) return 'transcript';
   if (/^(subject-places|subject-lines|story-page|subjects?\/standing)(\/|$)/.test(r)) return 'subjects';
   const rules = [[/^first-flow\/material-triage$/, 'material'], [/^(concept|study\/human-direction|study\/direction)/, 'direction'], [/^(library|sources|collections|collection-relationships|connections|icloud-albums|evidence|study-originals|study\/source-context)/, 'library'], [/^material/, 'material'],
     [/^(study-draft|study-ai)/, 'draft'], [/^(study\/(outputs|carousel-make)|carousel|article|exports|shared-articles|shared-carousels|instagram|teajia-link|looks?(\/|$)|accounts?(\/|$)|templates?(\/|$))/, 'outputs'], [/^study\/share/, 'share'], [/^consent/, 'consent'], [/^(study\/footage|study\/photos|study\/media-usage|media)/, 'media'],
@@ -212,6 +213,7 @@ export const CUSTOM_COMMANDS = [
   ...PHONE_PICKUP_COMMANDS,
   ...TEAJIA_LINK_COMMANDS,
   ...IDEA_BOARD_COMMANDS,
+  ...MOMENTS_COMMANDS,
   ...SUBJECT_PLACES_COMMANDS,
   ...SUBJECT_LINES_COMMANDS,
   ...STORY_PAGE_COMMANDS,
@@ -708,4 +710,8 @@ for (const key of RESEARCH_TOPICS_READ_ONLY) CUSTOM_READ_ONLY.add(key);
 Object.assign(UNDO, RESEARCH_TOPICS_UNDO);
 Object.assign(BODY, RESEARCH_TOPICS_BODY);
 // The idea board (runtime/commands/idea-board.mjs): where an idea stands, sits and what it touches.
+for (const key of IDEA_BOARD_HUMAN_ONLY) HUMAN_ONLY.add(key);
 Object.assign(BODY, IDEA_BOARD_BODY);
+// Moments (runtime/commands/moments.mjs): assistants read them; marking, placing and letting go is his.
+for (const key of MOMENTS_HUMAN_ONLY) HUMAN_ONLY.add(key);
+Object.assign(BODY, MOMENTS_BODY);
