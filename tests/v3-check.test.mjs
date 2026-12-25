@@ -510,8 +510,9 @@ test('real server: Check shows the words, runs the check, points at the altered 
  assert.deepEqual([...doc.querySelectorAll('[data-ck-dec] .ck3-item h3')].map(h=>h.textContent),['Your direction','Sentences that are not quotes'],'the real comparison, in his language');
  assert.equal(doc.querySelector('[data-finding^="source-support-unassessed"] .ck3-hd .ck3-quiet').textContent,'Not compared with the page yet');
  assert.doesNotMatch(doc.querySelector('.ck3-col').textContent,/Unassessed|Literal|snapshot|Source support|Personal intent/);
- await until(()=>doc.querySelector('[data-ck-truth] [data-ck-people]'));
- assert.equal(doc.querySelector('[data-ck-people] .ck3-hd .ck3-quiet').textContent,'No one is listed');
+ // His source names no speaker, so the page says that it cannot tell who is quoted, and never that no one is.
+ await until(()=>doc.querySelector('[data-ck-unknown]'));
+ assert.match(doc.querySelector('[data-ck-unknown] h3').textContent,/^The app can’t tell who said /);assert.doesNotMatch(doc.querySelector('.ck3-col').textContent,/No one is listed/);
  assert.ok(calls.some(c=>c.path==='/api/consent/desk'&&c.status===200),'consent.desk is read');
  assert.equal(doc.querySelector('[data-ck-truth] [data-cd-answer],[data-ck-truth] select,[data-ck-truth] input'),null,'read only: no answer is offered');
  assert.ok(calls.every(c=>!(c.method==='POST'&&/study-draft\/save|study-ai\/(accept|reject|finish)/.test(c.path))),'only the check is ever written');

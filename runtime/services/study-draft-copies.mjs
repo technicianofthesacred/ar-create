@@ -2,6 +2,7 @@ import {languageDerivativeSpans} from './language-derivative-spans.mjs';
 import {isFixtureRecord} from './live-records.mjs';
 import {historicalVersion,canUndoVersion} from './draft-history.mjs';
 import {createStudyOwnedRelocation} from './study-owned-relocation.mjs';
+import {storyParagraphs} from './quoted-voices.mjs';
 import {projection as projectDraft,approvalSpans} from './draft-correspondence.mjs';
 import {createStudyRootRecovery} from './study-root-recovery.mjs';
 import {createStudyDraftSetAside} from './study-draft-set-aside.mjs';
@@ -413,18 +414,27 @@ export function createStudyDraftCopies({dataDir,originals,afterCopyFile,afterCom
   }
   return api;
  }
+ function unopenedMaterial(parentStudyId){
+  let list;try{list=originals.catalog();}catch{return null;}
+  const own=(Array.isArray(list)?list:list?.drafts||[]).filter(e=>e.parentStudyKey===parentStudyId);if(!own.length)return null;
+  const read=own.map(e=>original(e.originalId||e.id)),raws=test=>read.flatMap(v=>v.records.filter(r=>!r.missing&&test(r)).map(r=>r.raw)).filter(Boolean),mine=r=>r.role==='context'&&/^CONTEXT\b/.test(path.basename(r.path||'')),words=raws(r=>r.role==='draft'),sources=raws(r=>['source','context'].includes(r.role)&&!mine(r)),notes=raws(mine);
+  return {signature:digest(stable([words,sources,notes])),transcripts:()=>sources,notes:()=>notes,paragraphs:()=>words.flatMap(storyParagraphs)};
+ }
  /** A subject's own words and the transcripts in use for them, for the consent desk (quoted-voices.mjs). Where a subject has
-     pieces, the pieces are read, not the page they were begun from. Null when no transcript is in use. Both are read only
-     when asked for: `signature` changes whenever either does. */
+     pieces, the pieces are read, not the page they were begun from. An original nobody has opened yet is read where it is.
+     Null when no words are known under this id, which is not the same as nobody quoted. Read only when asked for:
+     `signature` changes whenever any of it does. */
  function quotedMaterial(parentStudyId){
-  const all=allBindings(),rows=all.filter(b=>b.schema==='ar-create.study-draft-copy.v1'&&b.status==='ready'&&b.parentStudyId===parentStudyId);if(!rows.length)return null;
-  const sources=rows.flatMap(b=>{const extra=added(b);if(extra?.error)fail(extra.error);
-   return [...capture(b).records.filter(r=>!r.missing&&['source','transcript'].includes(r.role)),...(extra?.records||[]).filter(r=>r.role==='source')];}).map(r=>typeof r.raw==='string'?r.raw:typeof r.copiedPath==='string'?(regular(r.copiedPath),fs.readFileSync(r.copiedPath,'utf8')):'').filter(raw=>raw.includes('<!-- ar-segment:'));
-  if(!sources.length)return null;
+  const all=allBindings(),rows=all.filter(b=>b.schema==='ar-create.study-draft-copy.v1'&&b.status==='ready'&&b.parentStudyId===parentStudyId);if(!rows.length)return unopenedMaterial(parentStudyId);
+  const text=r=>typeof r.raw==='string'?r.raw:typeof r.copiedPath==='string'?(regular(r.copiedPath),fs.readFileSync(r.copiedPath,'utf8')):'';
+  // Only the note file he writes himself is his own words. Any other text in use may hold somebody else's, whatever its role.
+  const records=rows.flatMap(b=>{const extra=added(b);if(extra?.error)fail(extra.error);return [...capture(b).records,...(extra?.records||[])].filter(r=>!r.missing&&['source','transcript','context'].includes(r.role));}),mine=r=>r.role==='context'&&!r.sourceId&&/^CONTEXT\b/.test(path.basename(r.sourcePath||r.id||''));
+  const sources=records.filter(r=>!mine(r)).map(text).filter(Boolean),notes=records.filter(mine).map(text).filter(Boolean);
   const pieces=new Set(outputCatalog(all).filter(o=>o.parentStudyId===parentStudyId).map(o=>o.bindingId)),read=pieces.size?rows.filter(b=>pieces.has(b.id)):rows;
   const at=b=>{const s=fs.statSync(path.join(dirs(b).workflow,b.draftRelative));return [b.id,s.ino,s.size,s.mtimeMs];};
-  return {signature:digest(stable([read.map(at),sources.map(raw=>digest(raw))])),transcripts:()=>sources,
-   paragraphs:()=>read.flatMap(b=>{const {projection}=readOwned(b);if(!projection)fail('The saved words cannot be read just now.');return projection.map(p=>p.words);})};
+  return {signature:digest(stable([read.map(at),sources.map(raw=>digest(raw)),notes.map(raw=>digest(raw))])),transcripts:()=>sources,notes:()=>notes,
+   // A speaker's name over a paragraph and a heading are told apart by their marks, which the plain words leave out.
+   paragraphs:()=>read.flatMap(b=>{const {projection}=readOwned(b);if(!projection)fail('The saved words cannot be read just now.');return projection.map(p=>/^\s*(?:\*\*[^*\n]+(?::\*\*|\*\*:)|#+ )/.test(p.raw||'')?p.raw:p.words);})};
  }
  return withDraftProvenance({quotedMaterial,settleAfterStop,saveReviewedLanguage:async(input,internal)=>{if(typeof internal?.validateReview!=='function')fail('Retained reviewed language owner required.',403);await internal.validateReview(structuredClone(input));return serial(()=>saveReviewedLanguage(structuredClone(input),internal));},standInReview:input=>serial(()=>standInReview(structuredClone(input))),cloneStructureTest:input=>serial(()=>cloneStructureTest(structuredClone(input))),createCollection:input=>serial(()=>createCollection(structuredClone(input))),withSnapshotLease,inspectRoots:input=>serial(()=>rootRecovery(input).inspect()),recoverRoots:input=>serial(()=>{inputFields(input,['bindingId','parentStudyId','operationId','ownerDecision','expected','captureHash','intentHash']);const result=rootRecovery(input).recover({operationId:input.operationId,ownerDecision:input.ownerDecision,expected:input.expected,captureHash:input.captureHash,intentHash:input.intentHash});return {recovery:result,document:readOwned(binding(input))};}),/** Which app project ids a draft file belongs to: the catalog's parent key and every project a copy of it was opened under. */
   draftLinks:()=>{let list;try{list=originals.catalog();}catch{return [];}const rows=allBindings().filter(b=>b.schema==='ar-create.study-draft-copy.v1');return (Array.isArray(list)?list:list.drafts||[]).map(e=>({path:e.path,ids:[...new Set([e.parentStudyKey,...rows.filter(b=>b.originalId===e.id).flatMap(b=>[b.parentStudyId,b.parentStudyKey])].filter(Boolean))]}));},

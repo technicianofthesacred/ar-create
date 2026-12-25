@@ -101,6 +101,10 @@ and with less than half the words in common nothing is shown beside his: no like
 transcript leaves out the app's own line markers, so a quote of two lines said in a row is found. Tests:
 `tests/v3-check-words.test.mjs` and `tests/v3-check-both.browser.mjs`.
 
+The people quoted come first on Check (`quoted` on the consent desk, from `runtime/services/quoted-voices.mjs`). A quote
+that no named or numbered speaker in a recording said is under "The app can't tell who said this quote", which holds
+nothing. Tests: `tests/quoted-voices.test.mjs` and `tests/v3-check-quoted.browser.mjs`.
+
 Check's plain titles never claim more than the app knows. Pressing "Check it now" compares quoted words with the sources
 kept for the piece, letter for letter, and looks for a quote split in two; the paper says exactly that. The decisions in
 the piece (`decisionPlain()` in `check.js`, one entry for each kind `/lib/decision-coverage.js` can produce, pinned by

@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {randomUUID} from 'node:crypto';
-import {matchVoices,quotedPassages,createQuotedVoices} from '../runtime/services/quoted-voices.mjs';
+import {matchVoices,matchQuotes,quotedPassages,createQuotedVoices,spokenLines,storyMaterial} from '../runtime/services/quoted-voices.mjs';
 import {createConsentDesk} from '../runtime/services/consent-desk.mjs';
 import {withActor} from '../runtime/services/actor.mjs';
 
@@ -39,8 +39,47 @@ test('one person in two recordings is one; unnamed voices stay apart',()=>{
 test('the words are read again only when they or the transcripts change',()=>{
  let reads=0,signature='a',words=['“Then we wait.”'];
  const quotedIn=createQuotedVoices({drafts:{quotedMaterial:id=>id==='none'?null:{signature,paragraphs:()=>{reads++;return words;},transcripts:()=>[TALK]}}});
- assert.deepEqual(quotedIn('none'),[]);quotedIn('s');assert.equal(quotedIn('s').length,1);assert.equal(reads,1);
- words=[];signature='b';assert.deepEqual(quotedIn('s'),[]);assert.equal(reads,2);
+ assert.equal(quotedIn('none').looked,false,'an id it knows no words of is not the same as nobody quoted');quotedIn('s');assert.equal(quotedIn('s').voices.length,1);assert.equal(reads,1);
+ words=[];signature='b';assert.deepEqual(quotedIn('s'),{voices:[],unknown:[],looked:true});assert.equal(reads,2);
+});
+
+const who=raw=>spokenLines(raw).map(l=>[l.nameless?null:l.speaker,l.quote.trim()]);
+test('every way a transcript writes who is speaking is read; a sentence that opens with a word and a colon is not a name',()=>{
+ assert.deepEqual(who('---\ntype: SRC\n---\n\n**Not this:** a note above\n\n## Full Transcript\n\n**Ann:**\n[00:01:02] We rinse it twice.\n\n[00:01:09] Then we wait.\n\n**Ben Ito (host):**\nWhy twice?'),[['Ann','We rinse it twice.'],['Ann','Then we wait.'],['Ben Ito','Why twice?']]);
+ assert.deepEqual(who('**Ann (speaker?):** One.\n**Ben** [00:02]: Two.\n**Cy [0:03]:** Three.\n**Dee**: Four.\n**Eva** 0:09\nFive.'),[['Ann','One.'],['Ben','Two.'],['Cy','Three.'],['Dee','Four.'],['Eva','Five.']]);
+ assert.deepEqual(who('Ann Lee:\nWe rinse it.\n\nAnd one more thing: patience.\n\nHere: this cup.\n\nBen, 0:12: Why?'),[['Ann Lee','We rinse it.'],['Ann Lee','And one more thing: patience.'],['Ann Lee','Here: this cup.'],['Ben','Why?']]);
+ assert.deepEqual(who('[00:00:01] Ann: Hello.\n[00:00:04] Speaker 1: Hello to you.\nUnknown speaker: Tea?\n[00:00:09] Yes, tea.'),[['Ann','Hello.'],['Speaker 1','Hello to you.'],['Unknown speaker','Tea?'],['Unknown speaker','Yes, tea.']]);
+ assert.deepEqual(who('Ann: One.\nBen: Two.\nAnn: Three.\nBen: Four.').map(l=>l[0]),['Ann','Ben','Ann','Ben']);
+ assert.deepEqual(who('The kettle was warm.\n\n陳師傅：先洗茶。\n\n王:\n再等。'),[[null,'The kettle was warm.'],[null,'陳師傅：先洗茶。'],['王','再等。']]);
+});
+test('straight marks, blockquotes and a quote put together from different moments find the person',()=>{
+ const raw='**Ann:**\n[00:00:01] The river was low that spring.\n\n**Ben:**\n[00:00:05] Really?\n\n**Ann:**\n[00:00:09] Nobody had seen the stones before.\n';
+ assert.deepEqual(names(['> "The river was low that spring."'],raw),['Ann']);
+ assert.deepEqual(names(['"The river was low that spring. Nobody had seen the stones before."'],raw),['Ann']);
+ assert.deepEqual(names(['**Ann:**','The river was low that spring.','## After','The river was low that spring.'],raw),['Ann'],'an interview names its speaker without quote marks');
+ assert.deepEqual(names(['**Zoe:** These words are in no recording at all.'],raw),['Zoe']);
+});
+test('a quote nobody can be put to is handed back, never dropped: no recording, no names in it, or not in it',()=>{
+ const q='“The river was low that spring.”',words=[q.slice(1,-1)];
+ assert.deepEqual(matchQuotes([q],[]),{voices:[],unknown:words});
+ assert.deepEqual(matchQuotes([q],['The river was low that spring. I walked.']),{voices:[],unknown:words},'a recording with no names in it');
+ assert.deepEqual(matchQuotes([q],[TALK]),{voices:[],unknown:words});
+ assert.deepEqual(matchQuotes(['He liked “raw tea” and nothing else.'],[]),{voices:[],unknown:[]},'two words in quote marks are nobody\'s quote');
+ assert.deepEqual(matchQuotes([q],[],['The river was low that spring.']),{voices:[],unknown:[]},'his own words from his own notes');
+ assert.deepEqual(matchQuotes([q],[],['Ann said “The river was low that spring.”']).unknown,words,'words he quotes in his notes are somebody\'s');
+});
+test('the same recording kept twice is asked about once, under the name; a different Speaker 1 still counts',()=>{
+ const named='**Ann:** The river was low that spring.',bare='[00:00:01] Speaker 1: The river was low that spring.\n[00:00:09] Speaker 1: Bring the other kettle over here.';
+ assert.deepEqual(names(['“The river was low that spring.”'],named,bare),['Ann']);
+ assert.deepEqual(names(['“The river was low that spring.” “Bring the other kettle over here.”'],named,bare),['Ann','Speaker 1']);
+});
+test('a Magazine story is read from its own files; one that cannot be read is not taken for silence',()=>{
+ const files={dev:'---\ntype: DEV\n---\n\nplan "not a quote of the piece at all"\n\n---\n\nShe said, "The river was low that spring."\n\n%%photo: "a caption that is not said"%%\n\n---\n',src:'**Ann:** The river was low that spring.'};
+ const magazine={projects:{project:id=>{if(id!=='mag-ann')throw Object.assign(Error('no'),{status:404});return {pieces:[{kind:'article',rel:'dev'},{kind:'social',rel:'post'}],vaultRecords:{src:[{rel:'src'}]}};}},read:({path})=>({exists:path in files,text:files[path]??null})};
+ const quotedIn=createQuotedVoices({drafts:{quotedMaterial:()=>null},story:id=>storyMaterial(magazine,id)});
+ assert.deepEqual(quotedIn('mag-ann').voices.map(v=>[v.name,v.quotes]),[['Ann',['The river was low that spring.']]]);assert.deepEqual(quotedIn('mag-ann').unknown,[]);
+ assert.equal(quotedIn('mag-other').looked,false);assert.equal(quotedIn('other').looked,false);
+ delete files.src;assert.throws(()=>quotedIn('mag-ann'),/cannot be read/);
 });
 
 const asAdrian=fn=>withActor({actor:'human:adrian',client:'ui'},fn),asAgent=fn=>withActor({actor:'agent:claude-code',client:'cli'},fn);
@@ -103,4 +142,10 @@ test('a yes given before the app looked at quotes stands as it was, until the re
 });
 test('quotes that cannot be read hold like someone unanswered, and say so',async t=>{
  const f=setup(t);f.now.broken=true;const d=await f.read();assert.equal(d.quoted.unread,true);assert.equal(f.held().summary,'The app could not see who is quoted just now.');
+});
+test('a quote nobody can be put to is shown and holds nothing; an answer under the piece\'s other id is not asked for again',async t=>{
+ const f=setup(t),quotedIn=()=>matchQuotes(['“Then we wait.” “Nobody ever wrote these words down.”'],[TALK]),desk=createConsentDesk({dataDir:f.dataDir,quotedIn,aliases:id=>id==='s'?['mag-s']:['s']});
+ let d=await desk.read({parentStudyId:'s'});assert.deepEqual(d.quoted.unknown,['Nobody ever wrote these words down.']);assert.equal(d.quoted.pending.length,1);assert.ok(desk.holdFor([{parentStudyId:'mag-s'}]));
+ await asAdrian(()=>desk.answerVoice({parentStudyId:'s',operationId:randomUUID(),expectedRevision:d.revision,expectedHash:d.hash,voiceKey:d.quoted.pending[0].key,as:'not-needed',reason:'She agreed'}));
+ d=await desk.read({parentStudyId:'mag-s'});assert.deepEqual([d.quoted.pending,d.quoted.settled[0].elsewhere],[[],true]);assert.equal(desk.holdFor([{parentStudyId:'mag-s'}]),null);
 });

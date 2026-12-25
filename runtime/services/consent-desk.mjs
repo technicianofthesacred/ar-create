@@ -55,22 +55,29 @@ const yesCurrent=(desk,r,ready,quotes)=>ready&&yesStands(desk,r)&&(r.quotes===un
 
 const nameKey=name=>normal(name).toLowerCase();
 /** The people quoted, from the recordings (quoted-voices.mjs), beside what he has said about each. `pending` is whoever he
-    has not answered for: not listed as quoted, not said to need no asking, and not himself. `own` holds his own voice's names. */
-export function quotedState(desk,voices=[],own=[]){
- const pending=[],settled=[];
+    has not answered for: not listed as quoted, not said to need no asking, and not himself. `own` holds his own voice's names.
+    `unknown` are quotes no voice was found for: they hold nothing, and are shown so that they never pass for nobody.
+    `elsewhere` are the desks this same piece has under its other ids: an answer given there is not asked for again. */
+export function quotedState(desk,found=[],own=[],elsewhere=()=>[]){
+ const {voices,unknown=[],looked=true}=Array.isArray(found)?{voices:found}:found,pending=[],settled=[];
+ const answeredIn=(d,v)=>{const said=(d.voices||[]).find(x=>x.key===v.key);return said?.as||(v.name&&d.people.some(p=>nameKey(p.name)===nameKey(v.name)&&p.appears.includes('quoted'))?'person':null);};
+ let others=null;
  for(const v of voices){
   const said=(desk.voices||[]).find(x=>x.key===v.key),person=desk.people.find(p=>said?.as==='person'?p.id===said.personId:!!v.name&&nameKey(p.name)===nameKey(v.name));
   if(said&&said.as!=='person')settled.push({...v,as:said.as,...(said.reason?{reason:said.reason}:{})});
   else if(person?.appears.includes('quoted'))settled.push({...v,as:'person',personId:person.id});
   else if(v.name&&own.includes(nameKey(v.name)))settled.push({...v,as:'me'});
-  else pending.push({...v,...(person?{personId:person.id}:{})});
+  else{
+   const there=(others??=elsewhere()).map(d=>answeredIn(d,v)).find(Boolean);
+   if(there)settled.push({...v,as:there,elsewhere:true});else pending.push({...v,...(person?{personId:person.id}:{})});
+  }
  }
  const marks=[...pending,...settled].filter(v=>v.as!=='me').map(v=>[v.key,[...v.quotes].sort()]).sort((a,b)=>a[0].localeCompare(b[0]));
  // A yes given before the app looked at quotes stands as it was; the next one he gives looks.
  const before=!!desk.share.release&&desk.share.release.quotes===undefined&&yesStands(desk,desk.share.release);
- return {pending:before?[]:pending,settled,digest:digest(JSON.stringify(marks))};
+ return {pending:before?[]:pending,settled,unknown,looked,digest:digest(JSON.stringify(marks))};
 }
-const NOT_READ=Object.freeze({pending:[{key:'unread',label:'The people quoted',unread:true}],settled:[],digest:null,unread:true});
+const NOT_READ=Object.freeze({pending:[{key:'unread',label:'The people quoted',unread:true}],settled:[],unknown:[],looked:true,digest:null,unread:true});
 
 /** Is this person's consent still open? Unanswered, or answered before they appeared in more ways than they agreed to. */
 export function personBlocker(person){
@@ -127,8 +134,8 @@ function claimView(claim){
  return {...structuredClone(claim),status,...(fidelity?{fidelity}:{})};
 }
 
-/** quotedIn(parentStudyId): whose words a subject quotes now (quoted-voices.mjs). Without it nobody is looked for. */
-export function createConsentDesk({dataDir,library,aliases=()=>[],quotedIn=()=>[]}={}){
+/** quotedIn(parentStudyId): {voices, unknown, looked}, whose words a subject quotes now (quoted-voices.mjs). Without it nobody is looked for. */
+export function createConsentDesk({dataDir,library,aliases=()=>[],quotedIn=()=>({voices:[]})}={}){
  if(!dataDir)throw Error('The consent desk needs the data folder.');
  const dir=path.join(dataDir,'consent-desk'),queues=new Map();
  const fileOf=scope=>path.join(dir,digest(scope.parentStudyId).slice(0,40),digest(scope.pieceKey).slice(0,40)+'.json');
@@ -144,16 +151,18 @@ export function createConsentDesk({dataDir,library,aliases=()=>[],quotedIn=()=>[
  const ownFile=path.join(dir,'own-voice.json');
  function ownNames(){try{const v=JSON.parse(fs.readFileSync(ownFile,'utf8'));return Array.isArray(v?.names)?v.names.filter(n=>typeof n==='string'):[];}catch{return [];}}
  function saveOwn(names){ensurePrivateDirectory(dataDir,'consent-desk');atomicWrite(ownFile,JSON.stringify({schema:'ar-create.own-voice.v1',names,...stamp()},null,1)+'\n');}
+ /** The other ids this same piece is known by. A lookup that fails never hides the id that was asked. */
+ function aliasesOf(id){try{return [...new Set(aliases(id)||[])].filter(x=>typeof x==='string'&&x&&x!==id);}catch{return [];}}
  // Quotes that cannot be read hold a release like someone unanswered: what cannot be seen is never taken for nobody.
  function quoted(desk){
   if(desk.pieceKey!=='main')return quotedState(desk);
-  try{return quotedState(desk,quotedIn(desk.parentStudyId),ownNames());}catch{return NOT_READ;}
+  try{return quotedState(desk,quotedIn(desk.parentStudyId),ownNames(),()=>aliasesOf(desk.parentStudyId).map(id=>load(scopeOf({parentStudyId:id})).desk));}catch{return NOT_READ;}
  }
  function view(desk){
   const {operations,voices,...rest}=desk,seen=quoted(desk),claims=desk.claims.map(claimView);
   return {...structuredClone(rest),hash:hashOf(desk),claims,
    summary:{claims:claims.length,sourced:claims.filter(c=>c.status==='sourced').length,unsourced:claims.filter(c=>c.status==='unsourced').length,doubtful:claims.filter(c=>c.status==='doubtful').length,quotesDiffering:claims.filter(c=>c.fidelity==='differs from source').length,people:desk.people.length},
-   quoted:{pending:seen.pending,settled:seen.settled,...(seen.unread?{unread:true}:{})},
+   quoted:{pending:seen.pending,settled:seen.settled,unknown:seen.unknown,looked:seen.looked,...(seen.unread?{unread:true}:{})},
    release:releaseState(desk,seen),
    journal:operations.slice(-30).reverse().map(o=>({operationId:o.operationId,action:o.action,by:o.by,at:o.at,summary:o.summary,...(o.reason?{reason:o.reason}:{})}))};
  }
@@ -169,9 +178,7 @@ export function createConsentDesk({dataDir,library,aliases=()=>[],quotedIn=()=>[
   for(const raw of scopes){
    if(!raw||typeof raw.parentStudyId!=='string'||!raw.parentStudyId)continue;
    // One piece can be known by more than one id (the app's project id, a Magazine story id). A desk saved under any of them holds.
-   let others=[];try{others=aliases(raw.parentStudyId)||[];}catch{/* an alias lookup that fails never hides the id that was asked */}
-   for(const id of [...new Set([raw.parentStudyId,...others])]){
-    if(typeof id!=='string'||!id)continue;
+   for(const id of [raw.parentStudyId,...aliasesOf(raw.parentStudyId)]){
     const scope=scopeOf({parentStudyId:id,pieceKey:raw.pieceKey}),desk=load(scope).desk,state=releaseState(desk,quoted(desk));
     if(state.publishHold.held)return {...state.publishHold,parentStudyId:scope.parentStudyId,pieceKey:scope.pieceKey};
    }
@@ -313,7 +320,7 @@ export function createConsentDesk({dataDir,library,aliases=()=>[],quotedIn=()=>[
   const {voiceKey,as}=input;if(!HASH.test(voiceKey||''))fail('Name the voice by its voiceKey.');
   if(!['person','not-needed','me','open'].includes(as))fail('Answer person, not-needed, me or open.');
   const allowed={person:['name','personId'],'not-needed':['reason'],me:[],open:[]}[as];for(const k of ['name','personId','reason'])if(input[k]!==undefined&&!allowed.includes(k))fail(k+' does not go with '+as+'.');
-  const voice=quotedIn(desk.parentStudyId).find(v=>v.key===voiceKey);if(!voice)fail('That voice is not quoted in these words now. Read them again.',409);
+  const found=quotedIn(desk.parentStudyId),voice=(Array.isArray(found)?found:found.voices).find(v=>v.key===voiceKey);if(!voice)fail('That voice is not quoted in these words now. Read them again.',409);
   const names=ownNames(),mine=!!voice.name&&names.includes(nameKey(voice.name)),rest=(desk.voices||[]).filter(v=>v.key!==voiceKey),entry={key:voiceKey,as};
   let summary;
   if(as==='person'){
