@@ -16,6 +16,7 @@ import {spawn} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {syntheticHome} from './demo.mjs';
 import {apply} from '../tools/magazine/register.mjs';
+import {seedStoryRecordings} from './demo-story.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -102,6 +103,8 @@ export async function addMagazineToSyntheticHome(home) {
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const home = syntheticHome(), magazine = await addMagazineToSyntheticHome(home);
+  // Two invented recordings for the living page of "Straw over the rows" (scripts/demo-story.mjs).
+  seedStoryRecordings(magazine.data);
   console.log('Invented Magazine with ' + magazine.stories + ' stories (the third has no draft yet); disposable files: ' + home.dir);
   const child = spawn(process.execPath, [path.join(root, 'scripts', 'demo.mjs')], {env: {...process.env, AR_CREATE_SYNTHETIC_CONFIG: home.config}, stdio: 'inherit'});
   for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => child.kill(signal));

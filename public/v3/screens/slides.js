@@ -77,10 +77,9 @@
   return names;
  }
  /** A page that has no Carousel to show: what is the matter in one title and a quiet line, and one real way on. */
- function nonePage(root,ctx,{title,lines=[],href='#/',label='Back to Home',more=''}){
+ function nonePage(root,ctx,{title,lines=[],href='#/desk',label='Back to the Desk',more=[]}){
   root.classList.add('s3');
-  root.innerHTML='<div class="s3-none" data-s3-none><h1 tabindex="-1">'+esc(title)+'</h1>'+[].concat(lines).map(l=>'<p>'+esc(l)+'</p>').join('')
-   +'<p class="s3-none-go"><a class="ar-secondary" href="'+esc(href)+'">'+esc(label)+'</a>'+more+'</p></div>';
+  root.innerHTML=v2.ui.none({title,lines,actions:[{href,label},...more],attrs:'data-s3-none'});
   ctx.setTitle('Slides');
  }
  const NO_CAROUSEL={title:'No Carousel is open',lines:['Open a Carousel from its subject to see its slides.']};
@@ -96,7 +95,7 @@
   const subjectId=String(ctx.query?.subject||''),pieceId=ctx.params.id;
   let sel=0,gone=false,watch=null,reloadTimer=null,stand=null,out=null,slides=[],docs=[],report=null,eye=false,drawn=false;
   ctx.signal.addEventListener('abort',()=>{gone=true;watch?.disconnect();clearTimeout(reloadTimer);});
-  const subjectHref=()=>subjectId?v2.href('subject/:id',{id:subjectId},stand?.forms?.some(f=>f.key==='out:'+pieceId)?{form:'out:'+pieceId}:{}):'#/';
+  const subjectHref=()=>subjectId?v2.href('subject/:id',{id:subjectId},stand?.forms?.some(f=>f.key==='out:'+pieceId)?{form:'out:'+pieceId}:{}):'#/desk';
   const advanced=()=>v2.advanced({subject:subjectId,piece:pieceId,section:'arrange'});
   const noWay=(title,lines)=>nonePage(root,ctx,{title,lines,...(subjectId&&stand?{href:subjectHref(),label:'Back to '+(stand.title||'the subject')}:{})});
   if(!subjectId)return nonePage(root,ctx,NO_CAROUSEL);
@@ -456,7 +455,7 @@
     const acctBtn=x=>'<button type="button" data-sl="account" data-id="'+esc(x.id)+'" aria-pressed="'+(a?.id===x.id)+'">'+esc(x.name)+'</button>';
     const posts=accts.length?accts.map(acctBtn).join(''):a?.name?'<button type="button" aria-pressed="true">'+esc(a.name)+'</button>':'<span class="sl-one">No account posts this look yet</span>';
     // Back and Done return to the form and step he left: the Carousel form at The slides step (the studio is opened from there).
-        const formKey='ig:'+plan.id,back=plan.subject?v2.href('subject/:id',{id:plan.subject},{form:formKey,step:'slides'}):'#/';
+        const formKey='ig:'+plan.id,back=plan.subject?v2.href('subject/:id',{id:plan.subject},{form:formKey,step:'slides'}):'#/desk';
     return '<div class="sl-bar"><a class="sl-back" href="'+esc(back)+'" aria-label="Back to the subject">'+ic('back')+'<span>Back to the subject</span></a><h1 class="sl-t">Carousel</h1><span class="sl-n">'+fl+' slide'+(fl>1?'s':'')+(need>=0?' · slide '+(need+1)+' needs a photograph':'')+'</span><span class="sl-sp"></span>'
      +'<div class="sl-seg sl-looks" role="group" aria-label="Look">'+pills+'</div><div class="sl-seg sl-acct" role="group" aria-label="Posts to"><em>Posts to</em>'+posts+'</div>'
      +'<button type="button" data-sl="mix" title="Give each slide a different layout that suits it">Mix the layouts</button><a class="sl-done" href="'+esc(back)+'">Done</a></div>'
@@ -481,7 +480,7 @@
     return '<div class="sl-big" style="aspect-ratio:'+W+'/'+H+'"><iframe class="sl-first" title="Slide '+(sel+1)+', large" data-src="'+esc(renderSrc(sel))+'" tabindex="-1"></iframe><div class="sl-over">'+boxes+'</div></div>'
      +'<div class="sl-cap"><span class="sl-capt"><b>'+(sel+1)+' · '+esc(ROLE[fr.role]||'Inner')+'</b> · '+(t?'<b class="sl-code">'+esc(t.code||'')+'</b> '+esc(t.name):esc(fr.templateId))+'<small>'+esc(t?(t.owner?'Yours':(t.row||t.rowLetter||'')):'')+(a?.name?' · posts to '+esc(a.name):'')+'</small></span>'
      +'<button type="button" class="'+CQ+' v2-ghost sl-fav" data-sl="fav" aria-label="Mark as a favourite" title="Favourites are not built yet">☆</button><span class="sl-sp"></span>'
-     +'<button type="button" class="'+CI+' v2-ghost v2-icon-btn" data-sl="prev-layout" aria-label="Previous layout">'+ic('back')+'</button><button type="button" class="'+CI+' v2-ghost v2-icon-btn" data-sl="next-layout" aria-label="Next layout">'+ic('right')+'</button>'
+     +'<button type="button" class="'+CI+' v2-ghost v2-icon-btn" data-sl="prev-layout" aria-label="Previous layout">'+ic('back')+'</button><button type="button" class="'+CI+' v2-ghost v2-icon-btn" data-sl="next-layout" aria-label="Next layout">'+ic('chev')+'</button>'
      +'<button type="button" data-sl="make"><span aria-hidden="true">✦ </span>Make a layout</button><button type="button" data-sl="save-open" aria-expanded="'+saveOpen+'">Save as a template</button>'
      +'<button type="button" data-sl="mv" data-d="-1" class="sl-mv" '+(sel?'':'disabled')+'>Move earlier</button><button type="button" data-sl="mv" data-d="1" class="sl-mv" '+(sel<frames().length-1?'':'disabled')+'>Move later</button></div>'
      +(saveOpen?'<form class="sl-savet" data-sl-form="savet"><p>'+(human()?(code?'It will be called <b class="sl-code">'+esc(code)+'</b>, the next free code in '+esc(t.row||t.rowLetter)+'. ':'')+'It keeps the layout and anything placed on it. The words and photographs stay with this Carousel.':'An assistant\'s template goes to Adrian as a proposal. It gets its code when he accepts it.')+'</p>'
@@ -502,9 +501,9 @@
     const sw=[['suits','Suits this slide'],['all','All '+all.length],...(yours.length?[['yours','Yours · '+yours.length]]:[])];
     const body=set==='suits'?'<ul class="sl-cells">'+list.map(t=>tile(t,cur)).join('')+'</ul>'
      :set==='yours'?'<ul class="sl-cells">'+yours.map(t=>tile(t,cur)).join('')+'</ul>'
-     :groups.map(g=>'<h4>'+(g.letter?'<b>'+esc(g.letter)+'</b>':'')+esc(g.title)+'<span>'+g.items.length+'</span></h4><ul class="sl-cells">'+g.items.map(t=>tile(t,cur)).join('')+'</ul>').join('');
+     :groups.map(g=>'<h2>'+(g.letter?'<b>'+esc(g.letter)+'</b>':'')+esc(g.title)+'<span>'+g.items.length+'</span></h2><ul class="sl-cells">'+g.items.map(t=>tile(t,cur)).join('')+'</ul>').join('');
     return '<div class="sl-chips" role="group" aria-label="Which layouts">'+sw.map(([k,n])=>'<button type="button" data-sl="lset" data-id="'+k+'" aria-pressed="'+(k===set)+'">'+esc(n)+'</button>').join('')+'</div>'
-     +(props.length?'<h4>Proposed by assistants<span>'+props.length+'</span></h4><p class="sl-dim">Accept one and it gets the next free code in its row.</p><ul class="sl-cells sl-props">'+props.map(prop).join('')+'</ul>':'')
+     +(props.length?'<h2>Proposed by assistants<span>'+props.length+'</span></h2><p class="sl-dim">Accept one and it gets the next free code in its row.</p><ul class="sl-cells sl-props">'+props.map(prop).join('')+'</ul>':'')
      +body
      +'<button type="button" class="sl-new" data-sl="make"><i aria-hidden="true">✦</i><span><b>Make a new layout</b><small>Describe it, or show a post you like. It is drawn in this look.</small></span></button>';
    }
@@ -663,7 +662,7 @@
    if(!plan.layouts?.[FORMAT]){
     const adv='/document-study/index.html?instagram='+encodeURIComponent(plan.id)+(v2.actor()&&!v2.isHuman()?'&reviewActor='+encodeURIComponent(v2.actor()):'');
     nonePage(root,ctx,{title:'No slides yet',lines:[(plan.title?plan.title+'. ':'')+'No slides have been laid out for this Carousel yet. An assistant lays them out once a story is chosen.'],
-     ...(plan.subject?{href:v2.href('subject/:id',{id:plan.subject}),label:'Back to the subject'}:{}),more:'<a class="ar-quiet" href="'+esc(adv)+'">Open in Advanced'+ic('out')+'</a>'});
+     ...(plan.subject?{href:v2.href('subject/:id',{id:plan.subject}),label:'Back to the subject'}:{}),more:[{href:adv,label:'Open in Advanced',kind:'quiet',out:true}]});
     root.querySelector('[data-s3-none]').dataset.slEmpty='';return;
    }
    if('IntersectionObserver' in window)io=new IntersectionObserver(es=>{for(const en of es)seen(en);},{rootMargin:'320px 0px'});

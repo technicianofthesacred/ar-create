@@ -12,6 +12,15 @@ Reconciled 10 November 2026; installed release refreshed 13 November 2026 (versi
 
 - [ ] Finish the approved 19 November writing-opening and Magazine formatting installation through its existing publisher, then measure and verify the real article. The candidate avoids full capture validation for navigation and restores existing manuscript formatting in v3 Write and Read. See [repair evidence](docs/status/WRITING-OPENING-2026-11-19.md).
 
+## In progress: the idea board
+
+The Ideas board is AR Create's first screen, and the old Home is Desk. Adrian approved the look on 24 December 2026. What is built and what is not: [the plan of record](docs/plans/2026-12-19-idea-board.md); earlier decisions: [the handoff](design/2026-12-idea-board/HANDOFF.md) and [THINKING](THINKING.md).
+
+- [ ] After the release reaches the Mac: give the ten ideas already there their series, what they become, photos and places, add Just Leaf and Water (made) and Porcelain and Tea (posted), and retire the separate ideas document.
+- [ ] An idea opens to its own page: talk, write and record conversations there, with videos, conversations and photos he already has that fit found beside it, each with Add or Not this, or dropping in by themselves when he turns that on (his ask, 24 December 2026). Drawn; waits for Adrian's yes to the picture.
+- [ ] Show what feeds each idea on the canvas (voice notes, transcripts, clips and pieces), then the zoomed-in view and Journey. Each needs Adrian's visual approval.
+- [ ] The read-only Atelier trial in the handoff, before any knowledge folder.
+
 ## Agent work, ready to pick up
 
 Except the Magazine check, each of these runs in a fresh worktree against `npm run demo` without asking. Check the result by eye in the demo and include screenshots in the report. The Magazine check reads real records through the installed CLI: take a lease on any record you write.
@@ -25,6 +34,9 @@ Except the Magazine check, each of these runs in a fresh worktree against `npm r
 - [ ] Check the remaining Magazine command and editorial paths against the single-writer lock, using the installed CLI and exact revisions. Originals stay read-only. (C04/C06)
 - [ ] Measure transcript correction accuracy on one small example before adding an extra grading pass. (C03/C04, S02)
 - [x] Refresh the dependency audit and verify web article extraction with the patched Readability 0.6.0. Runtime, MCP SDK and UI kit reported zero production findings after the update. (C04/C06)
+
+- [ ] Bring the old tests beside the code into the suite. About a hundred `*.test.mjs` files under `public/document-study/` and `runtime/` never run, because `npm test` and CI read only `tests/*.test.mjs`. On 16 December 2026, 1,057 of their 1,074 checks passed and 16 failed in 9 files. Fix or retire each failing check, then add the files to the suite (or move them into `tests/`). See [Where things live](docs/STRUCTURE.md#tests-beside-the-code).
+- [ ] Teajia link, screen (C04/C05): show in AR Create what Claude threads kept and what was offered to Teajia, with a Check Teajia button beside Check the phone. The service, CLI and tests are built ([TEAJIA-LINK](docs/TEAJIA-LINK.md)); the screen needs Adrian's plan and visual approval.
 
 ## Needs Adrian, or its own agreed scope
 

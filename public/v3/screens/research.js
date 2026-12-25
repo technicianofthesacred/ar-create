@@ -16,7 +16,7 @@
  // there the classes are empty and every button keeps its own look.
  const coss=o=>{try{return window.coss.button(o);}catch{return '';}};
  const CP=coss({variant:'default',size:'sm'}),CB=coss({variant:'outline',size:'sm'}),CQ=coss({variant:'ghost',size:'sm'}),CI=coss({variant:'ghost',size:'icon-sm'});
- const {esc,icon,say,undo,sheet,notBuilt}=v2.ui;
+ const {esc,icon,say,undo,sheet}=v2.ui;
  const topicHref=id=>v2.href('research/topic/:id',{id}),groupHref=id=>v2.href('research/group/:id',{id});
  const VIEWS={week:'Made for you this week',saying:'Has something to read',none:'Not in a group',gone:'Let go'};
  const ORIGIN_KIND={conversation:'talk','fact-check':'check',saved:'saves',note:'note',started:'you',subject:'subject',library:'library'};
@@ -27,7 +27,7 @@
  /* Small kind icons for a source (the shell's set has none for these); drawn the same way as its own. */
  const KIND_PATH={mic:'M9 3h6v11H9zM5 11a7 7 0 0 0 14 0M12 18v3',note:'M6 3h9l4 4v14H6zM15 3v4h4M9 12h7M9 16h5',film:'M3 5h18v14H3zM10 9l5 3-5 3z',book:'M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z',photo:'M3 5h18v14H3zM8.5 10h.01M21 15l-5-5-8 9',layers:'M12 3l9 5-9 5-9-5zM3 13l9 5 9-5',play:'M7 5l12 7-12 7z'};
  const kindIcon=k=>{const t=String(k||'').toLowerCase(),n=/record|transcript|audio|voice|speech/.test(t)?'mic':/video|film/.test(t)?'film':/book|pdf|document/.test(t)?'book':/photo|image|picture/.test(t)?'photo':/subject|atlas/.test(t)?'layers':'note';return `<svg class="rs-ki" viewBox="0 0 24 24" aria-hidden="true"><path d="${KIND_PATH[n]}"/></svg>`;};
- const PLAY=`<svg class="rs-pl" viewBox="0 0 24 24" aria-hidden="true"><path d="${KIND_PATH.play}"/></svg>`;
+
  const ARROW='<svg class="v2-ic rs-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg>';
 
  /* ---------- shared: the rail, a topic row, the ask, the pickers ---------- */
@@ -141,6 +141,8 @@
   }catch(error){fail(error);}
  }
  async function fileIn(id,groupId,after){try{const t=await v2.call('research-topics.read',{id});await v2.call('research-topics.save',{id,...v2.expect(t),groupId});await after?.();}catch(error){fail(error);}}
+ /** A topic or group that is not there, or could not be read: the way back is always Research. */
+ const missing=(error,what)=>{const gone=error?.status===404||/^That is not a (topic|group) id/.test(String(error?.message||''));return v2.ui.none({title:gone?`This ${what} could not be found`:`This ${what} could not be opened`,lines:[gone?'It may have been let go, or the link is old.':error?.message||'Try again in a moment.'],actions:[{href:v2.href('research'),label:'Back to Research'}]});};
  const problem=error=>`<p class="v2-msg" data-tone="bad">${esc(error?.message||'Research could not be read.')}</p>`;
 
  /* ---------- the list: version three's own ---------- */
@@ -153,7 +155,7 @@
      where the topic comes from. Any other topic keeps its own name and its own origin line. */
  function naming(t){
   const o=t.origin||{},name=String(t.name||'Topic');
-  if(o.kind==='subject'&&o.label&&name===o.label+': research')return {name:o.label,from:'Made from this subject’s research'};
+  if(o.kind==='subject'&&o.label&&name===o.label+': research')return {name:o.label,from:''};// the header line says once where such topics come from
   return {name,from:o.say||''};
  }
  /** What a topic is waiting on, in a few words. Only something waiting for him takes the accent. */
@@ -170,15 +172,20 @@
  }
  /** A headed piece of paper holding rows: a group, "Not in a group", or one view's list. */
  function paper(title,rows,{href='',count=rows.length,opts={}}={}){
-  return `<section class="r3-item"><header class="r3-gh"><h2 class="r3-title">${href?`<a href="${esc(href)}">${esc(title)}</a>`:esc(title)}</h2><span class="r3-quiet">${count}</span>${href?`<span class="r3-grow"></span><a class="ar-quiet r3-act" href="${esc(href)}">Open the group${CHEV}</a>`:''}</header>${rows.length?`<ul class="r3-rows">${rows.map(t=>topicRow(t,opts)).join('')}</ul>`:''}</section>`;
+  // With no title (every topic, when he has no groups) the paper is the rows alone: "Not in a group" said nothing then.
+  const head=title?`<header class="r3-gh"><h2 class="r3-title">${href?`<a href="${esc(href)}">${esc(title)}</a>`:esc(title)}</h2><span class="r3-quiet">${count}</span>${href?`<span class="r3-grow"></span><a class="ar-quiet r3-act" href="${esc(href)}">Open the group${CHEV}</a>`:''}</header>`:'<h2 class="r3-sr">Your topics</h2>';
+  return `<section class="r3-item${title?'':' r3-bare'}">${head}${rows.length?`<ul class="r3-rows">${rows.map(t=>topicRow(t,opts)).join('')}</ul>`:''}</section>`;
  }
  /** The views, as plain-text tabs with their counts. "Let go" is drawn only when something was let go. */
  function tabsHTML(counts,show){
-  const all=counts?.gone||show==='gone'?[...TABS,['gone',VIEWS.gone,VIEWS.gone]]:TABS;
+  const every=counts?.gone||show==='gone'?[...TABS,['gone',VIEWS.gone,VIEWS.gone]]:TABS;
+  // A view with nothing in it is not offered (it only said 0); the one open is always drawn. One view alone needs no tabs.
+  const all=counts?every.filter(([k])=>k==='all'||k===show||counts[k]):every;
+  if(counts&&all.length<2)return '';
   return all.map(([k,label,short])=>`<a class="ar-tab r3-tab" href="${esc(viewHref(k))}" data-rs-view="${k}"${k===show?' aria-current="page"':''}>${label===short?`<span>${esc(label)}</span>`:`<span class="r3-lg">${esc(label)}</span><span class="r3-sm">${esc(short)}</span>`}${counts?` <small>${counts[k]??0}</small>`:''}</a>`).join('');
  }
  /** The Find field: one wide field and its main button. The field itself says what it does. */
- const FIND_SAYS='Find exact words in everything you have gathered';
+ const FIND_SAYS='Find exact words you have gathered';
  function findField(){
   return `<form class="r3-find" data-rs-ask role="search"><label class="h3-find r3-field">${icon('search')}<input name="q" type="search" autocomplete="off" maxlength="256" aria-label="${FIND_SAYS}" placeholder="${FIND_SAYS}"></label><button class="ar-primary" type="submit">Find</button></form><div class="r3-found" data-rs-answer aria-live="polite"></div>`;
  }
@@ -223,13 +230,13 @@
     }
     if(ctx.signal.aborted)return;
     groups=list.groups;const topics=list.topics;
-    count.textContent=plural(list.counts.all,'topic')+'. Most make themselves from what you gather, record and check.';
+    count.textContent=list.counts.all?plural(list.counts.all,'topic')+'. Most are made from your subjects’ research: what you gather, record and check.':'Topics are made from your subjects’ research: what you gather, record and check.';
     el.querySelector('[data-rs-tabs]').innerHTML=tabsHTML(list.counts,show);
     let body='';
     if(show==='all'){
      for(const g of groups)body+=paper(g.name,topics.filter(t=>t.groupId===g.id),{href:groupHref(g.id),opts:{groups}});
      const loose=topics.filter(t=>!t.groupId);
-     if(loose.length)body+=paper(VIEWS.none,loose,{opts:{groups}});
+     if(loose.length)body+=paper(groups.length?VIEWS.none:'',loose,{opts:{groups}});
      if(!topics.length)body+='<p class="r3-quiet" data-rs-empty>No topics yet.</p>';
     }else{
      const rows=show==='gone'?gone.topics:show==='week'?topics.filter(t=>t.madeForYou):show==='saying'?topics.filter(t=>t.hasSomethingToSay):topics.filter(t=>!t.groupId);
@@ -258,7 +265,7 @@
    const paint=async()=>{
     let list;
     try{[g,list]=await Promise.all([v2.call('research-topics.group',{id}),v2.call('research-topics')]);}catch(error){
-     if(!ctx.signal.aborted)el.querySelector('[data-rs-main]').innerHTML=`<header><h1>Research group</h1></header>${problem(error)}`;
+     if(!ctx.signal.aborted)el.querySelector('[data-rs-main]').innerHTML=missing(error,'group');
      return;
     }
     if(ctx.signal.aborted)return;
@@ -327,7 +334,7 @@
  ${t.note?`<p class="rs-meta">${esc(t.note)}</p>`:''}
  ${t.said.length?`<h2>What people say</h2><ul class="rs-say">${t.said.map(s=>`<li><p>${esc(s.text)}</p>${s.from==='relationships'&&(s.agree.length||s.dispute.length)?`<small>${s.agree.length?'Supported by: '+esc(s.agree.join(', ')):''}${s.agree.length&&s.dispute.length?' · ':''}${s.dispute.length?'Challenged by: '+esc(s.dispute.join(', ')):''}</small>`:''}${s.supported?`<small>Supported: ${esc(s.supported)}</small>`:''}${s.uncertain?`<small>Uncertain: ${esc(s.uncertain)}</small>`:''}</li>`).join('')}</ul>`:''}
  ${t.spoken.length?`<h2>In their words</h2><ol class="rs-talk">${t.spoken.map(s=>`<li><p class="v2-speech">“${esc(s.quote)}”</p><small>${esc([s.speaker,s.location].filter(Boolean).join(' · '))}</small></li>`).join('')}</ol>`:''}
- <section class="rs-take" data-rs-takebox>${human?'<p class="rs-label"><span class="rs-mark">Your reflection</span></p>':''}<h2>In one line, what do you take from this?</h2>
+ <section class="rs-take" data-rs-takebox><h2>In one line, what do you take from this?</h2>
   ${human?`<button type="button" class="rs-fieldbox${t.take?.text?'':' empty'}" data-rs-write aria-label="${t.take?.text?'Change your line':'Write your line'}">${esc(t.take?.text||'Not written yet. Press here to write it.')}</button>
   <form class="rs-takeform" data-rs-take hidden><label class="rs-vh" for="rs-take-text">Your line</label><textarea id="rs-take-text" name="take" rows="2" maxlength="400">${esc(t.take?.text||'')}</textarea>
    <div class="rs-row"><button type="submit" class="${CP} pri">Keep my line</button><button type="button" class="${CQ} v2-ghost" data-rs-cancel>Cancel</button></div></form>
@@ -351,21 +358,21 @@
  ${t.answers.length?`<h2>Questions asked</h2><ul class="rs-src wide">${t.answers.map(a=>`<li><span><b>${esc(a.question)}</b><small>${esc(a.keptAt?'Kept':a.status||'')}</small></span></li>`).join('')}</ul>`:''}
  ${t.usedIn.length?`<h2>Used in</h2><ul class="rs-src wide">${t.usedIn.map(u=>`<li><a href="${esc(v2.href('subject/:id',{id:u.parentStudyId}))}"><b>${esc(u.title)}</b><small>${u.status==='used'?'Subject':'Waiting for your yes'}</small></a></li>`).join('')}</ul>`:''}
  ${t.status==='let-go'?'':`<h2>About this topic</h2><div class="rs-file"><label class="rs-field inline"><span>Group</span><select data-rs-groupset><option value="">No group</option>${groups.map(g=>`<option value="${esc(g.id)}"${g.id===t.groupId?' selected':''}>${esc(g.name)}</option>`).join('')}</select></label><button type="button" data-rs-link>${icon('plus')}Use for a subject</button>${t.kind!=='subject'?'<button type="button" class="${CQ} v2-ghost" data-rs-letgo-topic>Let it go</button>':''}</div>`}
- <h2>Looking for more</h2>${notBuilt('Looking for new sources and viewpoints needs a research provider.',{advanced:{section:'research',...(t.usedIn[0]?{subject:t.usedIn[0].parentStudyId}:{})}})}
 </article>`;
  }
  v2.screen({id:'research-topic',route:'research/topic/:id',title:'Research topic',
-  render:()=>`<div class="rs-topic" data-rs-topic><div class="rs-bar"><a class="rs-back" href="${esc(v2.href('research'))}">${icon('back')}<span>Back to Research</span></a><nav class="rs-tabs" aria-label="Topic" data-rs-tabs></nav><span class="rs-sp"></span><button type="button" class="rs-listen" data-rs-listen aria-label="Listen">${PLAY}<span>Listen</span></button></div><div class="rs-topic1" data-rs-body><p class="rs-meta rs-pad">Reading the topic…</p></div></div>`,
+  render:()=>`<div class="rs-topic v3-research v3-rt" data-rs-topic><div class="rs-bar"><a class="rs-back" href="${esc(v2.href('research'))}" title="Back to Research" aria-label="Back to Research">${icon('back')}<span>Research</span></a><nav class="rs-tabs" aria-label="Topic" data-rs-tabs></nav><span class="rs-sp"></span></div><div class="rs-topic1" data-rs-body><p class="rs-meta rs-pad">Reading the topic…</p></div></div>`,
   async mount(el,ctx){
    const id=ctx.params.id,tab=['read','decide','sources'].includes(ctx.query.tab)?ctx.query.tab:'read';let t=null,groups=[];
    const paint=async()=>{
     try{const [topic,list]=await Promise.all([v2.call('research-topics.read',{id}),v2.call('research-topics.groups')]);t=topic;groups=list.groups;}catch(error){
-     if(!ctx.signal.aborted)el.querySelector('[data-rs-body]').innerHTML=`<div class="v2-page">${problem(error)}</div>`;
+     if(!ctx.signal.aborted)el.querySelector('[data-rs-body]').innerHTML=missing(error,'topic');
      return;
     }
     if(ctx.signal.aborted)return;
     ctx.setTitle(t.name);ctx.setAdvanced({section:'research',...(t.usedIn[0]?{subject:t.usedIn[0].parentStudyId}:{})});
-    const tabs=[['read','Read'],['decide',t.waitingNow.length?'Decide · '+t.waitingNow.length:'Decide'],['sources','Sources · '+t.sources.length]];
+    // Decide is a tab only while something there waits for him (or he was sent to it): an empty one only said so.
+    const tabs=[['read','Read'],...(t.waitingNow.length||tab==='decide'?[['decide',t.waitingNow.length?'Decide · '+t.waitingNow.length:'Decide']]:[]),['sources','Sources · '+t.sources.length]];
     el.querySelector('[data-rs-tabs]').innerHTML=tabs.map(([k,l])=>`<a href="${esc(v2.href('research/topic/:id',{id},k==='read'?null:{tab:k}))}"${k===tab?' aria-current="page"':''} data-rs-tab="${k}">${esc(l)}</a>`).join('');
     el.querySelector('[data-rs-body]').innerHTML=(t.status==='let-go'?'<p class="rs-gone">This topic was let go. It is not opened or suggested again.</p>':'')+(tab==='decide'?decideTab(t):tab==='sources'?sourcesTab(t,groups):readTab(t,groups));
    };
@@ -380,7 +387,6 @@
    el.addEventListener('change',e=>{const s=e.target.closest('[data-rs-groupset]');if(s)save({groupId:s.value||null});},{signal:ctx.signal});
    el.addEventListener('click',async e=>{
     if(!t)return;
-    if(e.target.closest('[data-rs-listen]')){sheet({title:'Listen',body:notBuilt('Hearing a topic read aloud.')});return;}
     if(e.target.closest('[data-rs-letgo-topic]')){e.preventDefault();return letGo(id,paint);}
     if(e.target.closest('[data-rs-write]')){const f=el.querySelector('[data-rs-take]');f.hidden=false;e.target.closest('[data-rs-write]').hidden=true;f.querySelector('textarea').focus();return;}
     if(e.target.closest('[data-rs-cancel]')){const f=el.querySelector('[data-rs-take]');f.hidden=true;el.querySelector('[data-rs-write]').hidden=false;return;}

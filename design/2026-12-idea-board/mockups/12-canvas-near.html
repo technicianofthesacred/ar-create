@@ -1,0 +1,40 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="base.css"><link rel="stylesheet" href="canvas.css"><script src="data.js"></script><style>
+.card{position:absolute;width:300px;background:var(--paper);border:1px solid var(--hair);border-radius:14px;overflow:hidden;z-index:3;box-shadow:0 8px 24px rgba(40,36,20,.08)}
+.card .ph{height:150px;position:relative}.card .b{padding:14px 16px}.card b{font:500 21px Lora,serif;display:block}.card p{font:italic 14px Lora,serif;color:var(--quiet);margin-top:2px}
+.card q{display:block;font:15px/1.45 Lora,serif;margin-top:10px;padding-left:10px;border-left:2px solid var(--tea)}
+.card .w{position:absolute;top:10px;left:10px;background:var(--paper);color:var(--accent);font-size:11.5px;font-weight:600;border-radius:999px;padding:4px 10px}
+.card.sel{box-shadow:0 0 0 2px var(--ink),0 18px 40px rgba(40,36,20,.14)}
+.tile{position:absolute;z-index:3;background:var(--paper);border:1px solid var(--hair);border-radius:10px;font-size:12px;color:var(--quiet);display:flex;gap:8px;align-items:center;padding:8px 10px;box-shadow:0 3px 10px rgba(0,0,0,.05)}
+.tile .wv{width:60px;height:20px;background:repeating-linear-gradient(90deg,var(--tea) 0 2px,transparent 2px 5px);opacity:.5}
+.tile.ph{padding:0;width:96px;height:72px;background-size:cover;border:3px solid #fff}
+.tile.clip{padding:0;width:120px;height:72px;background-size:cover;border:3px solid #fff}.tile.clip:after{content:'';margin:auto;border-left:14px solid #fff;border-top:9px solid transparent;border-bottom:9px solid transparent}
+.tile.tr{width:210px;display:block;line-height:1.4}.tile.tr b{display:block;color:var(--ink);font-size:12px;margin-bottom:3px}
+.drag{position:absolute;z-index:4;font-size:12px;color:var(--ink);background:#fff8e6;border:1px dashed var(--accent);border-radius:8px;padding:6px 10px}
+.bar{position:absolute;z-index:6;left:50%;transform:translateX(-50%);bottom:28px;background:var(--ink);color:var(--paper);border-radius:14px;padding:8px;display:flex;gap:6px;font-size:13px}.bar span{padding:8px 14px;border-radius:9px}.bar span.p{background:var(--paper);color:var(--ink);font-weight:600}
+</style></head><body><script>document.write(band())</script>
+<div class="cv" id="cv">
+<div class="tools"><div class="lens"><span class="on">Canvas</span><span>Lanes</span><span>Journey</span></div><span class="crumb">All ideas › <b>Tea</b> › around Macau tea awards</span><div class="say">Say an idea<span class="mic"></span></div></div>
+<svg class="links" width="1440" height="1000"><g fill="none" stroke-width="1.5">
+<path d="M520 420 C 600 420 640 440 760 470" stroke="#a8a291" stroke-dasharray="5 6"/>
+<path d="M370 300 C 330 230 300 210 250 190" stroke="#3f5b45" opacity=".5"/><path d="M370 300 C 420 220 470 200 520 190" stroke="#3f5b45" opacity=".5"/>
+<path d="M230 470 C 170 520 140 560 130 600" stroke="#b9b3a3"/><path d="M300 520 C 300 580 290 640 270 690" stroke="#b9b3a3"/><path d="M400 520 C 430 600 440 650 450 700" stroke="#b9b3a3"/>
+<path d="M1060 420 C 1120 380 1160 340 1190 300" stroke="#b9b3a3"/><path d="M1060 520 C 1120 580 1150 620 1180 660" stroke="#3f5b45" opacity=".5"/>
+<path d="M1050 470 C 1150 470 1200 470 1260 470" stroke="#a8a291" stroke-dasharray="5 6"/>
+</g></svg>
+<div class="card sel" style="left:220px;top:250px"><div class="ph" style="background-image:url(img/hall.jpg)"><span class="w">Waiting for you</span></div><div class="b"><b>Macau tea awards</b><p>My night at the first awards</p><q>The room went quiet when they poured the winner.</q></div></div>
+<div class="card" style="left:760px;top:330px"><div class="ph" style="background-image:url(img/social.jpg)"></div><div class="b"><b>Social or meditative tea</b><p>Gongfu versus bowl tea · Drafting</p><q>One is a conversation, the other is a silence.</q></div></div>
+<div class="tile" style="left:130px;top:160px"><span class="wv"></span>Voice note 0:42</div>
+<div class="tile" style="left:440px;top:160px"><span class="wv"></span>Voice note 3:10</div>
+<div class="tile tr" style="left:30px;top:600px"><b>Transcript, 19 Dec</b>“…and when they poured the winner the whole room went quiet, nobody moved…”</div>
+<div class="tile ph" style="left:220px;top:690px;background-image:url(img/liquor.jpg)"></div>
+<div class="tile ph" style="left:330px;top:700px;background-image:url(img/cake.jpg);transform:rotate(3deg)"></div>
+<div class="tile clip" style="left:440px;top:690px;background-image:url(img/hall.jpg)"></div>
+<span class="drag" style="left:520px;top:790px">+ 11 more photos · 2 clips</span>
+<div class="tile tr" style="left:1130px;top:220px"><b>Tea session, 12 Dec</b>“…gongfu asks you to talk, the bowl asks you to stop…”</div>
+<div class="tile ph" style="left:1150px;top:640px;background-image:url(img/leaf.jpg)"></div>
+<div class="card" style="left:1260px;top:400px;width:260px;opacity:.55"><div class="ph" style="background-image:url(img/mist.jpg);height:110px"></div><div class="b"><b>Storage and palates</b></div></div>
+<span class="drag" style="left:600px;top:400px">Linked: both are about the room</span>
+<div class="bar"><span class="p">Open Macau tea awards</span><span>Keep</span><span>Link to…</span><span>Start an article</span><span>Carousel</span></div>
+<div class="zoom"><span>+</span><span>−</span><span>Fit</span></div>
+<div class="mini"><span class="vp" style="left:30px;top:40px;width:60px;height:40px"></span><i style="left:50px;top:55px;background:var(--tea)"></i><i style="left:90px;top:60px;background:var(--tea)"></i><i style="left:150px;top:70px;background:var(--art)"></i><i style="left:120px;top:30px;background:var(--tea)"></i></div>
+</div></body></html>

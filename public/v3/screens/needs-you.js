@@ -83,7 +83,8 @@
    return `<section class="n3-ask n3-done" data-ask="${esc(a.id)}" tabindex="-1"><div class="n3-q"><p class="n3-quiet n3-state">${icon('check')}${o.done.auto?'Applied by default':'Answered'}</p>${head}<p class="n3-said">${esc(o.done.choice||o.done.text||'')}</p></div><div class="n3-a"><button type="button" class="${CB} n3-btn" data-ask-change="${esc(a.id)}"${off}>Change it</button></div></section>`;
   }
   const current=o.done?.choice;
-  const choices=isRecordingAsk(a)?'':(a.choices||[]).map(c=>`<button type="button" class="${CB} n3-btn" data-ask-id="${esc(a.id)}" data-ask-choice="${esc(c)}"${current===c?' aria-pressed="true"':''}${off}>${esc(c)}${a.default===c&&!current?'<small>default</small>':''}</button>`).join('');
+  const choices=isRecordingAsk(a)?'':(a.choices||[]).map(c=>`<button type="button" class="${CB} n3-btn" data-ask-id="${esc(a.id)}" data-ask-choice="${esc(c)}"${current===c?' aria-pressed="true"':''}${off}>${esc(task&&c==='Done'?'I have done it':c)}${a.default===c&&!current?'<small>default</small>':''}</button>`).join('');
+  // A task's "Done" is said as what it means, "I have done it", beside the main button that takes him there.
   // A task has one main button, the place it is done; a question that also has somewhere to look keeps that as an ordinary one.
   const go=links.map(({href,label},i)=>task&&i===0?`<a class="${CP} n3-pri" href="${esc(href)}">${esc(label)}</a>`:`<a class="${CB} n3-btn" href="${esc(href)}">${esc(label)}${icon('right')}</a>`).join('');
   const due=a.band==='steer'&&a.applyAt&&a.status==='open'?`<p class="n3-quiet n3-due">Takes its default ${esc(dueAt(a.applyAt))} unless you choose.</p>`:'';
@@ -109,7 +110,9 @@
   }
   const doneOf=a=>answeredHere.get(a.id)||(a.status==='defaulted'?{choice:a.resolution?.choice||a.default,auto:true}:null);
   const all=()=>order.map(id=>book.get(id)).filter(Boolean);
-  const shown=()=>all().filter(a=>!later.has(a.id)).slice(0,limit);
+  // limit counts only the asks still to answer: one he has just answered here keeps its place with "Change it", and the
+  // next one comes up under it, so Home can show one question at a time.
+  const shown=()=>{let n=0;return all().filter(a=>!later.has(a.id)&&((answeredHere.has(a.id)&&!changing.has(a.id))||n++<limit));};
   /** Still his to answer: open, not answered here, not put off. */
   const waiting=()=>all().filter(a=>a.status==='open'&&!answeredHere.has(a.id)&&!later.has(a.id));
   const steering=()=>all().filter(a=>a.status==='open'&&a.band==='steer'&&a.default&&!answeredHere.has(a.id)).length;
@@ -177,7 +180,7 @@
  /* ======================= the screen ======================= */
  v2.screen({id:'needs',title:'Needs you',route:'needs-you',
   render:()=>`<div class="v2-page v3-ny n3-page" data-needs-page>
- <a class="${CQ} n3-ghost n3-back" href="${esc(v2.href())}">${icon('back')}Home</a>
+ <a class="${CQ} n3-ghost n3-back" href="${esc(v2.href('desk'))}">${icon('back')}Desk</a>
  <div class="n3-head"><i class="n3-dot" data-needs-dot aria-hidden="true" hidden></i><h1 class="n3-title" tabindex="-1">Needs you</h1><span class="n3-quiet" data-needs-count></span></div>
  <div data-needs-fail hidden></div>
  <div data-needs-list><p class="n3-quiet" role="status">Reading what needs you…</p></div>
@@ -195,7 +198,7 @@
     root.querySelector('[data-needs-dot]').hidden=!n;
     fail.hidden=!failed;
     fail.innerHTML=failed?`<div class="n3-empty"><p role="status">The list could not be read.</p><button type="button" class="${CB} n3-btn" data-ask-retry>Try again</button></div>`:'';
-    if(!any&&!failed&&read)slot.innerHTML=`<div class="n3-empty"><p>Nothing needs you.</p><a class="${CB} n3-btn" href="${esc(v2.href())}">Back to Home</a></div>`;
+    if(!any&&!failed&&read)slot.innerHTML=`<div class="n3-empty"><p>Nothing needs you.</p><a class="${CB} n3-btn" href="${esc(v2.href('desk'))}">Back to the Desk</a></div>`;
     const carrying=[carryingOn(leases),steer?`${plural(steer,'question')} will take ${steer===1?'its':'their'} default unless you choose.`:''].filter(Boolean).join(' ');
     // Nothing changes until he answers, unless one of them has a default with a time on it: then the line above says so.
     const yours=!any?'':human?`<p class="n3-quiet">Only you answer these.${steer?'':' Nothing changes until you do.'}</p>`:`<p class="n3-quiet n3-reason">${REASON}</p>`;

@@ -1,0 +1,25 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="base.css"><script src="data.js"></script><style>
+main{padding:36px 64px}
+.top{display:flex;align-items:center;gap:16px;margin-bottom:26px;color:var(--quiet);font-size:14px}.top .say{margin-left:auto;width:440px}
+.focus{display:grid;grid-template-columns:1.15fr 1fr;gap:44px;background:var(--paper);border:1px solid var(--hair);border-radius:18px;padding:36px;box-shadow:0 20px 50px rgba(40,36,20,.07)}
+.photos{display:grid;grid-template-columns:2fr 1fr;grid-template-rows:1fr 1fr;gap:10px;height:440px}.photos div{border-radius:10px;background-size:cover}.photos div:first-child{grid-row:span 2}
+.k{font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--tea);font-weight:600;display:flex;gap:10px;align-items:center}
+h1{font:500 48px/1.05 Lora,serif;margin:12px 0 6px}.ang{font:italic 20px Lora,serif;color:var(--quiet)}
+.said{border-left:3px solid var(--tea);padding:6px 0 6px 18px;margin:22px 0;font:19px/1.5 Lora,serif}.said small{display:block;font:12.5px 'Plus Jakarta Sans';color:var(--faint);margin-top:6px}
+.lk{display:flex;gap:10px;flex-wrap:wrap}.lk span{font-size:12.5px;border:1px solid var(--hair);border-radius:8px;padding:6px 10px;background:#faf8f2}
+.make{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:24px}.make span{border:1px solid var(--edge);border-radius:12px;padding:14px;font-size:13.5px;display:grid;gap:4px}.make span b{font:500 16px Lora,serif}.make span.p{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.dec{display:flex;gap:12px;margin-top:22px;align-items:center;font-size:13px;color:var(--quiet)}.dec .pill{height:38px;padding:0 18px;font-size:14px}
+.shelf{margin-top:34px}.shelf h2{font:600 13px 'Plus Jakarta Sans';letter-spacing:.1em;text-transform:uppercase;color:var(--quiet);margin-bottom:14px;display:flex;justify-content:space-between}
+.sp{display:flex;gap:12px}.s{flex:1;height:150px;border-radius:10px;background-size:cover;position:relative;overflow:hidden;display:flex;align-items:flex-end;padding:12px;color:#fff}
+.s:before{content:'';position:absolute;inset:0;background:linear-gradient(transparent 30%,rgba(0,0,0,.65))}.s b{position:relative;font:500 15px/1.2 Lora,serif}
+.s i{position:absolute;top:10px;left:10px;width:9px;height:9px;border-radius:50%;background:#e3b66e;box-shadow:0 0 0 2px #fff}
+</style></head><body><script>document.write(band())</script><main>
+<div class="top"><span>1 of 10</span><span>·</span><span>Three are waiting for you. This one looks ready.</span><div class="say">Say an idea<span class="mic"></span></div></div>
+<div class="focus"><div class="photos"><div style="background-image:url(img/hall.jpg)"></div><div style="background-image:url(img/liquor.jpg)"></div><div style="background-image:url(img/social.jpg)"></div></div>
+<div><span class="k"><i class="dot" style="background:var(--tea)"></i>Tea · waiting for you</span><h1>Macau tea awards</h1><p class="ang">My night at the first awards</p>
+<p class="said">The room went quiet when they poured the winner.<small>Your voice note, 19 Dec, at 0:42 · open the transcript</small></p>
+<div class="lk"><span>2 voice notes</span><span>14 photos</span><span>3 clips</span><span>Linked: Social or meditative tea</span></div>
+<div class="make"><span class="p"><b>Article</b>for Teajia</span><span><b>Carousel</b>8 slides</span><span><b>Video</b>from your clips</span><span><b>Art piece</b></span></div>
+<div class="dec"><span class="pill on">Keep it</span><span class="pill">Not now</span><span class="pill">Let it go</span><span style="margin-left:auto">Or just say what you think</span></div></div></div>
+<div class="shelf"><h2><span>The rest of your ideas</span><span>Tea 8 · Art 1</span></h2><div class="sp" id="sp"></div></div>
+</main><script>document.getElementById('sp').innerHTML=IDEAS.slice(1).map(i=>`<div class="s" style="background-image:${img(i.img)}">${i.wait?'<i></i>':''}<b>${i.series?i.part+'. ':''}${i.t}</b></div>`).join('');</script></body></html>

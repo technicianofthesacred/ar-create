@@ -2,7 +2,10 @@
 .v3-home .h3-start{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s2);min-width:0}
 .v3-home .h3-start[hidden],.v3-home .h3-start [hidden]{display:none}
 .v3-home .h3-start p{margin:0}
-.v3-home .h3-start-bar{display:flex;align-items:center;flex-wrap:wrap;gap:var(--s2) var(--s4);padding:var(--s3) var(--s4);border:1px dashed var(--edge-strong);border-radius:var(--r-surface,8px);min-width:0}
+/* At rest the way to start is one quiet line (what to do, then Choose files and Check the phone), not a dashed box; while
+   files are dragged over the page it becomes the place to let go, with the accent edge. */
+.v3-home .h3-start-bar{display:flex;align-items:center;flex-wrap:wrap;gap:var(--s2) var(--s4);padding:0;border:1px solid transparent;border-radius:var(--r-surface,8px);min-width:0;margin-top:calc(-1 * var(--s3))}
+.v3-home .h3-start-bar.over{padding:var(--s3) var(--s4)}
 .v3-home .h3-start-bar.over{border-style:solid;border-color:var(--edge-accent);background:color-mix(in srgb,var(--edge-accent) 12%,transparent)}
 .v3-home .h3-start-bar>p{flex:1 1 260px;min-width:0;color:var(--fg-muted)}
 .v3-home .h3-start-bar.over>p{color:var(--fg-main)}

@@ -32,7 +32,7 @@
  }
  /** What the card of the step that needs him says: its name, one or two sentences, and what the one button does. */
  function card(step,form,o={}){
-  const note=String(step.note||''),n=parseInt(note,10)||0,title=step.name;
+  const note=String(step.note||''),n=parseInt(note,10)||0,title=api.title(step);
   switch(step.id){
    case 'transcript':return {title,body:(n===1?'One word was':count(n,'word')+' were')+' hard to hear. Listen, and say what was said.',go:'Hear '+(n===1?'the word':'the words')};
    case 'dish':return {title,body:(/possible dish/.test(note)?up(note)+(n===1?' is':' are')+' on the board. ':'')+'Say in one sentence what this is really about.',go:'Name the dish'};
@@ -55,6 +55,22 @@
  const PHRASE={transcript:'the transcript',facts:'the facts',dish:'naming the dish',form:'the piece itself',words:'the words',photos:'the photographs',check:'the check',story:'the story',slides:'the slides',posttext:'the post text',publish:'saying it is out'};
  /** A step's name inside a sentence. */
  const phrase=step=>step.id==='yes'?(/^(Your|Their) yes$/.test(step.name)?low(step.name):step.name):step.id==='words'&&/slides/.test(step.name)?low(step.name):PHRASE[step.id]||low(step.name);
+ const LABEL={transcript:'The transcript',facts:'The facts',dish:'Name the dish',form:'What it will be',words:'The words',photos:'Photographs',check:'Check',story:'The story',slides:'The slides',posttext:'The post text',publish:'Publishing'};
+ /** A step's name on a button of its own, in the two lines under the cards ("Then", "In Advanced"). */
+ const label=step=>step.id==='yes'||step.id==='words'&&/slides/.test(step.name||'')?step.name:LABEL[step.id]||step.name;
+ /** A step's name as a heading. A form's name is written as the app writes it everywhere else: the Article. */
+ const title=step=>String(step.name||'').replace(/\bin the article$/,'in the Article');
+ /** What an opened step says of itself, in one sentence under its name. '' where the step's own tool says it.
+     `o.place`: the photographs can be chosen on this page. */
+ function about(step,form,o={}){
+  switch(step.id){
+   case 'photos':return !o.place?'':form?.kind==='article'?'Choose the photographs that go in the Article. You place them among the words next.':'Choose the photographs that go in this piece.';
+   case 'dish':return 'Say in one sentence what this is really about.';
+   case 'yes':return 'Two questions before it goes out: are you comfortable sharing it, and is it accurate?';
+   case 'transcript':return step.state==='flag'?'Some words were hard to hear. Listen, and say what was said.':'';
+  }
+  return '';
+ }
  /** The three weights. `o.held`: something else needs him first, so no step is offered as the one. */
  function weigh(steps=[],form=null,o={}){
   if(form?.out)return {now:null,done:steps.filter(s=>s.id!=='have'&&s.state==='done'),later:[],away:[]};
@@ -62,7 +78,7 @@
   return {now,done:rest.filter(s=>s.state==='done'),later:rest.filter(s=>s.state!=='done'&&(here(s,form,o)||s.state==='wait'&&['story','slides','posttext'].includes(s.id)&&form?.kind==='instagram')),
    away:rest.filter(s=>s.state!=='done'&&!here(s,form,o)&&!(s.state==='wait'&&['story','slides','posttext'].includes(s.id)&&form?.kind==='instagram'))};
  }
- const api=Object.freeze({here,choose,card,result,phrase,weigh});
+ const api=Object.freeze({here,choose,card,result,phrase,label,title,about,weigh});
  root.ArSubjectSteps=api;
  if(typeof module==='object'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

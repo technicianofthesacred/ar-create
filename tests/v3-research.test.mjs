@@ -81,10 +81,10 @@ test('the list: a title and one quiet line, one Find field that says what it doe
  const {doc}=await page('#/research');
  const root=doc.querySelector('.v3-research');assert.ok(root);
  assert.equal(root.querySelector('h1').textContent,'Research');
- assert.equal(root.querySelector('[data-rs-count]').textContent,'4 topics. Most make themselves from what you gather, record and check.');
+ assert.equal(root.querySelector('[data-rs-count]').textContent,'4 topics. Most are made from your subjects\u2019 research: what you gather, record and check.');
  assert.match(root.querySelector('[data-rs-new]').textContent,/New topic/);assert.ok(root.querySelector('[data-rs-new]').classList.contains('ar-secondary'),'an ordinary button');
  const input=root.querySelector('[data-rs-ask] [name=q]');
- assert.equal(input.getAttribute('placeholder'),'Find exact words in everything you have gathered');
+ assert.equal(input.getAttribute('placeholder'),'Find exact words you have gathered');
  assert.equal(root.querySelectorAll('[data-rs-ask]').length,1,'one search');
  assert.ok(root.querySelector('[data-rs-ask] button[type=submit].ar-primary'),'its main button');
  assert.doesNotMatch(root.textContent,/not built|AI provider|Answers in sentences/,'the sentence about what is not built is gone');
@@ -111,7 +111,7 @@ test('a row says the name once, then where it comes from, then an arrow',async()
  const {doc}=await page('#/research');
  const row=doc.querySelector('[data-rs-topicrow="p-3333"]');
  assert.equal(row.querySelector('.r3-name').textContent,'An invented garden');
- assert.equal(row.querySelector('.r3-from').textContent,'Made from this subject\u2019s research');
+ assert.equal(row.querySelector('.r3-from').textContent,'','where it comes from is said once, in the line under the title');
  assert.equal((row.textContent.match(/An invented garden/g)||[]).length,1,'the subject\'s name once');
  assert.ok(row.querySelector('a.r3-open[href="#/research/topic/p-3333"] svg.r3-chev'),'the whole row opens the topic');
  const own=doc.querySelector('[data-rs-topicrow="p-1111"]');

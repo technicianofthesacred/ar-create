@@ -83,6 +83,8 @@ export function createMediaUsage({outputs,library,articleSpec,carouselTemplates,
   const usageHash=hash({scope:g,physical:base.photoScope,expectedOutput:base.expectedOutput,outputs:rows});
   return {schema:SCHEMA,scope:{...g,...base.photoScope},expectedOutput:clone(base.expectedOutput),selectedOutputId:input.selectedOutputId??null,usageHash,coverage:{complete,status:unavailable?'unavailable':complete?'complete':'partial',outputs:rows},sources:sourceViews.map(s=>{const used=all.filter(o=>o.sourceId===s.sourceId);return {...s,usageState:used.length?'used':unavailable?'unknown':complete?'unused':'unused-in-supported-outputs',occurrences:used};}),videoUsage:{status:'unsupported',reason:'The maintained Article/Carousel owners have no saved video occurrence or trim contract.'}};
  }
+ // A piece whose saved record fails its own proof throws a plain Error with no status. It is that piece that is unavailable, not every photograph; a code fault (TypeError and the like) still throws.
+ const unreadable=error=>error.status===undefined?error.constructor===Error:[400,403,404,409,503].includes(error.status);
  async function readGlobal(input){
   fields(input,['sourceIds']);if(!Array.isArray(input.sourceIds)||input.sourceIds.length>200||input.sourceIds.some(x=>!id(x))||new Set(input.sourceIds).size!==input.sourceIds.length)fail('Unique bounded source IDs required.',400);
   if(typeof listScopes!=='function')fail('Saved piece scope enumeration is unavailable.',503);
@@ -90,7 +92,7 @@ export function createMediaUsage({outputs,library,articleSpec,carouselTemplates,
   const normalized=scopes.map(s=>({parentStudyId:s.parentStudyId,rootBindingId:s.rootBindingId}));
   if(normalized.some(s=>!id(s.parentStudyId)||!UUID.test(s.rootBindingId||'')))fail('Saved piece scope identity is unavailable.');
   const unique=[...new Map(normalized.map(s=>[stable(s),s])).values()].sort((a,b)=>stable(a).localeCompare(stable(b))),views=[],roots=[];
-  for(const scope of unique){try{const v=await read({...scope,sourceIds:input.sourceIds});views.push(v);roots.push({scope,status:v.coverage.status,usageHash:v.usageHash});}catch(error){if(![400,403,404,409,503].includes(error.status))throw error;roots.push({scope,status:'unavailable'});}}
+  for(const scope of unique){try{const v=await read({...scope,sourceIds:input.sourceIds});views.push(v);roots.push({scope,status:v.coverage.status,usageHash:v.usageHash});}catch(error){if(!unreadable(error))throw error;roots.push({scope,status:'unavailable'});}}
   for(const view of views){const fresh=await read({parentStudyId:view.scope.parentStudyId,rootBindingId:view.scope.rootBindingId,sourceIds:input.sourceIds});if(fresh.usageHash!==view.usageHash||!same(fresh.sources,view.sources))fail('Saved placements changed during global usage read.');}
   const current=await listScopes(),now=[...new Map(current.map(s=>{const g={parentStudyId:s.parentStudyId,rootBindingId:s.rootBindingId};return [stable(g),g];})).values()].sort((a,b)=>stable(a).localeCompare(stable(b)));
   if(!same(unique,now))fail('Saved piece scope catalog changed during usage read.');

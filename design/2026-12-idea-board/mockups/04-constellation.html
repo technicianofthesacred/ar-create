@@ -1,0 +1,35 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="base.css"><script src="data.js"></script><style>
+body{background:#121310;color:#e7e1d3}.mock{color:#6d6a5f}
+.map{position:relative;height:1000px;background:radial-gradient(circle at 50% 50%,#1d211b,#101110 70%)}
+svg{position:absolute;inset:0}
+.n{position:absolute;transform:translate(-50%,-50%);text-align:center;width:180px}
+.n .o{width:var(--s);height:var(--s);border-radius:50%;margin:0 auto 10px;background-size:cover;box-shadow:0 0 0 3px var(--c),0 0 40px rgba(0,0,0,.6)}
+.n b{font:500 17px Lora,serif;display:block;color:#f1ebdd}.n small{font-size:12px;color:#9e988a}
+.sat{position:absolute;transform:translate(-50%,-50%);font-size:11.5px;color:#c6bfae;background:#22251f;border:1px solid #34382f;border-radius:999px;padding:4px 10px;white-space:nowrap}
+.sat.ph{width:42px;height:42px;border-radius:8px;padding:0;border:1px solid #444}
+.hd{position:absolute;left:48px;top:36px;z-index:2}.hd h1{font:500 34px Lora,serif}.hd p{color:#9e988a;margin-top:6px;max-width:420px}
+.hd .say{width:420px;margin-top:18px;background:#1c1e19;border-color:#33372e;color:#7f7a6c}.hd .say .mic{background:#e7e1d3}.hd .say .mic:after{border-color:#121310}
+.legend{position:absolute;right:40px;top:40px;display:grid;gap:8px;font-size:12.5px;color:#a7a191}
+.legend span{display:flex;gap:8px;align-items:center}
+.side{position:absolute;right:40px;top:210px;width:330px;background:#1b1d18;border:1px solid #33372e;border-radius:14px;padding:18px}
+.side .ph{height:130px;border-radius:8px}.side b{font:500 22px Lora,serif;display:block;margin:12px 0 4px}.side q{quotes:'“' '”';font:italic 15px/1.45 Lora,serif;color:#d8d0bf;display:block;margin:10px 0}
+.side .bt{display:flex;gap:8px;margin-top:12px}.side .bt span{font-size:12px;border:1px solid #4a4e43;border-radius:999px;padding:5px 11px}
+</style></head><body><script>document.write(band(1))</script>
+<div class="map" id="m"><svg id="s" width="1440" height="1000"></svg>
+<div class="hd"><h1>Constellation</h1><p>Every idea with the voice notes, photographs and clips that feed it. Lines show where ideas touch.</p><div class="say">Say an idea<span class="mic"></span></div></div>
+<div class="legend"><span><i class="dot" style="background:#7fa07f"></i>Tea</span><span><i class="dot" style="background:#d39a45"></i>Art</span><span><i class="dot" style="background:#e7e1d3"></i>Voice note</span><span><i class="dot" style="background:#777"></i>Photo or clip</span></div>
+<div class="side"><div class="ph" style="background-image:url(img/hall.jpg)"></div><b>Macau tea awards</b><small style="color:#9e988a">2 voice notes · 14 photos · 3 clips · waiting for you</small><q>The room went quiet when they poured the winner.</q><div class="bt"><span>Keep</span><span>Start an article</span><span>Make a carousel</span></div></div>
+</div><script>
+const pos=[[480,430,96],[300,640,70],[660,700,80],[760,270,70],[880,360,60],[930,480,60],[860,590,60],[760,880,74],[400,860,70],[1180,800,84]];
+const m=document.getElementById('m'),s=document.getElementById('s');let lines='';
+const link=(a,b,c='#3b4036',w=1.2,d='')=>{lines+=`<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="${c}" stroke-width="${w}" ${d}/>`};
+[[3,4],[4,5],[5,6]].forEach(([a,b])=>link(pos[a],pos[b],'#7fa07f',2));
+[[0,2],[2,1],[7,4],[8,1],[0,3],[9,7]].forEach(([a,b])=>link(pos[a],pos[b],'#4a5044',1.2,'stroke-dasharray="4 5"'));
+IDEAS.forEach((i,k)=>{const [x,y,r]=pos[k];const c=i.s=='tea'?'#7fa07f':'#d39a45';
+ m.insertAdjacentHTML('beforeend',`<div class="n" style="left:${x}px;top:${y+20}px;--s:${r}px;--c:${c}"><div class="o" style="background-image:${img(i.img)}"></div><b>${i.series?i.part+'. ':''}${i.t}</b><small>${i.wait?'waiting for you · ':''}${i.st}</small></div>`);
+ if(k==0){[[-150,-90,'Voice note 0:42'],[150,-110,'Voice note 3:10']].forEach(([dx,dy,t])=>{link([x,y],[x+dx,y+dy],'#6e6a5e',1);m.insertAdjacentHTML('beforeend',`<span class="sat" style="left:${x+dx}px;top:${y+dy}px">${t}</span>`)});
+  [[-170,40,'hall'],[-120,120,'liquor'],[170,30,'social']].forEach(([dx,dy,p])=>{link([x,y],[x+dx,y+dy],'#4e4b44',1);m.insertAdjacentHTML('beforeend',`<span class="sat ph" style="left:${x+dx}px;top:${y+dy}px;background-image:url(img/${p}.jpg);background-size:cover"></span>`)});}
+ if(k==9){[[-40,-110,'Voice note 1:55'],[140,-90,'Sketchbook, 7 pages']].forEach(([dx,dy,t])=>{link([x,y],[x+dx,y+dy],'#6e6a5e',1);m.insertAdjacentHTML('beforeend',`<span class="sat" style="left:${x+dx}px;top:${y+dy}px">${t}</span>`)});}
+});
+s.innerHTML=lines;
+</script></body></html>

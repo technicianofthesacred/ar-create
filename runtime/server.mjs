@@ -1,3 +1,5 @@
+import {createHash} from 'node:crypto';
+import {gzipSync} from 'node:zlib';
 import {sharedSimmerServices} from './services/simmer-board.mjs';
 import {sharedInstagramStudio} from './services/instagram-studio.mjs';
 import {sharedNeedsYou} from './services/needs-you.mjs';
@@ -186,6 +188,24 @@ function checkWrite(request, server) {
   checkWriteOrigin(request, server);
   requireWriteActor();
 }
+// The app's own files are sent with a validator and, for text, compressed. Cache-Control stays no-cache, so the browser
+// still asks every time and a release is seen at once; a file that did not change costs a 304 with no body instead of
+// the whole file again. Compressed copies are kept by content hash, so each file is compressed once per release.
+const gzipped=new Map();
+function sendStatic(request,response,file){
+  const etag='"'+createHash('sha1').update(file.contents).digest('base64url')+'"';
+  const headers={'Content-Type':file.type,'Cache-Control':'no-cache','ETag':etag,'Vary':'Accept-Encoding'};
+  if(String(request.headers['if-none-match']||'').split(',').some(tag=>tag.trim()===etag)){response.writeHead(304,headers);return response.end();}
+  let body=file.contents;
+  if(/^(text\/|application\/(json|javascript))/.test(file.type)&&body.length>1024&&/\bgzip\b/.test(String(request.headers['accept-encoding']||''))){
+    let packed=gzipped.get(etag);
+    if(!packed){packed=gzipSync(body,{level:6});if(gzipped.size>400)gzipped.clear();gzipped.set(etag,packed);}
+    body=packed;headers['Content-Encoding']='gzip';
+  }
+  headers['Content-Length']=body.length;
+  response.writeHead(200,headers);
+  response.end(request.method==='HEAD'?undefined:body);
+}
 async function staticFile(publicDir, pathname) {
   const segments = pathname.split('/').filter(Boolean);
   if (pathname.includes('\\') || pathname.includes('\0') || segments.some(segment => segment.startsWith('.'))) {
@@ -228,7 +248,7 @@ export async function loadTranscriptionRuntime(dataDir) {
 }
 
 /** Await createServer(), then server.listen(port, '127.0.0.1'). No external services. */
-export async function createServer({ dataDir = path.join(root, 'data'), i64osDirections, voiceHome, publicDir = path.join(root, 'public'), connections, connectionsEditable = true, extraction = null, transcriptionRuntime, ingestionOptions = null, magazineRoots, execution = createWorkspaceExecution(), nativeAIExecution, sharedArticles = false, publicationFault, articleMakeSkillRoot, studyOriginalRoots=null, studyRelocation=null, researchEnabled=true, localAtlasExportDir=null, transcriptLibrary=null, materialHostActions=null, importedSourceFactory=null, packageView=null, magazineVault: magazineVaultOptions, magazineCheckReceipts=false, release=null, retainedCarouselState, browserCarouselOrigins = [], phonePickup = null, activityFault, journalBeforeAppend } = {}) {
+export async function createServer({ dataDir = path.join(root, 'data'), i64osDirections, voiceHome, publicDir = path.join(root, 'public'), connections, connectionsEditable = true, extraction = null, transcriptionRuntime, ingestionOptions = null, magazineRoots, execution = createWorkspaceExecution(), nativeAIExecution, sharedArticles = false, publicationFault, articleMakeSkillRoot, studyOriginalRoots=null, studyRelocation=null, researchEnabled=true, localAtlasExportDir=null, transcriptLibrary=null, materialHostActions=null, importedSourceFactory=null, packageView=null, magazineVault: magazineVaultOptions, magazineCheckReceipts=false, release=null, retainedCarouselState, browserCarouselOrigins = [], phonePickup = null, teajiaLink = null, activityFault, journalBeforeAppend } = {}) {
   if(typeof magazineCheckReceipts!=='boolean')throw new TypeError('Magazine check receipt permission must be an explicit boolean.');
   // Host-selected read capability only. No request can choose a source path or
   // establish an association between an original and the current manuscript.
@@ -501,13 +521,19 @@ export async function createServer({ dataDir = path.join(root, 'data'), i64osDir
       if(await (await import('./services/words-http.mjs')).handleWords(request,response,{dataDir,events,recordings,checkWrite:()=>checkWrite(request,server)}))return;
       if(await (await import('./services/transcript-check-http.mjs')).handleTranscriptCheck(request,response,{dataDir,recordings,events,checkWrite:()=>checkWrite(request,server)}))return;
       if(await (await import('./services/phone-pickup-http.mjs')).handlePhonePickup(request,response,{dataDir,events,recordings,library,origin:()=>server.listening?'http://127.0.0.1:'+server.address().port:null,checkWrite:()=>checkWrite(request,server)}))return;
+      // What Research and the idea board read through: one shared instance, so both doors see the same records.
+      const researchServices=()=>({library,inquiries:inquiryInterface,drafts:studyDrafts,bindings:studyBindings,membership:projectMembership,researchAnswers,findings:studyDerivedFindings,consent:consentDesk,atlas:localAtlas,events});
+      if(await (await import('./services/teajia-link-http.mjs')).handleTeajiaLink(request,response,{dataDir,events,library,checkWrite:()=>checkWrite(request,server),options:teajiaLink||{},
+        ideas:async(kept,words)=>(await import('./services/idea-board-http.mjs')).sharedIdeaBoard({dataDir,services:researchServices()}).pickUp({kept,words})}))return;
       if(await handleStanding(request,response,subjectStanding))return;
       if(await handleAgentGuide(request,response,subjectStanding))return;
       if(await (await import('./services/subject-places.mjs')).handleSubjectPlaces(request,response,{dataDir,checkWrite:()=>checkWrite(request,server)}))return;
       if(await (await import('./services/subject-lines.mjs')).handleSubjectLines(request,response,{dataDir,recordings,events,checkWrite:()=>checkWrite(request,server)}))return;
+      if(await (await import('./services/story-page.mjs')).handleStoryPage(request,response,{dataDir,recordings,events,checkWrite:()=>checkWrite(request,server)}))return;
       if(await handleSubjectOut(request,response,{out:subjectOut,checkWrite:()=>checkWrite(request,server)}))return;
       if(await (await import('./services/subject-facts.mjs')).handleSubjectFacts(request,response,{dataDir,quotes:studyQuoteLinks,library,atlas:localAtlas,execution:nativeAIExecution??execution,events,checkWrite:()=>checkWrite(request,server)}))return;
-      if(await (await import('./services/research-topics-http.mjs')).handleResearchTopics(request,response,{dataDir,library,inquiries:inquiryInterface,drafts:studyDrafts,bindings:studyBindings,membership:projectMembership,researchAnswers,findings:studyDerivedFindings,consent:consentDesk,atlas:localAtlas,events,checkWrite:()=>checkWrite(request,server)}))return;
+      if(await (await import('./services/research-topics-http.mjs')).handleResearchTopics(request,response,{dataDir,...researchServices(),checkWrite:()=>checkWrite(request,server)}))return;
+      if(await (await import('./services/idea-board-http.mjs')).handleIdeaBoard(request,response,{dataDir,...researchServices(),checkWrite:()=>checkWrite(request,server)}))return;
       if(await (await import('./services/simmer-board.mjs')).handleSimmer(request,response,{dataDir,library,concepts:conceptWork,leases}))return;
       if(await (await import('./services/looks.mjs')).handleLooks(request,response,{dataDir,checkWrite:()=>checkWrite(request,server)}))return;
       if(await (await import('./services/accounts.mjs')).handleAccounts(request,response,{dataDir,checkWrite:()=>checkWrite(request,server)}))return;
@@ -817,8 +843,7 @@ export async function createServer({ dataDir = path.join(root, 'data'), i64osDir
       // (/document-study/index.html and its deep links) is served exactly as before. The query is kept.
       if(pathname==='/'||pathname==='/v3'||pathname==='/v2'){const search=new URL(request.url||'/','http://local.invalid').search;response.writeHead(302,{Location:(pathname==='/v2'?'/v2/index.html':'/v3/index.html')+search,'Cache-Control':'no-cache'});return response.end();}
       let file;try{file=await staticFile(path.resolve(publicDir),pathname);}catch(error){if((error.status!==404&&error.code!=='ENOENT')||!/^\/(assets|ig-assets)\//.test(pathname))throw error;file=await staticFile(path.join(root,'public'),pathname);}
-      response.writeHead(200, { 'Content-Type': file.type, 'Content-Length': file.contents.length, 'Cache-Control': 'no-cache' });
-      response.end(request.method === 'HEAD' ? undefined : file.contents);
+      sendStatic(request,response,file);
   }
   activityHealth=await activity.reconcile();
   const server = http.createServer(async (request, response) => {
@@ -867,6 +892,7 @@ export async function createServer({ dataDir = path.join(root, 'data'), i64osDir
     const pickupHttp=await import('./services/phone-pickup-http.mjs');
     const pickup=pickupHttp.pickupFor({dataDir,events,recordings,library,origin:()=>server.listening?'http://127.0.0.1:'+server.address().port:null,options:phonePickup||{}});
     server.on('close',()=>pickupHttp.stopPickup(dataDir));
+    server.on('close',()=>{import('./services/teajia-link-http.mjs').then(m=>m.forgetLink(dataDir),()=>{});});
     if(phonePickup?.checkOnStart===true)server.on('listening',()=>{const timer=setTimeout(()=>{pickup.checkOnStart().catch(()=>{});},5_000);server.on('close',()=>clearTimeout(timer));});
   }
   const close=server.close;

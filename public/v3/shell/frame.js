@@ -26,9 +26,9 @@
   const s=String(q);return WORKSPACE+(s?'?'+s:'');
  }
  /** The same place in version two: both fronts share the routes, so the subject, the piece and the section (write, read,
-     check, slides...) carry as they are. Version two still shows its Needs you list on Home, and the slides of a Carousel
+     check, slides...) carry as they are. Version two has no Ideas, and the Desk is its Home with its Needs you list on it; the slides of a Carousel
      page (carousel/:id, which is only here) in its slide studio. */
- function versionTwo(){const here=String(root.location.hash||'').replace(/^#\/carousel\//,'#/slides/');return VERSION_TWO+actorQuery()+(here&&here!=='#'&&here!=='#/'&&active?.screen.route!=='needs-you'?here:'');}
+ function versionTwo(){const here=String(root.location.hash||'').replace(/^#\/carousel\//,'#/slides/');return VERSION_TWO+actorQuery()+(here&&here!=='#'&&!(active&&['','desk','needs-you'].includes(active.screen.route))?here:'');}
 
  // Every hand-off to the existing workspace names the address he is leaving, so its way back returns there (the
  // workspace reads ?v2from=; both fronts share the routes). Added as the link is followed, never to advanced(). The
@@ -71,7 +71,7 @@
  // ---------- the screen registry and the router (the same rules as version two's) ----------
  const screens=[];let started=false,active=null,firstPaint=true;
  const compile=route=>{const parts=String(route||'').replace(/^#?\/?/,'').replace(/\/$/,'').split('/').filter(Boolean);return {parts,keys:parts.filter(p=>p.startsWith(':')).map(p=>p.slice(1))};};
- /** Register a screen. route: '' for Home, 'looks', 'subject/:id', 'research/topic/:id'. A second file that claims an
+ /** Register a screen. route: '' for Ideas, 'desk', 'looks', 'subject/:id', 'research/topic/:id'. A second file that claims an
      id or a route already taken is refused, so one address is always one screen. */
  function screen(def){
   if(!def||typeof def.id!=='string'||!def.id||typeof def.render!=='function')throw new Error('A screen needs an id and a render function.');
@@ -84,7 +84,8 @@
  function parse(hash=root.location.hash){
   const raw=String(hash||'').replace(/^#\/?/,'');const [path,search='']=raw.split('?');
   let parts;try{parts=path.split('/').filter(Boolean).map(decodeURIComponent);}catch{parts=[];}
-  if(parts.length===1&&parts[0]==='home')parts=[];
+  // An address saved before Ideas was the first screen, or version two's: Home is the Desk now.
+  if(parts.length===1&&parts[0]==='home')parts=['desk'];
   return {parts,query:Object.fromEntries(new URLSearchParams(search))};
  }
  function match(parts){
@@ -111,7 +112,7 @@
   if(!screens.length)return;
   const {parts,query}=parse(),found=match(parts);
   if(found)return show(found.screen,found.params,query,parts);
-  // An unknown route goes Home; replacing the address fires hashchange, which routes again.
+  // An unknown route goes to Ideas; replacing the address fires hashchange, which routes again.
   if(root.location.hash!=='#/'){root.location.replace('#/');return;}
   const home=match([]);if(home)return show(home.screen,home.params,query,[]);
  }
@@ -144,10 +145,10 @@
  function frameMarkup(){
   return `<a class="v3-skip" href="#v2-main" data-v2-skip>Skip to the work</a>
 <header class="v3-band" data-v3-band>
- <a class="v3-logo" href="#/" aria-label="Home"><i></i></a>
+ <a class="v3-logo" href="#/" aria-label="Ideas"><i></i></a>
  <button type="button" class="v3-find" data-v2-ask aria-label="Find" title="Find a subject, or words in the Library">${icon('search')}<span>Find</span></button>
  <nav class="v3-places" aria-label="Places">
-  <a class="v3-place" data-v3-place="home" href="#/">Home</a><a class="v3-place" data-v3-place="research" href="#/research">Research</a><a class="v3-place" data-v3-place="looks" href="#/looks">Looks</a><a class="v3-place" data-v3-place="library" href="${esc(advanced({section:'library'}))}">Library</a>
+  <a class="v3-place" data-v3-place="ideas" href="#/">Ideas</a><a class="v3-place" data-v3-place="desk" href="#/desk">Desk</a><a class="v3-place" data-v3-place="research" href="#/research">Research</a><a class="v3-place" data-v3-place="looks" href="#/looks">Looks</a><a class="v3-place" data-v3-place="library" href="${esc(advanced({section:'library'}))}">Library</a>
  </nav>
  <nav class="v3-desk" data-v2-desk aria-label="On your desk" hidden></nav>
  <span class="v3-grow"></span>
@@ -163,14 +164,15 @@
  <main class="v2-main" id="v2-main" tabindex="-1"></main>
 </div>
 <nav class="v3-phone" data-v3-phone aria-label="Places">
- <a class="v3-pq" href="#/" data-v3-place="home">${icon('home')}<span>Home</span></a>
+ <a class="v3-pq" href="#/" data-v3-place="ideas">${icon('idea')}<span>Ideas</span></a>
+ <a class="v3-pq" href="#/desk" data-v3-place="desk">${icon('home')}<span>Desk</span></a>
  <a class="v3-pq" href="#/research" data-v3-place="research">${icon('search')}<span>Research</span></a>
  <button type="button" class="v3-pq" data-v2-capture>${icon('plus')}<span>Capture</span></button>
  <a class="v3-pq" href="#/needs-you" data-v2-needs-phone>${icon('ask')}<span>Needs you</span><em data-v2-needs-badge hidden></em></a>
 </nav>`;
  }
  function paintTheme(){const b=doc.querySelector('[data-v2-theme]');if(!b)return;const dark=doc.documentElement.dataset.theme==='dark';b.innerHTML=icon(dark?'sun':'moon');b.setAttribute('aria-label',dark?'Switch to light theme':'Switch to dark theme');b.title=dark?'Light theme':'Dark theme';}
- function placeOf(){if(!active)return '';const r=active.screen.route;if(r==='')return 'home';if(r==='research'||r.startsWith('research/'))return 'research';if(r==='looks')return 'looks';return '';}
+ function placeOf(){if(!active)return '';const r=active.screen.route;if(r==='')return 'ideas';if(r==='desk')return 'desk';if(r==='research'||r.startsWith('research/'))return 'research';if(r==='looks')return 'looks';return '';}
  function paintPlace(){
   const place=placeOf();
   for(const a of doc.querySelectorAll('[data-v3-place]')){if(a.dataset.v3Place===place)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');}
@@ -231,7 +233,7 @@
   const route=active?.screen.route,onList=route==='needs-you';
   for(const a of doc.querySelectorAll('[data-v2-needs],[data-v2-needs-phone]')){
    if(onList)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');
-   if(a.hasAttribute('data-v2-needs'))a.hidden=!needs||route===''||onList;
+   if(a.hasAttribute('data-v2-needs'))a.hidden=!needs||route==='desk'||onList;
   }
  }
  function paintNeeds(r){
@@ -312,7 +314,7 @@
   live.on({kinds:['subject-places*','study-draft*','concept*']},e=>{if(!e?.reset)refreshDesk();});
   live.on({},e=>{if(e.reset&&Date.now()-startedAt>3000){refreshNeeds();refreshDesk();}});
   if(!client.actor())P.say('This page was opened with an assistant name the app does not know, so nothing can be read or changed. Open it again with a listed name.',{tone:'bad'});
-  // Only Write defers global lists; Home keeps its existing shared-feed startup.
+  // Only Write defers global lists; the Desk keeps its existing shared-feed startup.
   if(parse().parts[0]==='write')void route().finally(()=>{refreshNeeds();refreshDesk();});
   else{refreshNeeds();refreshDesk();route();}
  }
@@ -330,7 +332,7 @@
   desk:Object.freeze({refresh:refreshDesk,use:source=>{deskSource=typeof source==='function'?source:null;return refreshDesk();},list:()=>desk.map(d=>({...d}))}),
   needs:Object.freeze({refresh:refreshNeeds,count:()=>needs,subscribe:needsFeed.subscribe}),
   shared:{},
-  ui:Object.freeze({ring:P.ring,step:P.step,notBuilt:P.notBuilt,sheet:P.sheet,say:P.say,undo:P.undo,reorder:P.reorder,icon:P.icon,esc:P.esc}),
+  ui:Object.freeze({ring:P.ring,step:P.step,notBuilt:P.notBuilt,none:P.none,subjectGone:P.subjectGone,NO_SUBJECT:P.NO_SUBJECT,sheet:P.sheet,say:P.say,undo:P.undo,reorder:P.reorder,icon:P.icon,esc:P.esc}),
  });
  // Version three's own ways out, for its tests and the review scripts: where "Version two" leads from here.
  root.v3Frame=Object.freeze({versionTwo,front:'v3'});

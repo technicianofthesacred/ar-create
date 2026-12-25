@@ -30,7 +30,7 @@ test('what goes wrong with a recording is named, and Try again is offered only w
 });
 test('a document is read, kept as it is, or can be tried again', () => {
   const row = document => {const r = intake.documentRow({rel_path: 'x/notes.pdf', document}); return [r.state, r.act || null, r.say];};
-  assert.deepEqual(row({state: 'read', pages: 9}), ['ready', null, 'PDF, 9 pages. Read']);
+  assert.deepEqual(row({state: 'read', pages: 9}), ['ready', null, 'PDF, 9 pages']);
   assert.deepEqual(row({state: 'kept', message: 'A scan.'}), ['kept', null, 'A scan.']);
   assert.deepEqual(row({state: 'failed', message: 'Locked up.'}), ['needs', 'read', 'Locked up.']);
 });
@@ -63,4 +63,12 @@ test('a typed line is a link only when it is an address and nothing else; a note
 test('the opening of a transcript stops where the second voice starts', () => {
   const look = {speakers: [{id: 'A'}, {id: 'B'}], segments: [{speaker: 'A', text: 'One.'}, {speaker: 'A', text: 'Two.'}, {speaker: 'B', text: 'Three.'}]};
   assert.deepEqual({...intake.opening(look)}, {who: 'Speaker 1', named: true, text: 'One. Two.'}); assert.equal(intake.opening({segments: []}), null);
+});
+test('a ready row says what it is, once: the card already says all are ready', () => {
+  const photo = (i, title) => ({id: 'p' + i, title, kind: 'photos', sourceKind: 'image', rel_path: `x/${title}.jpg`});
+  const rows = intake.rowsOf({items: [{id: 'n1', title: 'My notes', kind: 'notes', sourceKind: 'note', rel_path: 'x/b.md'}, {id: 't1', title: 'Voice note', kind: 'notes', sourceKind: 'transcript', rel_path: 'x/t.md'}, {id: 'l1', title: 'A page', kind: 'links'}, photo(1, 'Rows under straw'), photo(2, 'The net'), photo(3, 'Leaves'), photo(4, 'The first cup')]});
+  assert.deepEqual(rows.map(r => [r.name, r.say, r.state]), [['4 photographs', 'Rows under straw, and three more', 'ready'], ['A page', 'Link', 'ready'], ['My notes', 'Note', 'ready'], ['Voice note', 'Transcript', 'ready']]);
+  for (const r of rows) assert.doesNotMatch(r.say, /Ready/);
+  assert.equal(intake.tally(rows).say, 'All 4 ready');
+  assert.equal(intake.photoSay([photo(1, 'One')], 1), 'Photograph'); assert.equal(intake.photoSay([photo(1, 'One'), photo(2, 'Two')], 2), 'One, and one more'); assert.equal(intake.photoSay([], 3), 'Photographs');
 });
