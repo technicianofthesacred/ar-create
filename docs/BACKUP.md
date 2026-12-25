@@ -16,6 +16,24 @@ node "$HOME_DIR/service/scripts/backup.mjs" save --home "$HOME_DIR" --to "<a fol
 - It never writes inside the home and never follows a link out of it.
 - If the folder is on the same disk as the home, it says so: that protects against a mistake or a bad release, not against the disk failing.
 
+## Prepared, not switched on: once a day to an outside disk
+
+Two commands get a schedule ready. Neither copies or switches on anything.
+
+```sh
+node backup.mjs measure  --home "$HOME_DIR" --disk "<the disk>"
+node backup.mjs schedule --home "$HOME_DIR" --to "<the disk>/AR Create second copy" --disk "<the disk>" --at 13:00
+```
+
+- `measure` says how big a first copy would be, from names and sizes alone, and how much room the disk has.
+- `schedule` prints the once-a-day job for macOS. Once a day in the early afternoon, because the Mac is usually awake then; if it is asleep, macOS runs the job when it wakes.
+- `--disk` names the outside disk. When it is not connected the copy stops and says so, instead of making a folder of the same name on this Mac. The next day's run tries again.
+- A copy that would not fit stops before it starts.
+
+To switch it on, after Adrian's yes and once the installed app has these commands: save the printed text as `~/Library/LaunchAgents/com.i64os.ar-create.backup.plist`, load it, run it once, then run `verify`. macOS may ask once whether the job may use the outside disk.
+
+An outside disk formatted as ExFAT has no locks of its own: anyone who holds the disk can read the copy.
+
 ## Looking and checking
 
 ```sh
@@ -37,5 +55,5 @@ A release can change saved files on its first start, and rolling back restores t
 
 ## Still open
 
-- Where the second copy lives and how often it is taken are Adrian's choices.
+- The place and time are proposed (an outside disk, once a day); switching it on waits for Adrian's yes.
 - The Obsidian vault and the Files folders are outside the home and are not covered by this tool.
