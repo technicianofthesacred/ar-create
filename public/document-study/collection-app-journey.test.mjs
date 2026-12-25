@@ -5,13 +5,16 @@ const wait=async fn=>{const end=Date.now()+15000;while(Date.now()<end){if(await 
 test('full collection application creates a project, edits two independent formats, and reopens saved native words',{timeout:45000},async t=>{
  const fixture=syntheticHome(),config=JSON.parse(fs.readFileSync(fixture.config,'utf8'));let dom,server;const observers=[],requests=new Set();
  const request=(url,options)=>{const promise=fetch(url,{...options,signal:options?.signal?AbortSignal.any([options.signal,AbortSignal.timeout(10000)]):AbortSignal.timeout(10000)});requests.add(promise);promise.then(()=>requests.delete(promise),()=>requests.delete(promise));return promise;};
- const closeWindow=async()=>{if(!dom)return;dom.window.dispatchEvent(new dom.window.Event('pagehide'));observers.splice(0).forEach(observer=>observer.disconnect());
+ const closeWindow=async()=>{if(!dom)return;dom.window.dispatchEvent(new dom.window.Event('pagehide'));
+ // A frame that asks for the next one would keep jsdom drawing after the window is closed. Frames already asked for finish below.
+ dom.window.requestAnimationFrame=()=>0;observers.splice(0).forEach(observer=>observer.disconnect());
  // Owners may finish a pending HTTP read by painting. Keep the document alive
  // until those requests and their completion callbacks have drained.
  for(let stable=0,attempt=0;stable<2&&attempt<100;attempt++){await new Promise(resolve=>setTimeout(resolve,25));stable=requests.size?0:stable+1;}
  try{assert.equal(requests.size,0,'application HTTP requests drained before window cleanup');}finally{dom.window.close();dom=null;}};
  t.after(async()=>{try{await closeWindow();}finally{try{if(server?.listening){server.closeAllConnections?.();await new Promise(resolve=>server.close(resolve));}}finally{fs.rmSync(fixture.dir,{recursive:true,force:true});}}});
  server=await createServer({dataDir:config.dataDir,publicDir:path.resolve(import.meta.dirname,'../'),studyOriginalRoots:config.studyOriginalRoots,packageView:{syntheticFixtures:true},sharedArticles:true,researchEnabled:false});await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+ server.keepAliveTimeout=60000; // On a slow machine the default five seconds can close a connection just as the page reuses it.
  const origin='http://127.0.0.1:'+server.address().port,errors=[],console=new VirtualConsole();console.on('jsdomError',e=>{if(!/Could not parse CSS stylesheet|Not implemented: window/.test(e.message))errors.push(e.message+' | '+String(e.detail?.stack||e.detail||''))});
  const html=await (await request(origin+'/document-study/index.html')).text();
  // Use Node's pooled HTTP transport for every real static asset; jsdom's

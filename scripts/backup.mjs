@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 // A second copy of the home's saved work, and a way back from it.
 //
-//   node scripts/backup.mjs save    --home <home> --to <folder> [--keep 30] [--full]
+//   node scripts/backup.mjs save    --home <home> --to <folder> [--disk <disk>] [--keep 30] [--full]
+//   node scripts/backup.mjs measure --home <home> [--to <folder>] [--disk <disk>]     (how big; copies nothing)
+//   node scripts/backup.mjs schedule --home <home> --to <folder> --disk <disk> [--at 13:00]     (prints; switches nothing on)
 //   node scripts/backup.mjs list    --to <folder>
 //   node scripts/backup.mjs verify  --to <folder> [--snapshot <name>]
 //   node scripts/backup.mjs restore --to <folder> --into <new empty folder> [--snapshot <name>]
@@ -21,7 +23,8 @@
 // changes while it is being copied is copied again.
 import {createHash} from 'node:crypto';
 import {createReadStream} from 'node:fs';
-import {mkdir,readdir,lstat,readFile,writeFile,copyFile,rename,rm,open,realpath} from 'node:fs/promises';
+import {mkdir,readdir,lstat,statfs,readFile,writeFile,copyFile,rename,rm,open,realpath} from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
@@ -29,6 +32,7 @@ export const SNAPSHOT_SCHEMA='ar-create.backup-snapshot.v1';
 // article-owner.json marks the running app, not saved work; a copy that carried it could refuse to start.
 export const DEFAULT_SKIP=['recordings/models','recordings/cache','article-owner.json'];
 export const SETTINGS=['config/local.json'];
+export const SCHEDULE_LABEL='com.i64os.ar-create.backup';
 const RETRIES=3;
 
 const fail=message=>{throw new Error(message);};
@@ -102,6 +106,48 @@ async function readSnapshot(to,name){
  return found||fail('No copy named '+name+'. Run list to see the names.');
 }
 
+/** A copy meant for an outside disk stops when that disk is not connected, instead of filling a folder of the same name on this Mac. */
+export async function diskReady(disk,to){
+ disk=path.resolve(disk);
+ if(!inside(disk,path.resolve(to)))fail('The copy folder is not on the disk named with --disk: '+disk);
+ const here=await exists(disk),above=await exists(path.dirname(disk));
+ if(!here?.isDirectory()||here.dev===above?.dev)fail('The disk is not connected: '+disk+'. No copy was made.');
+}
+const freeBytes=async folder=>{const s=await statfs(folder);return Number(s.bavail)*Number(s.bsize);};
+
+/** How big a copy would be, from names and sizes alone: no saved file is opened and nothing is written. */
+export async function measure({home,skip=DEFAULT_SKIP}){
+ if(!home)fail('measure needs --home.');
+ const data=path.join(await realpath(path.resolve(home)),'data');
+ if(!(await exists(data))?.isDirectory())fail('There is no data folder in '+home);
+ const {files}=await walk(data,skip);let bytes=0;
+ for(const rel of files)bytes+=(await exists(path.join(data,...rel.split('/'))))?.size||0;
+ return {files:files.length,bytes};
+}
+
+const xml=v=>String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+/** The daily schedule as macOS reads it. It is returned as text; putting it in place is a person's step. */
+export function schedule({home,to,disk,at='13:00',node=process.execPath,log=path.join(os.homedir(),'Library/Logs/ar-create-backup.log')}){
+ if(!home||!to||!disk)fail('schedule needs --home, --to and --disk.');
+ const time=/^([01]\d|2[0-3]):([0-5]\d)$/.exec(at);if(!time)fail('--at must be a time such as 13:00.');
+ home=path.resolve(home);
+ const args=[node,path.join(home,'service/scripts/backup.mjs'),'save','--home',home,'--to',path.resolve(to),'--disk',path.resolve(disk)];
+ return `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+ <key>Label</key><string>${SCHEDULE_LABEL}</string>
+ <key>ProgramArguments</key><array>
+${args.map(a=>'  <string>'+xml(a)+'</string>').join('\n')}
+ </array>
+ <key>StartCalendarInterval</key><dict><key>Hour</key><integer>${Number(time[1])}</integer><key>Minute</key><integer>${Number(time[2])}</integer></dict>
+ <key>ProcessType</key><string>Background</string>
+ <key>LowPriorityIO</key><true/>
+ <key>StandardOutPath</key><string>${xml(log)}</string>
+ <key>StandardErrorPath</key><string>${xml(log)}</string>
+</dict></plist>
+`;
+}
+
 /** Remove stored bytes that no kept list names any more. */
 async function sweep(to,kept){
  const wanted=new Set();for(const {snapshot} of kept)for(const file of Object.values(snapshot.files))wanted.add(file.hash);
@@ -113,17 +159,25 @@ async function sweep(to,kept){
  return removed;
 }
 
-export async function save({home,to,keepCount=30,full=false,skip=DEFAULT_SKIP,now=new Date()}){
+export async function save({home,to,disk,free=freeBytes,keepCount=30,full=false,skip=DEFAULT_SKIP,now=new Date()}){
  if(!home||!to)fail('save needs --home and --to.');
  home=await realpath(path.resolve(home));const data=path.join(home,'data');
  if(!(await exists(data))?.isDirectory())fail('There is no data folder in '+home);
  to=path.resolve(to);
+ if(disk)await diskReady(disk,to);
  await mkdir(to,{recursive:true,mode:0o700});to=await realpath(to);
  if(inside(data,to))fail('The copy cannot live inside the data it copies. Choose a folder outside '+data);
  if(!Number.isSafeInteger(keepCount)||keepCount<1)fail('--keep must be a whole number, 1 or more.');
  await mkdir(snapshotsDir(to),{recursive:true,mode:0o700});await mkdir(path.join(to,'objects'),{recursive:true,mode:0o700});
  const earlier=await listSnapshots(to),previous=earlier.at(-1)?.snapshot.files||{};
  const {files,left}=await walk(data,skip);
+ let needed=0;
+ for(const rel of files){
+  const stat=await exists(path.join(data,...rel.split('/'))),old=previous['data/'+rel];
+  if(stat&&!(old&&old.size===stat.size&&old.mtimeMs===stat.mtimeMs))needed+=stat.size;
+ }
+ const room=await free(to);
+ if(needed>room)fail(`There is not enough room for this copy: up to ${size(needed)} is needed and ${size(room)} is free. No copy was made.`);
  const out={},counts={files:0,bytes:0,newFiles:0,newBytes:0,gone:0};
  for(const rel of files){
   const result=await keep(to,path.join(data,...rel.split('/')),previous['data/'+rel],full);
@@ -188,7 +242,7 @@ function options(argv){
  for(let i=0;i<argv.length;i++){
   const arg=argv[i];if(!arg.startsWith('--'))fail('Unexpected word: '+arg);
   const key=arg.slice(2);if(key==='full'){out.full=true;continue;}
-  if(!['home','to','into','snapshot','keep'].includes(key))fail('Unknown option: '+arg);
+  if(!['home','to','into','snapshot','keep','disk','at'].includes(key))fail('Unknown option: '+arg);
   const value=argv[++i];if(value===undefined||value.startsWith('--'))fail(arg+' needs a value.');out[key]=value;
  }
  return out;
@@ -197,11 +251,17 @@ function options(argv){
 async function main(argv){
  const [command,...rest]=argv,o=options(rest);
  if(command==='save'){
-  const r=await save({home:o.home,to:o.to,full:!!o.full,keepCount:o.keep===undefined?30:Number(o.keep)});
+  const r=await save({home:o.home,to:o.to,disk:o.disk,full:!!o.full,keepCount:o.keep===undefined?30:Number(o.keep)});
   console.log(`Saved copy ${r.name}: ${r.counts.files} files, ${size(r.counts.bytes)} (${r.counts.newFiles} new or changed, ${size(r.counts.newBytes)}).`);
   if(r.left.length)console.log(`Left out: ${r.left.map(l=>l.path+' ('+l.why+')').join(', ')}.`);
   if(r.dropped.length)console.log(`Removed ${r.dropped.length} older ${r.dropped.length===1?'copy':'copies'} beyond the number kept.`);
   if(r.sameDisk)console.log('This copy is on the same disk as the original. It protects against a mistake or a bad release, not against the disk failing.');
+ }else if(command==='measure'){
+  const r=await measure({home:o.home});
+  console.log(`A first copy would hold ${r.files} files, ${size(r.bytes)}. Nothing was copied.`);
+  if(o.disk){await diskReady(o.disk,o.to||o.disk);console.log(`Free on ${path.resolve(o.disk)}: ${size(await freeBytes(o.disk))}.`);}
+ }else if(command==='schedule'){
+  process.stdout.write(schedule({home:o.home,to:o.to,disk:o.disk,at:o.at}));
  }else if(command==='list'){
   if(!o.to)fail('list needs --to.');
   const all=await listSnapshots(path.resolve(o.to));
@@ -215,7 +275,7 @@ async function main(argv){
   const r=await restore({to:o.to,into:o.into,snapshot:o.snapshot});
   console.log(`Restored copy ${r.name} (taken ${r.takenAt}) into ${r.into}: ${r.files} files, ${size(r.bytes)}, every byte checked.\nNothing in the app's home was touched. Stop the app before putting this data folder in place of the one there.`);
  }else{
-  console.log('Usage:\n  backup.mjs save    --home <home> --to <folder> [--keep 30] [--full]\n  backup.mjs list    --to <folder>\n  backup.mjs verify  --to <folder> [--snapshot <name>]\n  backup.mjs restore --to <folder> --into <new empty folder> [--snapshot <name>]');
+  console.log('Usage:\n  backup.mjs save    --home <home> --to <folder> [--disk <disk>] [--keep 30] [--full]\n  backup.mjs measure --home <home> [--disk <disk>]\n  backup.mjs schedule --home <home> --to <folder> --disk <disk> [--at 13:00]\n  backup.mjs list    --to <folder>\n  backup.mjs verify  --to <folder> [--snapshot <name>]\n  backup.mjs restore --to <folder> --into <new empty folder> [--snapshot <name>]');
   if(command&&command!=='help')process.exitCode=1;
  }
 }
