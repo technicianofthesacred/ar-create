@@ -101,6 +101,12 @@ test('actual inquiry Piece navigation opens Carousel words and native Article th
     save:()=>writes.push('save'),saveWords:()=>writes.push('saveWords'),write:()=>writes.push('write')
   };
   const carousel=randomUUID(),article=randomUUID();
+  // Unowned words still in the editor hold the Piece closed: nothing opens over them.
+  await f.bridge.openContext('inquiries');
+  await assert.rejects(f.calls.inquiryNavigate({kind:'piece',parentStudyId:'invented-project-a',outputId:article,wordOwner:{kind:'native'}}),/Your current writing is retained/);
+  assert.equal(actions.length,0);assert.equal(writes.length,0);
+  await f.w.projectLibrary.close();
+  f.w.document.getElementById('manuscript').remove();
   for(const [outputId,wordOwner,expectedKind] of [[carousel,{kind:'carousel-words'},'words'],[article,{kind:'native'},'native']]){
     await f.bridge.openContext('inquiries');
     assert.equal(typeof f.calls.inquiryNavigate,'function');
@@ -122,8 +128,9 @@ test('standalone inquiry opens with an unowned browser manuscript and no Project
   f.w.fetch=async()=>{throw Error('Standalone learning must not request Project work receipts');};
   await f.bridge.openContext('inquiries');
   assert.equal(f.hooks.getDialog().section,'inquiries');
-  assert.equal(f.hooks.getDialog().captured,null);
-  assert.equal(f.bridge.getContext(),null,'opening standalone learning does not prepare a Project receipt context');
+  const held=f.hooks.getDialog().captured;
+  assert.equal(held.selectedScope.kind,'browser-draft','the unowned words are held for the return, not claimed as a saved piece');
+  assert.equal(held.dirty,true);
   assert.equal(typeof f.calls.inquiryNavigate,'function');
   assert.equal(f.calls.requests.length,0);assert.equal(f.calls.releases.length,0);
 });

@@ -27,7 +27,8 @@ jobs:
   # fallback, and the default token cannot list runners, so this reads RUNNER_STATUS_TOKEN
   # (fine-grained, Administration: read). With no token set, every run goes to ubuntu-latest.
   #
-  # The Mac runs the whole suite as one part (about 10 minutes). On ubuntu-latest the suite took
+  # The Mac runs the suite as two parts, one after the other on its one runner. As one part it
+  # took 30 minutes on 25 December and was stopped at the 35-minute limit the same day. On ubuntu-latest the suite took
   # about 21 minutes and 10 of 16 runs between 8 and 16 November hit the time limit, so there it
   # is split into four parts that run at the same time (about 6 minutes each).
   pick-runner:
@@ -53,7 +54,7 @@ jobs:
               | jq '[.runners[] | select(.status == "online" and any(.labels[]; .name == "mac-ci"))] | length' || echo 0)
             [ "${online:-0}" -gt 0 ] && choice='["self-hosted","mac-ci"]'
           fi
-          if [ "$choice" = '"ubuntu-latest"' ]; then shards='[1,2,3,4]'; total=4; else shards='[1]'; total=1; fi
+          if [ "$choice" = '"ubuntu-latest"' ]; then shards='[1,2,3,4]'; total=4; else shards='[1,2]'; total=2; fi
           echo "runs_on=$choice" >> "$GITHUB_OUTPUT"
           echo "shards=$shards" >> "$GITHUB_OUTPUT"
           echo "total=$total" >> "$GITHUB_OUTPUT"
@@ -65,9 +66,8 @@ jobs:
     name: tests ${{ matrix.shard }} of ${{ needs.pick-runner.outputs.total }}
     needs: pick-runner
     runs-on: ${{ fromJSON(needs.pick-runner.outputs.runs_on) }}
-    # The Mac runs the whole suite two files at a time: 19-20 minutes in three runs on 16 November,
-    # so it gets 35. Each GitHub-hosted part took 4-9 minutes, so 25 is ample there.
-    timeout-minutes: ${{ needs.pick-runner.outputs.total == '1' && 35 || 25 }}
+    # The Mac runs each part two files at a time and is often busy, so a part gets 35. Each GitHub-hosted part took 4-9 minutes, so 25 is ample there.
+    timeout-minutes: ${{ needs.pick-runner.outputs.total == '2' && 35 || 25 }}
     strategy:
       # Every part reports its own failures, so one run shows the whole list.
       fail-fast: false
@@ -107,7 +107,7 @@ jobs:
           # Same files as `npm test`, called directly because node only reads --test-* options
           # placed BEFORE the file list; `npm test -- --flag` puts them after, where they are
           # silently ignored.
-          node --test $CONCURRENCY --test-shard="$SHARD" tests/*.test.mjs 2>&1 | tee "$RUNNER_TEMP/test-output.log"
+          node --test $CONCURRENCY --test-shard="$SHARD" tests/*.test.mjs public/document-study/*.test.mjs runtime/*.test.mjs runtime/services/*.test.mjs runtime/src/*/*.test.mjs runtime/src/donors/*/*.test.mjs 2>&1 | tee "$RUNNER_TEMP/test-output.log"
 
       - name: Verify package
         if: ${{ matrix.shard == 1 && !cancelled() && steps.test.outcome != 'skipped' }}
@@ -133,7 +133,7 @@ jobs:
     if: ${{ !cancelled() }}
     # A successful Mac run reports locally. The summary job needs only jq and
     # artifact access, so keep hosted reporting available on Ubuntu Slim.
-    runs-on: ${{ fromJSON(needs.tests.result == 'success' && needs.pick-runner.outputs.total == '1' && needs.pick-runner.outputs.runs_on || '"ubuntu-slim"') }}
+    runs-on: ${{ fromJSON(needs.tests.result == 'success' && needs.pick-runner.outputs.total == '2' && needs.pick-runner.outputs.runs_on || '"ubuntu-slim"') }}
     timeout-minutes: 3
     steps:
       - name: Create a fresh summary directory
