@@ -139,7 +139,7 @@
  </nav>
  <nav class="v2-desk" data-v2-desk aria-label="On your desk" hidden></nav>
  <span class="v2-grow"></span>
- <button type="button" class="v2-ghost v2-wide" data-v2-ask aria-label="Find" title="Find a subject, or words in the Library">${icon('search')}<kbd>⌘K</kbd></button>
+ <button type="button" class="v2-ghost v2-wide" data-v2-ask aria-label="Find" title="Find something by the words you remember">${icon('search')}<kbd>⌘K</kbd></button>
  <a class="v2-ghost v2-wide v2-needs" data-v2-needs href="#/" hidden><i aria-hidden="true"></i><span>Needs you · <b data-v2-needs-count>0</b></span></a>
  <button type="button" class="v2-ghost v2-wide" data-v2-capture>${icon('plus')}Capture</button>
  <button type="button" class="v2-ghost v2-icon-btn" data-v2-theme aria-label="Switch theme">${icon('sun')}</button>
@@ -224,39 +224,35 @@
   const badge=doc.querySelector('[data-v2-needs-badge]');if(badge){badge.hidden=!needs;badge.textContent=String(needs);}
   const phone=doc.querySelector('[data-v2-needs-phone]');phone?.setAttribute('aria-label',needs?`Needs you: ${needs}`:'Needs you');}
 
- // ---------- Find: subjects by name and the words in the Library, from the top bar ----------
- // It finds, it does not answer: subjects come from subjects.standing (matched on their names, as Home's find does), and
- // Library items from concept.sources.search, the command behind the CLI's "library search" (exact words only).
+ // ---------- Find: the words he remembers, from the top bar ----------
+ // It finds, it does not answer: one ranked list from the find command (runtime/services/find.mjs), best match first.
  let findSheet=null;
- const plain=text=>String(text??'').normalize('NFKC').trim().toLocaleLowerCase();
  /** A snippet starting at a whole word, with no stray quote, dash or stop at either end. */
  const snippet=(r,n=150)=>{
   let t=String(r?.quote||'');const c=String(r?.context||''),i=c.indexOf(t);
   if(i>0&&/[\p{L}\p{N}]/u.test(c[i-1]))t=t.replace(/^\S*\s*/,'');
-  t=t.replace(/\s+/g,' ').replace(/^[\s"'\u201c\u201d\u2018\u2019.,;:\-\u2013)\]]+/,'').replace(/[\s,;:\-\u2013(\[]+$/,'');
+  t=t.replace(/<!--[\s\S]*?(-->|$)/g,' ').replace(/^[^<]*-->/,'').replace(/\*\*|==|(^|\s)#+(?=\s)/g,'$1').replace(/\s+/g,' ').replace(/^[\s"'\u201c\u201d\u2018\u2019.,;:\-\u2013)\]]+/,'').replace(/[\s,;:\-\u2013(\[]+$/,'');
   return t.length>n?t.slice(0,n-1).trimEnd()+'\u2026':t;};
+ /** What each result is, in his words, and where it opens. A Library item opens the Library, not yet the passage. */
+ const FOUND={subject:'Subject',story:'Story',idea:'Idea',library:'Library, opens in Advanced',photo:'Photo, opens in Advanced'};
+ const foundAt=r=>r.kind==='idea'?href('research/topic/:id',{id:r.id}):['subject','story'].includes(r.kind)?href('subject/:id',{id:r.id}):advanced({section:'library'});
  function openFind(){
   if(findSheet?.el?.isConnected){findSheet.el.querySelector('[name=q]')?.focus();return findSheet;}
   const body=doc.createElement('div');
-  body.innerHTML=`<form class="v2-find" role="search"><div class="v2-find-box">${icon('search')}<input name="q" type="search" autocomplete="off" maxlength="256" aria-label="Find a subject, or words in the Library" placeholder="A subject, or words in the Library"><button class="pri" type="submit">Find</button></div><p class="v2-find-note">Finds subjects by their names and the exact words in your Library. It cannot answer questions yet.</p><div class="v2-find-out" data-v2-find-out aria-live="polite"></div></form>`;
+  body.innerHTML=`<form class="v2-find" role="search"><div class="v2-find-box">${icon('search')}<input name="q" type="search" autocomplete="off" maxlength="256" aria-label="Find something by the words you remember" placeholder="Any words you remember"><button class="pri" type="submit">Find</button></div><p class="v2-find-note">Looks in your subjects, stories, ideas and Library, best match first. It cannot answer questions yet.</p><div class="v2-find-out" data-v2-find-out aria-live="polite"></div></form>`;
   const sheet=P.sheet({title:'Find',body,onClose:()=>{findSheet=null;}});sheet.el.dataset.v2Find='';findSheet=sheet;
-  const form=body.querySelector('form'),out=body.querySelector('[data-v2-find-out]'),input=form.elements.q;let run=0,subjects=null;
+  const form=body.querySelector('form'),out=body.querySelector('[data-v2-find-out]'),input=form.elements.q;let run=0;
   body.addEventListener('click',e=>{if(e.target.closest('a'))sheet.close();});
   form.addEventListener('submit',async e=>{
    e.preventDefault();const query=input.value.trim();if(!query)return;const mine=++run;
    out.innerHTML='<p class="v2-find-meta">Looking\u2026</p>';
-   const [subjectsRead,wordsRead]=await Promise.allSettled([
-    subjects?Promise.resolve(subjects):client.call('subjects.standing',{}).then(r=>subjects=(r?.subjects||[]).filter(x=>x&&typeof x.id==='string'&&x.id&&!x.archived)),
-    client.call('concept.sources.search',{query})]);
+   let read;try{read=await client.call('find',{query});}catch(error){if(mine===run&&out.isConnected)out.innerHTML=`<p class="v2-find-meta" data-tone="bad">The search did not work. ${esc(error?.message||'')}</p>`;return;}
    if(mine!==run||!out.isConnected)return;
-   const want=plain(query),named=subjectsRead.status==='fulfilled'?subjectsRead.value.filter(x=>plain(x.title||'').includes(want)).slice(0,8):[];
-   const seen=new Set(),items=wordsRead.status==='fulfilled'?(wordsRead.value?.results||[]).filter(r=>r&&r.sourceId&&!seen.has(r.sourceId)&&seen.add(r.sourceId)).slice(0,8):[];
-   const parts=[];
-   if(named.length)parts.push(`<section><h3>Subjects</h3><ul data-v2-find-subject>${named.map(x=>`<li><a href="${esc(href('subject/:id',{id:x.id}))}">${esc(String(x.title||'').trim()||'Untitled subject')}</a></li>`).join('')}</ul></section>`);
-   if(items.length)parts.push(`<section><h3>In the Library</h3><ul data-v2-find-item>${items.map(r=>`<li><a href="${esc(advanced({section:'library'}))}"><b>${esc(r.title||'Untitled')}</b>${snippet(r)?`<small>${esc(snippet(r))}</small>`:''}</a></li>`).join('')}</ul><p class="v2-find-meta">Opens the Library in Advanced.${wordsRead.value?.truncated?' More of the Library was not looked through.':''}</p></section>`);
-   if(wordsRead.status==='rejected')parts.push(`<p class="v2-find-meta" data-tone="bad">The app could not search the Library. ${esc(wordsRead.reason?.message||'')}</p>`);
-   if(subjectsRead.status==='rejected')parts.push(`<p class="v2-find-meta" data-tone="bad">The app could not read your subjects. ${esc(subjectsRead.reason?.message||'')}</p>`);
-   if(!named.length&&!items.length&&wordsRead.status==='fulfilled'&&subjectsRead.status==='fulfilled')parts.push(`<p class="v2-find-meta">Nothing found for "${esc(query)}".</p>`);
+   const rows=(read?.results||[]).filter(r=>r&&r.id&&FOUND[r.kind]),parts=[];
+   if(rows.length)parts.push(`<ul data-v2-find-item>${rows.map(r=>`<li><a href="${esc(foundAt(r))}" data-kind="${esc(r.kind)}"><b>${esc(String(r.title||'').trim()||'Untitled')}</b>${snippet(r)?`<small>${esc(snippet(r))}</small>`:''}<small class="v2-find-kind">${FOUND[r.kind]}</small></a></li>`).join('')}</ul>`);
+   else if(!read?.missing?.length)parts.push(`<p class="v2-find-meta">Nothing found for "${esc(query)}".</p>`);
+   if(read?.missing?.length)parts.push(`<p class="v2-find-meta" data-tone="bad">The app could not look in your ${esc(read.missing.join(' or '))}.</p>`);
+   if(read?.truncated)parts.push('<p class="v2-find-meta">Part of the Library was not looked through.</p>');
    out.innerHTML=parts.join('');
   });
   input.focus();
