@@ -6,13 +6,13 @@ import {randomUUID} from 'node:crypto';
 import {markdownTranscript,readableTranscript} from '../../runtime/services/magazine/outputs.mjs';
 import {digest} from '../../runtime/services/files.mjs';
 
-export function addRecording(h,{segments,story='Yixing visit',language='en',reviewed=false}={}){
+export function addRecording(h,{segments,story='Yixing visit',language='en',reviewed=false,speakers=[{id:'speaker',name:'Invented speaker'}]}={}){
  const dir=path.join(h.dir,'recordings'),id=randomUUID(),output=path.join(dir,'Story',id),jobs=path.join(dir,'.transcription-jobs');
  const raw=path.join(dir,'vault/Workflow/0-Inbox',`RAW-${id}.md`),audio=path.join(dir,'Story',`${id}.wav`);
  for(const p of [output,jobs,path.dirname(raw)])fs.mkdirSync(p,{recursive:true});
  fs.writeFileSync(raw,'Exact immutable synthetic RAW.');fs.writeFileSync(audio,'Invented synthetic audio bytes.');
  const job={id,output,source:audio,raw,rawCandidateSha256:digest(fs.readFileSync(raw)),story,language,state:'done',transcriptReady:true,started:new Date(h.clock.at).toISOString()};
- const result={language,speakers:[{id:'speaker',name:'Invented speaker'}],segments:segments.map(s=>({speaker:'speaker',...s})),metadata:{review:{status:reviewed?'reviewed':'unreviewed'}}};
+ const result={language,speakers,segments:segments.map(s=>({speaker:'speaker',...s})),metadata:{review:{status:reviewed?'reviewed':'unreviewed'}}};
  const config={conversationTimestamps:true};
  fs.writeFileSync(path.join(jobs,id+'.json'),JSON.stringify(job));
  for(const [name,value] of Object.entries({'transcript.json':JSON.stringify(result),'transcript.md':markdownTranscript(job,result,config),'transcript.txt':readableTranscript(result)}))fs.writeFileSync(path.join(output,name),value);

@@ -17,7 +17,8 @@ Reconciled 10 November 2026; installed release refreshed 13 November 2026 (versi
 The Ideas board is AR Create's first screen, and the old Home is Desk. Adrian approved the look on 24 December 2026. What is built and what is not: [the plan of record](docs/plans/2026-12-19-idea-board.md); earlier decisions: [the handoff](design/2026-12-idea-board/HANDOFF.md) and [THINKING](THINKING.md).
 
 - [ ] After the release reaches the Mac: give the ten ideas already there their series, what they become, photos and places, add Just Leaf and Water (made) and Porcelain and Tea (posted), and retire the separate ideas document.
-- [ ] An idea opens to its own page: talk, write and record conversations there, with videos, conversations and photos he already has that fit found beside it, each with Add or Not this, or dropping in by themselves when he turns that on (his ask, 24 December 2026). Drawn; waits for Adrian's yes to the picture.
+- [ ] The first piece of an idea's own page and of Recordings (mark part of a recording, put it in any idea, play it there; Adrian's yes, 25 December 2026) is built on a branch and waits for his yes to how it looks. It is not to be merged or installed before that.
+- [ ] On an idea's own page: talk, write and record conversations there, with videos, conversations and photos he already has that fit found beside it, each with Add or Not this, or dropping in by themselves when he turns that on (his ask, 24 December 2026). He approved the pictures on 25 December; each later piece needs his word before it is built.
 - [ ] Show what feeds each idea on the canvas (voice notes, transcripts, clips and pieces), then the zoomed-in view and Journey. Each needs Adrian's visual approval.
 - [ ] The read-only Atelier trial in the handoff, before any knowledge folder.
 

@@ -111,6 +111,11 @@
 .v3-ideas .i3-links small{flex:1 0 100%;margin:0 0 8px}
 .v3-ideas .i3-panel footer{margin-top:24px;padding-top:16px;border-top:1px solid var(--edge)}
 
+/* Its own page, and the way to the recordings: on a computer the band has that one already. */
+.v3-ideas .i3-own{margin-top:14px}
+.v3-ideas .i3-held{margin-left:10px}
+@layer ar-master{@media (min-width:851px){.v3-ideas .i3-filters a.i3-recs.ar-tab{display:none!important}}}
+
 /* on a computer the open idea takes its own width, so it covers neither the place to say an idea nor the last lane */
 @media (min-width:1101px){
  .v3-ideas:has(>.i3-panel:not([hidden])) .i3-head,.v3-ideas:has(>.i3-panel:not([hidden])) .i3-note,.v3-ideas:has(>.i3-panel:not([hidden])) .i3-lanes{margin-right:380px}
@@ -126,7 +131,9 @@
 @media (max-width:850px){
  .v3-ideas{display:block;height:auto;min-height:0;overflow:visible;padding:0 16px calc(var(--v3-phone) + 32px)}
  .v3-ideas .i3-head{flex-wrap:wrap;gap:4px 12px;padding:14px 0 0}
+ .v3-ideas .i3-head{position:relative}
  .v3-ideas .i3-head h1{flex:1 0 100%;margin:0}
+ .v3-ideas .i3-recs{position:absolute;top:6px;right:-10px}
  .v3-ideas .i3-say{order:1;flex:1 0 100%;margin:4px 0}
  .v3-ideas .i3-field{--ctl-h:var(--h-touch)}
  .v3-ideas .i3-field button{--ctl-h:var(--h-touch)}
