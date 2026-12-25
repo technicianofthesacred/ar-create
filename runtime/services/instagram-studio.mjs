@@ -15,6 +15,7 @@ import crypto from 'node:crypto';
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
 import {StateError} from '../store.mjs';
+import {durableReplace,keepEarlier} from './files.mjs';
 import {currentActor,isHuman,requireWriteActor,chatDecider} from './actor.mjs';
 import {FORMATS,CAPTION,FACTS,catalog,templateById,codeToLayoutId,renderFrame,frameDocument,sheetDocument,lookRefusal,ownRefusal,frameHeight,isLayoutId} from './instagram-templates.mjs';
 import {sharedTemplates,OWN_ID} from './templates.mjs';
@@ -134,7 +135,7 @@ export function createInstagramStudio({dataDir,library,teaTerms,consentDesk=null
  const view=p=>{const {operations,...rest}=withHash({...empty(),...p});const used=usedLines(rest);
   const left=placedLeftOut(rest);
   return {...rest,drawnIn:lookOf(rest),account:accountOf(rest),publishHold:holdOf(rest),coverage:coverage(rest),flagStatus:rest.flags.map(f=>({id:f.id,status:rest.confirmations[f.id]?.verdict||'open',inUse:used.has(f.lineId)})),asks:readAsks(p.id).asks,...(left.length?{placedLeftOut:left}:{})};};
- const write=p=>{fs.mkdirSync(dir,{recursive:true});const tmp=file(p.id)+'.'+process.pid+'.tmp';fs.writeFileSync(tmp,JSON.stringify(p,null,1));fs.renameSync(tmp,file(p.id));};
+ const write=p=>{fs.mkdirSync(dir,{recursive:true});keepEarlier(file(p.id));durableReplace(file(p.id),JSON.stringify(p,null,1));};
  function begin(input,{create=false}={}){
   if(!input||typeof input!=='object'||Array.isArray(input))fail('Send a JSON object.');
   if(!UUID.test(input.operationId||''))fail('Every write needs a fresh operationId (a UUID).');
@@ -734,7 +735,7 @@ async function raiseNeeds(request,studio,plan){
  const v=await r.json().catch(()=>({}));
  const entry=r.ok?{askId:v.id||v.ask?.id||null,flags:fresh.map(f=>f.id),at:new Date().toISOString()}:{askId:null,flags:fresh.map(f=>f.id),at:new Date().toISOString(),error:v.error||('The Needs you list answered '+r.status)};
  const next={asked:r.ok?[...state.asked,...entry.flags]:state.asked,asks:[...state.asks,entry].slice(-50)};
- fs.writeFileSync(studio.asksFile(plan.id),JSON.stringify(next,null,1));
+ durableReplace(studio.asksFile(plan.id),JSON.stringify(next,null,1));
  return next.asks;
 }
 /**

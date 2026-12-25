@@ -9,7 +9,7 @@ HOME_DIR="$HOME/Library/Application Support/i64os/ar-create"
 node "$HOME_DIR/service/scripts/backup.mjs" save --home "$HOME_DIR" --to "<a folder on another disk>"
 ```
 
-- It copies everything under `data` except what can be downloaded again (`recordings/models`, `recordings/cache`) and the marker of the running app, plus `RELEASE.json`.
+- It copies everything under `data` except what can be downloaded again (`recordings/models`, `recordings/cache`) and the marker of the running app, plus `RELEASE.json` and the settings file `config/local.json`. The relocation proof beside it is private to this Mac and is left out; keep the home's own `config` folder when you bring `data` back.
 - It is safe while the app is running. The app replaces its files whole, and a file that changes during the copy is copied again.
 - A file that has not changed is stored once, however many copies are taken, so a daily copy of a large recordings folder costs little.
 - It keeps the newest 30 copies (`--keep` changes that) and removes only bytes that no kept copy needs.

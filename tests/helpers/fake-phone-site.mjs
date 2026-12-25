@@ -21,7 +21,7 @@ export async function startPhoneSite({key=KEY,segments=[],notReady=false}={}){
    return send(200,{ok:true,segments:list,more:false});
   }
   const audio=url.pathname.match(/^\/api\/oracle\/pickup\/segments\/([^/]+)\/audio$/);
-  if(req.method==='GET'&&audio){const r=rows.get(audio[1]);if(!r)return send(404,{ok:false});seen.audio+=1;res.writeHead(200,{'Content-Type':r.mimeType});return res.end(r.bytes);}
+  if(req.method==='GET'&&audio){const r=rows.get(audio[1]);if(!r||r.gone)return send(404,{ok:false});seen.audio+=1;res.writeHead(200,{'Content-Type':r.mimeType});return res.end(r.bytes);}
   const post=url.pathname.match(/^\/api\/oracle\/pickup\/segments\/([^/]+)\/transcript$/);
   if(req.method==='POST'&&post){
    const r=rows.get(post[1]);if(!r)return send(404,{ok:false});
