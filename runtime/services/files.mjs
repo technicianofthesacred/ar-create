@@ -67,6 +67,24 @@ export function atomicWrite(file, bytes, { exclusive = false, expectedHash = nul
     if(observed)writeObserver.getStore()?.({file,bytes,phase:'after',observed});
   } finally { if (fd !== undefined) fs.closeSync(fd); fs.rmSync(temporary, { force: true }); }
 }
+/** Add one line to a growing private record and force it to disk, without reading or rewriting what is already there.
+ * A line cut short by a power cut is left as it is, on a line of its own, and never joins the next one. */
+export function appendLine(file, line, { attempts = 3 } = {}) {
+  const stat = fs.lstatSync(file, { throwIfNoEntry: false }); if (stat) regular(file);
+  const fd = fs.openSync(file, fs.constants.O_RDWR | fs.constants.O_APPEND | fs.constants.O_CREAT | fs.constants.O_NOFOLLOW, 0o600);
+  let opened;
+  try {
+    opened = fs.fstatSync(fd);
+    const last = Buffer.alloc(1); if (opened.size) fs.readSync(fd, last, 0, 1, opened.size - 1);
+    fs.writeFileSync(fd, (opened.size && last[0] !== 10 ? '\n' : '') + line + '\n'); fs.fsyncSync(fd);
+  } finally { fs.closeSync(fd); }
+  if (!stat) { const dir = fs.openSync(path.dirname(file), 'r'); try { fs.fsyncSync(dir); } finally { fs.closeSync(dir); } }
+  // An older release writes this file whole and swaps it in. If that happened meanwhile, the line belongs in the new one.
+  const now = fs.lstatSync(file, { throwIfNoEntry: false });
+  if (now?.ino === opened.ino && now.dev === opened.dev) return;
+  if (attempts <= 1) throw new StateError('File changed during save. Refresh before saving.', 409);
+  if (!now || !fs.readFileSync(file, 'utf8').split('\n').includes(line)) appendLine(file, line, { attempts: attempts - 1 });
+}
 /** Replace a small private record whole: a spare file, forced to disk, then swapped in. A power cut leaves the old one
  * or the new one, never an empty one. Unlike atomicWrite it is not part of a request's saved activity. */
 export function durableReplace(file, bytes) {

@@ -2,14 +2,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {randomUUID} from 'node:crypto';
 import {StateError} from '../store.mjs';
-import {atomicWrite,digest,ensurePrivateDirectory,regular} from './files.mjs';
+import {appendLine,digest,ensurePrivateDirectory,regular} from './files.mjs';
 import {parseActor} from './actor.mjs';
 import {validScope} from './presence.mjs';
 
 /**
  * The append-only record of who did what: data/journal/<yyyy-mm>.jsonl, one
- * line per operation, written through the same atomic write as every other
- * record (whole-file replace guarded by the previous file's hash).
+ * line per operation, added to the end and forced to disk. The month's earlier
+ * lines are never read again or rewritten for it, so a long history costs nothing.
  * {ts, operationId, actor, client, scope:{kind,id}, kind, status, before, after, reason, to?, summary?}
  * status: pending | committed | rejected | conflict | handoff | needs-decision
  */
@@ -28,10 +28,9 @@ export function createJournal({dataDir,now=()=>new Date(),beforeAppend}={}){
   if(!STATUSES.includes(line.status))throw new StateError('Unknown journal status.',400);
   loadIndex();const id=activityId(line);if(index.has(id))return {line:index.get(id),created:false};
   const at=now(),value={ts:line.ts||at.toISOString(),activityId:id,operationId:line.operationId??null,actor:line.actor,client:line.client??null,scope:line.scope??{kind:'system',id:null},kind:line.kind,status:line.status,before:line.before??null,after:line.after??null,reason:line.reason??null,...(line.to?{to:line.to}:{}),...(line.summary?{summary:line.summary}:{}),...(line.options?{options:line.options}:{}),...(line.http?{http:line.http}:{})};
-  const target=path.join(dir(),at.toISOString().slice(0,7)+'.jsonl'),stat=fs.lstatSync(target,{throwIfNoEntry:false});
-  let previous=Buffer.alloc(0);if(stat){regular(target);previous=fs.readFileSync(target);}
+  const target=path.join(dir(),at.toISOString().slice(0,7)+'.jsonl');
   beforeAppend?.(value);
-  atomicWrite(target,Buffer.concat([previous,Buffer.from(JSON.stringify(value)+'\n')]),stat?{expectedHash:digest(previous)}:{exclusive:true});
+  appendLine(target,JSON.stringify(value));
   index.set(id,value);return {line:value,created:true};
  });}
  const append=async line=>(await appendOnce(line)).line;
