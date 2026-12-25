@@ -23,7 +23,7 @@ const lines = [at(1, 'The rows want straw before the first frost comes.'), at(8,
 const rec = addRecording({dir: config.dataDir, clock: {at: Date.now()}}, {segments: lines, story: 'The rows in winter'}); fs.writeFileSync(rec.audio, tone(14));
 const post = async (route, body) => {const r = await fetch(base + route, {method: 'POST', headers: {...headers, 'Content-Type': 'application/json'}, body: JSON.stringify({operationId: randomUUID(), ...body})}), v = await r.json(); assert.ok(r.ok, JSON.stringify(v)); return v;};
 const pot = (await post('/api/ideas/add', {words: 'The pot', stream: 'Tea'})).id, held = async () => (await (await fetch(base + '/api/moments?ideaId=' + pot, {headers})).json()).moments;
-const browser = await chromium.launch({args: ['--autoplay-policy=no-user-gesture-required']}), results = []; let failed = 0;
+const browser = await chromium.launch({args: ['--autoplay-policy=no-user-gesture-required', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream']}), results = []; let failed = 0;
 async function check(name, fn) {try {await fn(); results.push('ok - ' + name);} catch (e) {failed++; results.push('not ok - ' + name + '\n  ' + String(e.stack || e).split('\n').slice(0, 12).join('\n  '));}}
 async function until(fn, what) {for (const end = Date.now() + 8000; Date.now() < end; await new Promise(r => setTimeout(r, 50))) {const v = await fn(); if (v) return v;} throw Error('Never: ' + what);}
 async function open(hash, ready, {width = 1400, dark = false} = {}) {
@@ -53,6 +53,12 @@ await check('in the idea they play one after another in his order, and moving on
 await check('from an idea he arrives at the words in the recording, and Escape puts a choice away', async () => {
   const {p, ctx} = await open('#/idea/' + pot, '.m3-card'); await p.locator('.m3-under a').first().click(); await p.locator('mark.come').waitFor(); assert.equal((await p.locator('mark.come').textContent()).trim(), 'A lamp');
   await select(p, 'enough', 'night'); await p.locator('[data-m3-bar]').waitFor(); await p.keyboard.press('Escape'); await p.locator('[data-m3-bar]').waitFor({state: 'hidden'}); await ctx.close();
+});
+await check('in the box he writes, and talks: both are kept in the idea', async () => {
+  const {p, ctx, errors} = await open('#/idea/' + pot, '[data-m3-text]'), box = p.locator('[data-m3-text]'); assert.equal(await p.locator('[data-m3-save]').isVisible(), false, 'no Save before there are words'); await box.fill('A thick wall holds the heat.\n\nA thin one lets it go.'); const tall = await box.evaluate(n => n.scrollHeight <= n.clientHeight + 1); assert.ok(tall, 'the box grows with the words');
+  await p.keyboard.press('Control+Enter'); await p.locator('.m3-kept li').waitFor(); assert.equal(await box.inputValue(), '');
+  await p.locator('[data-m3-talk]').click(); await p.locator('[data-cap="stop"]').waitFor(); await p.waitForTimeout(1500); await p.locator('[data-cap="stop"]').click(); await p.locator('[data-cap="save"]').click();
+  await until(async () => await p.locator('.m3-kept li').count() === 2, 'the recording is in the idea'); const h = (await (await fetch(base + '/api/ideas/held?id=' + pot, {headers})).json()).held; assert.deepEqual(h.map(x => x.kind).sort(), ['recording', 'words']); assert.deepEqual(errors, []); await ctx.close();
 });
 await check('on a phone and on a computer, light and dark: nothing runs sideways and every button has room for a thumb', async () => {
   for (const width of [390, 860, 1100]) for (const dark of [false, true]) for (const [hash, ready] of [['#/recordings', '.m3-job'], ['#/recordings/' + rec.id, '.m3-pass'], ['#/idea/' + pot, '.m3-card'], ['#/?idea=' + pot, '.i3-held']]) {

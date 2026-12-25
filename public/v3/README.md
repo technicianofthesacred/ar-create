@@ -128,7 +128,10 @@ Teajia quietly, at most every ten minutes, for ideas he told Claude ([TEAJIA-LIN
 moment. It can be in several ideas, each with its own order, and an idea's page plays its moments in that order. The record is
 `data/moments/moments.json` through `/api/moments` (`runtime/services/moments.mjs`); only Adrian marks, places or lets go. The page
 counts words exactly as the record does, and `tests/v3-moments.test.mjs` holds the two together. On a phone the way in is the
-Recordings link on Ideas; the phone bar keeps its five. "Recordings" and "Moments" are working names he has not chosen. Tests:
+Recordings link on Ideas; the phone bar keeps its five. An idea's page opens with a box: what he writes there is saved as a
+Library note in his exact words and tied to the idea (`/api/ideas/put`); Talk records through the Capture sheet, and the recording is
+written out by itself and shows its words there. `/api/ideas/held` lists both, `/api/ideas/take` takes one out of the idea and leaves it
+in the Library. Words not saved yet stay in the box for that tab. "Recordings" and "Moments" are working names he has not chosen. Tests:
 `tests/moments.test.mjs`, `tests/v3-moments.test.mjs`, and selecting and hearing in a real browser in `tests/v3-moments.browser.mjs`.
 
 **Desk** (route `desk`; `#/home` still opens it; this was Home, the first screen, until 24 December 2026, and its files and

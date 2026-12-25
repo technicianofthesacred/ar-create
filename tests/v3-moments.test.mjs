@@ -86,3 +86,23 @@ test('every rule in moments.css stays on these screens, colours come from the to
  for(const m of css.matchAll(/(?:^|[{}])\s*([^{}@]+)\{/g))assert.match(m[1].trim(),/^\.v3-moments/,m[1].trim());
  assert.doesNotMatch(css,/#[0-9a-f]{3,8}\b|rgba?\(/i);for(const f of ['moments','recordings','idea-page'])assert.doesNotMatch(fs.readFileSync(path.join(v3dir,`screens/${f}.js`),'utf8'),/\u2014/);
 });
+
+test('an idea opens with a box: words typed there are kept exactly, survive a repaint, and Undo takes them out',async t=>{
+ const f=await world(t),id=await f.idea('The pot');await f.mark([0,0],[0,2],'The rows want',id);
+ const p=await page({url:f.url,hash:'#/idea/'+id,ready:'.m3-card'}),box=p.q('[data-m3-text]'),save=p.q('[data-m3-save]'),type=v=>{box.value=v;box.dispatchEvent(new p.w.Event('input'));};
+ assert.ok(p.q('.m3-top').compareDocumentPosition(box)&4&&box.compareDocumentPosition(p.q('.m3-card'))&4,'the box is between the idea and what it holds');assert.equal(save.hidden,true);
+ type('Half a thought');assert.equal(save.hidden,false);p.click(p.q('.m3-card [data-m3-out]'));await until(()=>!p.q('.m3-card'),'the page painted again');assert.equal(p.q('[data-m3-text]').value,'Half a thought');
+ type('A thick wall holds the heat.\n\nA thin one lets it go <quickly>.');p.click(save);p.click(save);const p1=await until(()=>p.q('.m3-kept li p'),'what he wrote');assert.equal(p1.textContent,'A thick wall holds the heat.\n\nA thin one lets it go <quickly>.');
+ assert.equal(box.value,'');assert.equal((await f.get('/api/ideas/held?id='+id)).held.length,1,'pressed twice, kept once');
+ p.click(await until(()=>/Saved in this idea/.test(p.doc.body.textContent)&&p.all('button').filter(b=>b.textContent==='Undo').at(-1),'Undo'));await until(()=>!p.q('.m3-kept li'),'taken out');
+ type('Not lost');const real=p.w.fetch;p.w.fetch=(u,o)=>String(u).endsWith('/ideas/put')?Promise.resolve({ok:false,status:500,text:async()=>JSON.stringify({error:'The Library is busy.'})}):real(u,o);p.click(save);await until(()=>/still in the box/.test(p.doc.body.textContent),'said so');assert.equal(box.value,'Not lost');
+ p.w.fetch=real;const again=await page({url:f.url,hash:'#/idea/'+id,ready:'[data-m3-text]'});assert.equal(again.q('[data-m3-text]').value,'','another tab starts empty');assert.deepEqual(p.errors,[]);
+});
+
+test('what he said in an idea shows its words once it is written out, and opens as a recording',async t=>{
+ const f=await world(t),id=await f.idea('The pot'),r=await f.post('/api/sources/import',{rootId:'library',folder:'',files:[{name:'Said.wav',base64:Buffer.from('RIFF0000WAVEsaid').toString('base64')}],urls:[]}),sourceId=r.receipts[0].source.id;await f.post('/api/ideas/put',{id,sourceId});
+ const p=await page({url:f.url,hash:'#/recordings',ready:'.m3-job'});let state='running';
+ const real=p.w.fetch;p.w.fetch=async(u,o)=>{if(!String(u).endsWith('/api/recordings'))return real(u,o);const v=JSON.parse(await (await real(u,o)).text());v.jobs=v.jobs.filter(j=>j.id===f.rec.id).map(j=>({...j,state,sourceId}));return {ok:true,status:200,text:async()=>JSON.stringify(v)};};
+ p.w.location.hash='#/idea/'+id;await until(()=>p.q('.m3-wait')?.textContent==='Being written out','on its way');assert.ok(p.q('.m3-kept [data-m3-play]'));
+ state='done';const said=await until(()=>p.q('.m3-kept li p:not(.m3-wait)'),'its words');assert.equal(said.textContent,'The rows want straw before the frost. A lamp in the shed is enough.');assert.equal(p.q('.m3-kept a').getAttribute('href'),'#/recordings/'+f.rec.id);assert.deepEqual(p.errors,[]);
+});

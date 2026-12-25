@@ -10,7 +10,7 @@ import {ACCOUNTS_COMMANDS, ACCOUNTS_BODY} from './commands/accounts.mjs';
 import {TEMPLATES_COMMANDS, TEMPLATES_HUMAN_ONLY, TEMPLATES_BODY} from './commands/templates.mjs';
 import {TRANSCRIPT_CHECK_COMMANDS, TRANSCRIPT_CHECK_HUMAN_ONLY, TRANSCRIPT_CHECK_BODY} from './commands/transcript-check.mjs';
 import {PHONE_PICKUP_COMMANDS, PHONE_PICKUP_HUMAN_ONLY, PHONE_PICKUP_BODY} from './commands/phone-pickup.mjs';
-import {IDEA_BOARD_COMMANDS, IDEA_BOARD_BODY} from './commands/idea-board.mjs';
+import {IDEA_BOARD_COMMANDS, IDEA_BOARD_HUMAN_ONLY, IDEA_BOARD_BODY} from './commands/idea-board.mjs';
 import {MOMENTS_COMMANDS, MOMENTS_HUMAN_ONLY, MOMENTS_BODY} from './commands/moments.mjs';
 import {TEAJIA_LINK_COMMANDS, TEAJIA_LINK_HUMAN_ONLY, TEAJIA_LINK_BODY} from './commands/teajia-link.mjs';
 import {SUBJECT_LINES_COMMANDS, SUBJECT_LINES_HUMAN_ONLY, SUBJECT_LINES_BODY} from './commands/subject-lines.mjs';
@@ -708,6 +708,7 @@ for (const key of RESEARCH_TOPICS_READ_ONLY) CUSTOM_READ_ONLY.add(key);
 Object.assign(UNDO, RESEARCH_TOPICS_UNDO);
 Object.assign(BODY, RESEARCH_TOPICS_BODY);
 // The idea board (runtime/commands/idea-board.mjs): where an idea stands, sits and what it touches.
+for (const key of IDEA_BOARD_HUMAN_ONLY) HUMAN_ONLY.add(key);
 Object.assign(BODY, IDEA_BOARD_BODY);
 // Moments (runtime/commands/moments.mjs): assistants read them; marking, placing and letting go is his.
 for (const key of MOMENTS_HUMAN_ONLY) HUMAN_ONLY.add(key);

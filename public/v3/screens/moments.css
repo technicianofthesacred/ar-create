@@ -2,7 +2,7 @@
    approved on 25 December 2026. Every rule starts with .v3-moments; buttons, tabs and fields take the app's master classes. */
 .v3-moments{color:var(--fg-main);font:400 var(--size-ui)/var(--lh-ui) var(--font-ui)}
 .v3-moments [hidden]{display:none!important}
-@layer ar-master{.v3-moments button.ar-quiet[hidden]{display:none!important}}
+@layer ar-master{.v3-moments button:is(.ar-quiet,.ar-primary)[hidden]{display:none!important}}
 .v3-moments :is(h1,h2,p,ol){margin:0;padding:0}
 .v3-moments a{color:inherit;text-decoration:none}
 .v3-moments b{font-weight:600}
@@ -91,6 +91,23 @@
 @media (hover:none){.v3-moments .m3-card>.m3-gone{opacity:1}}
 .v3-moments .m3-empty{padding:28px 0;border-top:1px solid var(--edge)}
 
+/* the box he writes or talks in, and what came of it */
+.v3-moments .m3-box{margin-top:28px;border:1px solid var(--edge-strong);border-radius:var(--r-surface);background:var(--surface-card);overflow:hidden}
+.v3-moments .m3-box:focus-within{border-color:var(--edge-ink)}
+@layer ar-master{.v3-moments .m3-box textarea{display:block!important;box-sizing:border-box!important;width:100%!important;min-height:92px!important;max-height:60dvh!important;margin:0!important;padding:18px 20px!important;border:0!important;border-radius:0!important;outline:0!important;background:none!important;box-shadow:none!important;color:var(--fg-main)!important;font:400 var(--size-reading)/var(--lh-ui) var(--font-words)!important;resize:none!important}}
+.v3-moments .m3-box textarea::placeholder{color:var(--fg-muted);opacity:1}
+.v3-moments .m3-box>div{display:flex;align-items:center;gap:8px;padding:8px;border-top:1px solid var(--edge)}
+.v3-moments .m3-kept h2{margin:32px 0 4px;font:600 var(--size-card-title)/var(--lh-tight) var(--font-ui)}
+.v3-moments .m3-kept ol{list-style:none}
+.v3-moments .m3-kept li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 14px;align-items:start;padding:14px 0;border-bottom:1px solid var(--edge)}
+.v3-moments .m3-kept p{font:400 var(--size-reading)/var(--lh-ui) var(--font-words);white-space:pre-line;overflow-wrap:anywhere}
+.v3-moments .m3-kept p.m3-wait{color:var(--fg-muted);font:400 var(--size-ui)/var(--lh-ui) var(--font-ui)}
+.v3-moments .m3-kept .m3-under{margin-top:4px;min-height:32px}
+.v3-moments .m3-kept .m3-play{margin-left:-10px}
+.v3-moments .m3-kept li>.m3-gone{opacity:0}
+.v3-moments .m3-kept li:is(:hover,:focus-within)>.m3-gone{opacity:1}
+@media (hover:none){.v3-moments .m3-kept li>.m3-gone{opacity:1}}
+
 /* ---------- where it goes ---------- */
 .v3-moments.m3-choose{display:flex;flex-direction:column;gap:12px;min-height:0}
 .v3-moments .m3-quote{max-height:9em;overflow:auto;font:400 var(--size-reading)/var(--lh-ui) var(--font-words)}
@@ -122,7 +139,8 @@
  .v3-moments .m3-bar{left:16px!important;right:16px;top:auto!important;bottom:calc(var(--v3-phone) + env(safe-area-inset-bottom,0px) + 12px);justify-content:space-between}
  .v3-moments.m3-page{padding:8px 16px calc(var(--v3-phone) + 32px)}
  .v3-moments .m3-top{display:block}
- .v3-moments .m3-top img{display:block;width:100%;margin-bottom:16px}
+ .v3-moments .m3-top img{display:block;width:100%;aspect-ratio:2/1;margin-bottom:16px}
+ .v3-moments .m3-box{margin-top:20px}
  .v3-moments .m3-order .m3-grow{flex:1 0 100%;height:0}
  .v3-moments .m3-order h2+.m3-grow{display:none}
  .v3-moments .m3-card{grid-template-columns:minmax(0,1fr) auto auto;padding:14px}

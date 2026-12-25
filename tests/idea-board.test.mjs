@@ -112,3 +112,19 @@ test('an idea told to Claude lands on the board once, in his words, pointing at 
  assert.equal((await f.page('/api/teajia-link/check',{})).body.ideas,0,'one he let go does not come back');
  assert.equal((await f.board()).ideas.length,0);
 });
+
+test('what he says and writes in an idea: his exact words once, a recording from the Library, and taking one out',async t=>{
+ const f=await setup(t),id=(await f.add('Water for tea.',{stream:'Tea',note:'Why it changes the cup.'})).id,held=async()=>{const r=await f.page('/api/ideas/held?id='+id);assert.equal(r.status,200,JSON.stringify(r.body));return r.body.held;};
+ assert.deepEqual(await held(),[],'the words it was made from are its name, and are not said twice');
+ const words='The spring behind the house,\nand the rain barrel.\n\n---\n\nWhich one is softer?',body={operationId:randomUUID(),id,words};
+ const first=await f.page('/api/ideas/put',body);assert.equal(first.status,200,JSON.stringify(first.body));
+ assert.equal((await f.page('/api/ideas/put',body)).body.replayed,true);
+ const [note,...more]=await held();assert.deepEqual(more,[]);assert.deepEqual([note.kind,note.words,note.sourceId,note.missing],['words',words,first.body.sourceId,false]);assert.ok(Date.parse(note.at));
+ assert.equal((await f.board()).ideas[0].name,'Water for tea.');assert.equal((await f.board()).ideas[0].note,'Why it changes the cup.');
+ const r=await fetch(f.url+'/api/sources/import',{method:'POST',headers:{'Content-Type':'application/json',Origin:f.url},body:JSON.stringify({rootId:'library',folder:'',files:[{name:'Recording.wav',base64:Buffer.from('RIFF0000WAVE').toString('base64')}],urls:[]})}),sound=(await r.json()).receipts[0].source.id;
+ await f.page('/api/ideas/put',{operationId:randomUUID(),id,sourceId:sound});assert.deepEqual((await held()).map(h=>h.kind).sort(),['recording','words']);
+ const out=await f.page('/api/ideas/take',{operationId:randomUUID(),id,sourceId:note.sourceId});assert.deepEqual(out.body.held.map(h=>h.sourceId),[sound]);
+ await f.page('/api/ideas/put',{operationId:randomUUID(),id,sourceId:note.sourceId});assert.equal((await held()).find(h=>h.kind==='words').words,words,'it stayed in the Library, and comes back whole');
+ for(const [bad,status] of [[{id,words:'  '},400],[{id,words:'a',sourceId:sound},400],[{id,sourceId:'nothing'},404],[{id:'nobody',words:'a'},404]])assert.equal((await f.page('/api/ideas/put',{operationId:randomUUID(),...bad})).status,status,JSON.stringify(bad));
+ assert.notEqual((await f.cli('ideas.put',{operationId:randomUUID(),id,words:'An assistant\'s words.'})).exitCode,0);assert.equal((await f.cli('ideas.held',{id})).result.held.length,2);
+});

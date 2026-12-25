@@ -38,8 +38,9 @@ const cardKey=idea=>idea.series?seriesKey(idea.series.name):idea.id;
 
 /**
  * topics: the shared research topics service. saveNote({name,text}) -> source id. sources(ids) -> [{id,title,missing}].
+ * source(id) -> {kind,at,text?}: what one Library source is, when it came, and a note's words.
  */
-export function createIdeaBoard({dataDir,topics,saveNote,sources=async()=>[]}={}){
+export function createIdeaBoard({dataDir,topics,saveNote,sources=async()=>[],source=async()=>null}={}){
  if(!dataDir||!topics)throw Error('The idea board needs the data folder and the research topics.');
  const file=()=>path.join(ensurePrivateDirectory(dataDir,'research-topics'),'board.json');
  let queue=Promise.resolve();
@@ -162,6 +163,49 @@ export function createIdeaBoard({dataDir,topics,saveNote,sources=async()=>[]}={}
   });
  }
 
+ // ---------- what he said and wrote in an idea ----------
+ const his=()=>{if(!humanNow())fail('What is said and written in an idea is Adrian\'s. An assistant may read it.',403);};
+ const theIdea=async id=>{const {topics:rows}=await topics.ideas();if(typeof id!=='string'||!rows.some(t=>t.id===id))fail('There is no such idea on the board.',404);return topics.read({id});};
+ const setSources=(t,operationId,sourceIds)=>topics.save({id:t.id,operationId:derivedId(operationId+':sources'),expectedRevision:t.revision,expectedHash:t.hash,sourceIds});
+ /** What an idea holds besides its photos: his notes in his exact words, and the recordings, newest first. The words it
+     was made from are left out while its name and its line already say them. */
+ async function held(input={}){
+  only(input,['id']);const t=await theIdea(input.id),photos=new Set(t.photos||[]),flat=v=>String(v||'').replace(/\s+/g,' ').trim(),out=[];
+  for(const s of t.sources||[]){
+   if(photos.has(s.id))continue;
+   const more=s.missing?null:await source(s.id),kind=more?.kind==='audio'?'recording':typeof more?.text==='string'?'words':'file';
+   if(kind==='words'&&s.id===t.origin?.ref?.id&&[flat(t.name),flat(t.name+' '+(t.note||'')),flat(t.note)].includes(flat(more.text)))continue;
+   out.push({sourceId:s.id,kind,title:s.title,at:more?.at||null,missing:!!s.missing,...(kind==='words'?{words:more.text}:{})});
+  }
+  return {schema:'ar-create.idea-held.v1',id:t.id,held:out.sort((a,b)=>String(b.at||'').localeCompare(String(a.at||'')))};
+ }
+ /** Put something in an idea: his words, saved as a Library note before anything else, or a Library source (a recording). */
+ function put(input){
+  begin(input,['id','words','sourceId']);his();
+  const words=input.words===undefined?'':typeof input.words==='string'?input.words.trim():fail('words is plain text.');
+  if(words.length>MAX_WORDS)fail('One note holds up to '+MAX_WORDS+' characters.');
+  if(!!words===!!input.sourceId)fail('Send his words, or name the Library source that holds them (sourceId).');
+  return serial(async()=>{
+   const board=load();if(replayed(board,input))return {...await held({id:input.id}),replayed:true};
+   await theIdea(input.id);let sourceId=input.sourceId;
+   if(sourceId){const [s]=await sources([sourceId]);if(!s||s.missing)fail('There is no Library source '+sourceId+'.',404);}
+   else{if(typeof saveNote!=='function')fail('The Library cannot take the words in this home. Nothing was added.',503);sourceId=await saveNote({name:nameFrom(words),text:words});}
+   const t=await theIdea(input.id),had=(t.sources||[]).map(s=>s.id);
+   if(!had.includes(sourceId))await setSources(t,input.operationId,[...had,sourceId]);
+   commit(board,input,'put in an idea');return {...await held({id:input.id}),sourceId};
+  });
+ }
+ /** Take one thing out of an idea. It stays in the Library, so it can be put back. */
+ function take(input){
+  begin(input,['id','sourceId']);his();
+  return serial(async()=>{
+   const board=load();if(replayed(board,input))return {...await held({id:input.id}),replayed:true};
+   const t=await theIdea(input.id),had=(t.sources||[]).map(s=>s.id);if(!had.includes(input.sourceId))fail('That is not in this idea.',404);
+   await setSources(t,input.operationId,had.filter(id=>id!==input.sourceId));
+   commit(board,input,'taken out of an idea');return held({id:input.id});
+  });
+ }
+
  /** Ideas he told Claude: every kept thing said to be about an idea becomes one, pointing at the Library source it was
      kept as. kept: the Teajia link's records; words(sourceId) -> his exact words. Safe to run again: each makes one idea. */
  async function pickUp({kept,words}){
@@ -177,7 +221,7 @@ export function createIdeaBoard({dataDir,topics,saveNote,sources=async()=>[]}={}
   return out;
  }
 
- const methods={read,add,move,place,link,pickUp};
+ const methods={read,add,move,place,link,held,put,take,pickUp};
  return Object.freeze(Object.fromEntries(Object.entries(methods).map(([k,fn])=>[k,async input=>fn(input)])));
 }
 

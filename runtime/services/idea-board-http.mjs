@@ -15,6 +15,11 @@ export function sharedIdeaBoard({dataDir,services}){
   const {library}=services;
   instances.set(dataDir,createIdeaBoard({dataDir,topics:sharedResearchTopics({dataDir,services}),
    ...(library?{sources:ids=>researchOwners({dataDir,library}).sources(ids),
+    async source(id){
+     const s=(await library.tree()).sources.find(x=>x.id===id);if(!s)return null;
+     const out={kind:s.kind||null,at:s.provenance?.capturedAt||s.modified_at||null};
+     return /\.(md|txt)$/i.test(s.rel_path||'')?{...out,text:keptWords((await library.read(id)).text)}:out;
+    },
     async saveNote({name,text}){
      const receipt=(await library.import({rootId:'library',folder:'',files:[{name:fileName(name)+'.md',content:text}],urls:[]})).receipts?.[0];
      if(!receipt?.ok||!receipt.source?.id)fail(receipt?.error||'The Library did not take the words. Nothing was added.',502);
@@ -33,11 +38,16 @@ export async function handleIdeaBoard(request,response,{dataDir,checkWrite,...se
  const send=(status,body)=>{response.arResult=body;response.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});response.end(JSON.stringify(body));};
  try{
   const board=sharedIdeaBoard({dataDir,services}),route=url.pathname.slice(PREFIX.length);
-  const writes={'/add':board.add,'/move':board.move,'/place':board.place,'/link':board.link};
+  const writes={'/add':board.add,'/move':board.move,'/place':board.place,'/link':board.link,'/put':board.put,'/take':board.take};
   if(route===''){
    if(request.method!=='GET'){response.setHeader('Allow','GET');fail('Use GET.',405);}
    if([...url.searchParams.keys()].length)fail('This read takes no parameters.');
    send(200,await board.read());return true;
+  }
+  if(route==='/held'){
+   if(request.method!=='GET'){response.setHeader('Allow','GET');fail('Use GET.',405);}
+   if([...url.searchParams.keys()].some(k=>k!=='id'))fail('This read takes id, the idea.');
+   send(200,await board.held({id:url.searchParams.get('id')||''}));return true;
   }
   if(!Object.hasOwn(writes,route))fail('Unknown idea board action.',404);
   if(request.method!=='POST'){response.setHeader('Allow','POST');fail('Use POST.',405);}
