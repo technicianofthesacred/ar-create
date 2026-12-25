@@ -14,7 +14,7 @@ area. One shell only is loaded: version two's `shell.js` and its top bar never a
 **The two bars keep one clean line** (step 4, 15 December 2026). On a phone (850 wide and under) the top bar holds three
 things that always fit: the mark, a Find field (`.v3-find`, drawn only there) and the theme switch. Needs you and Capture
 are in the phone bar, so they leave the top; "Version two" and "Advanced" stay on the computer bar, and Desk carries
-"Advanced" as one quiet link at its foot on a phone (`.h3-adv`). A subject on the desk with no cover picture shows its
+Looks, Library and "Advanced" as quiet links at its foot on a phone (`.h3-adv`), since the phone bar has no room for them. A subject on the desk with no cover picture shows its
 name only. The piece bar (`bar()` in `screens/write.js`, shared by Write, Read and Check) reads: the way back, which is
 an arrow and the subject's name ("Back to" is its label and title); the piece tabs; Write, Read, Check; the status in
 its one place on the right; then Write's tools by name (Undo, Versions, Sources, Focus; icons with the same names under
@@ -301,3 +301,8 @@ only look (they never write a key): their line "You have unsaved words in Write 
 key and at every version three slot of the same piece.
 
 Tests: `tests/v3-shell.test.mjs`, `tests/v3-home.test.mjs`, `tests/v3-needs-you.test.mjs`, `tests/v3-research.test.mjs`, `tests/v3-looks.test.mjs`, `tests/v3-write.test.mjs`, `tests/v3-write-start.test.mjs`, `tests/v3-read.test.mjs`, `tests/v3-check.test.mjs`, `tests/v3-slides.test.mjs`, `tests/v3-carousel.test.mjs`, and in a real browser `tests/v3-carousel.browser.mjs`, `tests/v3-write-words.browser.mjs`, `tests/v3-write-editing.browser.mjs`. Nothing scrolls sideways: `node scripts/review-sideways.mjs --v3` (or `--only=v3`).
+
+**A page with nothing to show** (25 December 2026) is one shared piece, `v2.ui.none({title, lines, actions})` in
+`public/v2/shell/parts.js` (`.v2-none`): a missing subject, topic, group or Carousel, and a subject with nothing to check yet.
+It has a title he can read, one quiet line and the real way on; the server's own sentence is shown only when something
+went wrong, never when a thing is simply not there (`v2.ui.subjectGone`).

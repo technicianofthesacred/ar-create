@@ -332,7 +332,7 @@
   desk:Object.freeze({refresh:refreshDesk,use:source=>{deskSource=typeof source==='function'?source:null;return refreshDesk();},list:()=>desk.map(d=>({...d}))}),
   needs:Object.freeze({refresh:refreshNeeds,count:()=>needs,subscribe:needsFeed.subscribe}),
   shared:{},
-  ui:Object.freeze({ring:P.ring,step:P.step,notBuilt:P.notBuilt,sheet:P.sheet,say:P.say,undo:P.undo,reorder:P.reorder,icon:P.icon,esc:P.esc}),
+  ui:Object.freeze({ring:P.ring,step:P.step,notBuilt:P.notBuilt,none:P.none,subjectGone:P.subjectGone,NO_SUBJECT:P.NO_SUBJECT,sheet:P.sheet,say:P.say,undo:P.undo,reorder:P.reorder,icon:P.icon,esc:P.esc}),
  });
  // Version three's own ways out, for its tests and the review scripts: where "Version two" leads from here.
  root.v3Frame=Object.freeze({versionTwo,front:'v3'});

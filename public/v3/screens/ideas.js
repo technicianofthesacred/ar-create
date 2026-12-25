@@ -120,7 +120,7 @@
    try{
     const r=await v2.call('teajia-link.check',{},{timeoutMs:120000});if(S.gone)return;
     if(r?.ideas){await load();say(r.ideas===1?'One idea you told Claude is here now.':r.ideas+' ideas you told Claude are here now.',{tone:'good'});}
-    else if(r?.state==='needs-key'||r?.state==='key-refused')note('Ideas you tell Claude cannot come in yet: '+(r.state==='needs-key'?'the Teajia key is missing.':'Teajia did not accept the key.'));
+    else if(r?.state==='needs-key'||r?.state==='key-refused')note('Ideas you tell Claude cannot come in yet: '+(r.state==='needs-key'?'AR Create is not connected to Teajia.':'Teajia did not accept the key.')+' Ask Claude to connect it.');
    }catch{/* Teajia could not be reached now; the next visit asks again. */}
   }
   const note=text=>{const n=$('[data-i3-note]');n.textContent=text;n.hidden=!text;};

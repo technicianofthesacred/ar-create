@@ -139,7 +139,8 @@
 
   function paint(){
    if(gone)return;
-   if(!st.page){el.innerHTML=`<header class="st3-head"><h1>${esc(title())}</h1></header><p class="st3-wait" role="status">${esc(st.failed||'Opening the page.')}</p>`;return;}
+   if(!st.page&&st.failed){el.innerHTML=st.failed;return;}
+   if(!st.page){el.innerHTML=`<header class="st3-head"><h1>${esc(title())}</h1></header><p class="st3-wait" role="status">Opening the page.</p>`;return;}
    const p=st.page,held=doc.activeElement?.getAttribute?.('data-st-choice');
    el.innerHTML=`<header class="st3-head"><a class="st3-back" href="${esc(v2.href('subject/:id',{id}))}">${icon('back')}<span>Everything gathered for this subject</span></a>
      <h1>${esc(title())}</h1>${p.about?`<p class="st3-about" data-st-about>${esc(p.about.words)}</p>`:''}</header>
@@ -157,7 +158,7 @@
 
   async function load({quiet=false}={}){
    try{
-    const [page,standing]=await Promise.all([v2.call('story-page',{parentStudyId:id}),st.standing&&quiet?st.standing:v2.call('subject.standing',{parentStudyId:id}).catch(()=>null)]);
+    const [page,standing]=await Promise.all([v2.call('story-page',{parentStudyId:id}),st.standing&&quiet?st.standing:v2.call('subject.standing',{parentStudyId:id}).catch(error=>{if(v2.ui.subjectGone(error))throw error;return null;})]);
     if(gone)return;st.page=page;st.standing=standing;st.failed='';
     if(standing?.title)ctx.setTitle(standing.title);
     const mine=st.last&&page.spoken.find(s=>s.sourceId===st.last.sourceId);if(mine)st.last=mine;
@@ -165,7 +166,7 @@
     if(st.rec.state==='recording'||st.rec.state==='saving'){for(const [sel,html] of [['[data-st-now]',nowHTML(page,human)],['[data-st-story]',storyHTML(page,title())]]){const n=$(sel);if(n)n.outerHTML=html;}}
     else paint();
     watch();
-   }catch(error){if(gone)return;if(!st.page){st.failed=error?.message||'The page could not be opened.';paint();}}
+   }catch(error){if(gone)return;if(!st.page){st.failed=v2.ui.none({...(v2.ui.subjectGone(error)?v2.ui.NO_SUBJECT:{title:'This page could not be opened',lines:[error?.message||'Try again in a moment.']}),actions:[{href:v2.href('desk'),label:'Back to the Desk'}]});paint();}}
   }
   /** While something he said is still being written out, look again now and then; stop when it is written or he leaves. */
   function watch(){

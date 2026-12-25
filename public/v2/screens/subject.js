@@ -666,7 +666,8 @@
 
   function paintMissing(error){
    page.removeAttribute('data-intake');
-   page.innerHTML=`<header class="subj-head"><h1>This subject could not be found</h1></header><p class="subj-quiet">${esc(error?.message||'Nothing in the records has this name.')}</p><p><a class="v2-out" href="#/home">Home${icon('right')}</a></p>`;
+   const desk=!!root.v3Frame,gone=v2.ui.subjectGone(error);
+   page.innerHTML=v2.ui.none({...(gone?v2.ui.NO_SUBJECT:{title:'This subject could not be opened',lines:[error?.message||'Try again in a moment.']}),actions:[{href:v2.href(desk?'desk':'home'),label:desk?'Back to the Desk':'Back to Home'}]});
   }
 
   // ---------- every step, one under another ----------

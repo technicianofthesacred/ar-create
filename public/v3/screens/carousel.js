@@ -44,10 +44,10 @@
    try{
     [plan,L]=await Promise.all([v2.call('instagram.plan.get',{id}),import('/lib/carousel-from-lines.js')]);if(gone())return;
     [lines,pics]=await Promise.all([v2.call('instagram.kept-lines',{id}).then(r=>r.lines),v2.call('instagram.pictures.get',{id}).then(r=>r.saved)]);if(gone())return;
-   }catch(error){if(!gone())page.innerHTML=`<p role="alert">${esc(error?.message||'This Carousel could not be opened.')}</p><p>${link(v2.href('desk'),'Desk',SEC)}</p>`;return;}
+   }catch(error){if(!gone()){const gone404=error?.status===404||/^(Name the plan by its id|No Instagram plan has that id)/.test(String(error?.message||''));page.innerHTML=v2.ui.none({...(gone404?{title:'No Carousel is open',lines:['Open a Carousel from its subject to see its slides.']}:{title:'This Carousel could not be opened',lines:[error?.message||'Try again in a moment.']}),attrs:'data-car-none',actions:[{href:v2.href('desk'),label:'Back to the Desk'}]});}return;}
    ctx.setTitle(plan.title||'Carousel');take(plan);draw();
   }
-  const back=()=>plan.subject?`<a class="car-back" href="${esc(v2.href('subject/:id',{id:plan.subject}))}">Back to ${esc(plan.title||'the subject')}</a>`:'';
+  const back=()=>plan.subject?`<a class="car-back" href="${esc(v2.href('subject/:id',{id:plan.subject}))}">${v2.ui.icon('back')}<span>Back to ${esc(plan.title||'the subject')}</span></a>`:'';
   function draw(){
    if(!layout()){empty();return;}
    page.innerHTML=`<header class="car-head"><div>${back()}<h1 tabindex="-1">Carousel</h1><p data-car-sub></p></div><div class="car-acts">${link(v2.href('slides/:id',{id}),'Layouts and look')}${human?b('save','Save the pictures',PRI):''}</div></header>

@@ -120,8 +120,10 @@ test('Home runs in version three\'s frame against the real server: the same sect
  // On a phone the top bar has no room for "Advanced", so Home carries it as one quiet link at its foot (drawn only there).
  const adv=home.querySelector('.h3-adv a[data-home-advanced]');
  assert.equal(adv.textContent,'Advanced');assert.match(adv.getAttribute('href'),/^\/document-study\/index\.html\?section=home/);
+ assert.deepEqual([...home.querySelectorAll('.h3-adv a')].map(a=>a.textContent),['Looks','Library','Advanced'],'a phone reaches the two places its bottom bar has no room for');
+ assert.equal(home.querySelector('.h3-adv a').getAttribute('href'),'#/looks');assert.match(home.querySelector('[data-home-library]').getAttribute('href'),/section=library/);
  const homeCss=read('public/v3/screens/home.css');
- assert.match(homeCss,/\.v3-home \.h3-adv\{display:none\}/,'not on a computer, where the top bar has it');
+ assert.match(homeCss,/\.v3-home \.h3-adv(?:,[^{]+)?\{display:none\}/,'not on a computer, where the top bar has it');
  assert.match(homeCss.slice(homeCss.lastIndexOf('@media (max-width:850px){')),/\.v3-home \.h3-adv\{display:flex/,'on a phone, at the foot');
  assert.deepEqual([...home.querySelectorAll('.h3-sec-h h2')].map(h=>h.textContent),['On your desk','Everything']);
  assert.deepEqual([...home.querySelectorAll('[data-group-by]')].map(b=>b.textContent),['By folder','By tag','By station','Recent']);
