@@ -23,10 +23,11 @@
  const pure={some,touching,placed,card,groups};
 
  const PLAY='<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path class="go" d="M5 3.2v9.6L12.6 8z"/><path class="stop" d="M4.5 3.5h2.4v9H4.5zM9.1 3.5h2.4v9H9.1z"/></svg>';
- /** deps: v2, page, signal, id, subject() (its name), title(job), changed() (the card is to be drawn again), closed(). */
+ /** deps: v2, page, signal, id, subject() (its name), title(job), changed() (the card is to be drawn again), closed(), write() (the way on:
+     {label, go()}, or null). */
  function create(deps){
   const {v2,page,signal,id}=deps,esc=v2.ui.esc,clock=s=>root.ArSubjectTranscript.clock(s);
-  const coss=o=>{try{return root.coss.button(o);}catch{return '';}},QUIET=coss({variant:'ghost',size:'sm'});
+  const coss=o=>{try{return root.coss.button(o);}catch{return '';}},QUIET=coss({variant:'ghost',size:'sm'}),PRI=coss({variant:'default',size:'sm'});
   let view=null,error='',asked=0,queue=Promise.resolve(),L=null;
   const take=now=>{if(signal.aborted)return;view=now;error='';deps.changed();follow();};
   async function load(){
@@ -67,6 +68,8 @@
    if(L.sign!==sign){L.sign=sign;const held=document.activeElement?.closest?.('.subj-tr-row')?.dataset.id,what=document.activeElement?.dataset?.kl;
     L.el.querySelector('[data-kl-list]').innerHTML=parts.map(g=>`<section${many?` aria-label="${esc(deps.title(g.job)||'Recording')}"`:''}>${many?`<h2>${esc(deps.title(g.job)||'Recording')}</h2>`:''}${g.lines.map(row).join('')}</section>`).join('');
     if(held&&what)find(held)?.querySelector(`[data-kl="${what}"]`)?.focus({preventScroll:true});}
+   // The way on from here: the Article these lines go into, or saying what they will be.
+   const on=n&&v2.isHuman()?deps.write?.():null,box=L.el.querySelector('[data-kl-on]');L.way=on;box.hidden=!on;if(L.wayLabel!==(on?.label||'')){L.wayLabel=on?.label||'';box.innerHTML=on?`<button type="button" class="${PRI}" data-kl="on">${esc(on.label)}</button>`:'';}
    for(const l of L.lines){const r=find(l.id),off=L.off.has(l.id),b=r.querySelector('[data-kl="turn"]'),time=clock(l.start);r.classList.toggle('off',off);
     if(b){b.textContent=off?'Keep again':'Let go';b.setAttribute('aria-label',(off?'Keep again: ':'Let go: ')+'the line at '+time);}}
    sound();
@@ -100,9 +103,9 @@
   function open(){
    if(L)close();const el=document.createElement('section');el.className='subj-tr subj-kl';el.setAttribute('aria-labelledby','subj-kl-title');el.tabIndex=-1;
    el.innerHTML=`<div class="subj-tr-in"><button type="button" class="${QUIET} subj-tr-back" data-kl="close">${v2.ui.icon('back')}<span>Back to ${esc(deps.subject())}</span></button>
-     <h1 id="subj-kl-title" tabindex="-1">Kept lines</h1><p class="subj-tr-sub" data-kl-sub></p><p class="subj-kl-say" role="status" data-kl-say></p><div data-tr-list data-kl-list></div></div>`;
+     <h1 id="subj-kl-title" tabindex="-1">Kept lines</h1><p class="subj-tr-sub" data-kl-sub></p><p class="subj-kl-say" role="status" data-kl-say></p><div data-tr-list data-kl-list></div><div class="subj-in-acts subj-kl-on" data-kl-on></div></div>`;
    L={el,lines:[],off:new Set(),audio:new Map(),on:null,busy:false,sign:null,y:root.scrollY||0};page.append(el);document.documentElement.style.overflow='hidden';el.querySelector('h1').focus({preventScroll:true});
-   el.addEventListener('click',e=>{const b=e.target.closest('[data-kl]');if(!b||b.disabled)return;e.stopPropagation();const line=b.closest('.subj-tr-row')?.dataset.id;if(b.dataset.kl==='close')close();else if(b.dataset.kl==='play')play(line);else if(b.dataset.kl==='turn')turn(line);});
+   el.addEventListener('click',e=>{const b=e.target.closest('[data-kl]');if(!b||b.disabled)return;e.stopPropagation();const line=b.closest('.subj-tr-row')?.dataset.id;if(b.dataset.kl==='close')close();else if(b.dataset.kl==='on')L.way?.go();else if(b.dataset.kl==='play')play(line);else if(b.dataset.kl==='turn')turn(line);});
    el.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close();}});
    follow();void load();
   }

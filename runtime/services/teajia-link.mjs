@@ -23,6 +23,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import {durableReplace} from './files.mjs';
 
 export const KEY_NAME = 'TEAJIA_MCP_TOKEN';
 /** Teajia's Infisical project id, committed in that repository's .infisical.json; an identifier, not a secret. */
@@ -181,8 +182,7 @@ export function createTeajiaLink({ dataDir, readKey, local, fetcher = globalThis
 
   const writeJson = (file, value) => {
     fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
-    const temp = `${file}.${process.pid}.${crypto.randomUUID()}.tmp`;
-    fs.writeFileSync(temp, JSON.stringify(value, null, 1), { mode: 0o600 }); fs.renameSync(temp, file);
+    durableReplace(file, JSON.stringify(value, null, 1));
   };
   const readJson = (file) => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return null; } };
   const keptFile = (id) => path.join(keptDir, `${sha256(String(id)).slice(0, 32)}.json`);

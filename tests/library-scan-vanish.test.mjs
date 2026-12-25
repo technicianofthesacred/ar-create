@@ -47,7 +47,7 @@ for (const [moment, call, nth, when, words] of MOMENTS) test('a new file that go
   const f = await made(t), file = path.join(f.inbox, words ? 'Passing.md' : 'Passing.bin');
   fs.writeFileSync(file, 'here for a moment ' + 'and some more words '.repeat(120));
   const gone = at(t, call, file, nth, when, () => fs.unlinkSync(file));
-  const {jobs} = await f.recordings.list(); gone.stop();
+  await f.library.tree(); gone.stop(); const {jobs} = await f.recordings.list();
   assert.equal(gone.happened(), true, 'the file went at the moment named');
   assert.deepEqual([jobs.length, jobs[0].sourceId, jobs[0].originalAvailable], [1, f.source.id, true], 'his recording is still there');
   const after = await f.library.tree();
@@ -94,7 +94,8 @@ test('a read that fails for any other reason is still an error', async t => {
     if (asked === file) throw Object.assign(new Error('EACCES: permission denied'), {code: 'EACCES'});
     return real.call(this, asked, ...rest);
   });
-  await assert.rejects(f.library.tree(), {code: 'EACCES'}); await assert.rejects(f.recordings.list(), {code: 'EACCES'}); mock.mock.restore();
+  await assert.rejects(f.library.tree(), {code: 'EACCES'});
+  assert.equal((await f.recordings.list()).jobs.length, 1, 'his recording does not depend on that other file'); mock.mock.restore();
 });
 
 test('a folder that goes as a whole during the scan is unavailable, and nothing in it is called missing', async t => {

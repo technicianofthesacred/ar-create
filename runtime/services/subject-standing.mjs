@@ -337,7 +337,7 @@ export function createSubjectStanding({dataDir, teaRecordsFile = null, drafts, o
   else {facts.words = {paragraphs: 0, count: 0}; facts.suggestions = 0; facts.check = {status: null, issues: 0};}
   // The consent desk.
   const desk = consentDesk ? await quiet(timed('desk', () => consentDesk.read({parentStudyId: id}))) : undefined;
-  facts.consent = desk ? {people: (desk.people || []).map(p => ({name: p.name, state: p.consent?.state || 'not-asked', request: !!p.request})), released: !!desk.release?.released, overridden: !!desk.release?.overridden, ready: !!desk.release?.ready, held: !!desk.release?.held} : null;
+  facts.consent = desk ? {people: (desk.people || []).map(p => ({name: p.name, state: p.consent?.state || 'not-asked', request: !!p.request})), released: !!desk.release?.released, givenTo: Object.keys(desk.release?.pieces || {}), givenToAll: !!desk.release?.coversAll, overridden: !!desk.release?.overridden, ready: !!desk.release?.ready, held: !!desk.release?.held} : null;
   // What he says is out (subject-out.mjs). A record that cannot be read leaves it not known.
   if (out) facts.out = await quiet(async () => out(id)) ?? null;
   facts.workChangedAt = newest(times);
@@ -406,7 +406,16 @@ export function createSubjectStanding({dataDir, teaRecordsFile = null, drafts, o
   if (place) {facts.folder = place.folder || []; facts.archived = !!place.archived;}
   if (askList) facts.asks = askList.filter(a => a.scope?.id === id).length;
   let project = null; try {project = magazine.projects.project(m.storyId);} catch {}
-  const recs = key => [].concat(project?.vaultRecords?.[key] || []).map(r => r.rel).filter(Boolean);
+  // A story's records as registered, and also the files of the standard names made since (an agent's RESEARCH, a new SRC):
+  // registration is a snapshot, so without this a file written through magazine.write would not show on the story's steps.
+  let vaultRoot = null; try {vaultRoot = magazine.status?.().vaultRoot || null;} catch {}
+  const LIVE = {raw: ['0-Inbox', 'RAW'], src: ['1-Source', 'SRC'], context: ['1-Source', 'CONTEXT'], research: ['3-Develop', 'RESEARCH']};
+  const live = key => {
+   if (!vaultRoot || !project?.name || !LIVE[key] || /[\\/]|^\.\.?$/.test(project.name)) return [];
+   const [dir, kind] = LIVE[key], base = kind + ' - ' + project.name;
+   try {return fs.readdirSync(path.join(vaultRoot, 'Workflow', dir)).filter(n => n.endsWith('.md') && (n === base + '.md' || n.startsWith(base + ' (')) && !n.includes('.sync-conflict-')).map(n => `Workflow/${dir}/${n}`);} catch {return [];}
+  };
+  const recs = key => [...new Set([...[].concat(project?.vaultRecords?.[key] || []).map(r => r.rel).filter(Boolean), ...live(key)])];
   // The working draft's file (registered, so the same piece the bridge edits), read once; the words are counted from it.
   let file = null;
   if (project && m.rel) file = await quiet(async () => {const f = magazine.read({path: m.rel}); return f.exists && typeof f.text === 'string' && !f.conflicts?.length ? f : null;}) || null;
@@ -419,7 +428,8 @@ export function createSubjectStanding({dataDir, teaRecordsFile = null, drafts, o
   else if (file) facts.words = (() => {try {return countWords(m.storyId, file);} catch {return null;}})();
   else facts.words = null;
   // Suggestions waiting: open Magazine proposals on this draft, made on its current words (an older one is stale).
-  if (!m.rel) facts.suggestions = 0;
+  // A story with no draft yet: a proposed first draft at its standard name is the suggestion waiting on its words.
+  if (!m.rel) facts.suggestions = !propList ? 0 : propList.filter(p => p.scope?.id === m.storyId && p.baseHash === null && project && p.path === `Workflow/3-Develop/DEV - ${project.name} (story).md`).length;
   else if (!propList || !file?.hash) facts.suggestions = null;
   else facts.suggestions = propList.filter(p => p.scope?.id === m.storyId && p.path === m.rel && p.baseHash === file.hash).length;
   // Material: the story's written sources (recording transcripts, raw intake, his context) and its photograph folder. The
@@ -453,7 +463,7 @@ export function createSubjectStanding({dataDir, teaRecordsFile = null, drafts, o
    if (out !== undefined) facts.published = out;
   }
   const desk = consentDesk ? await quiet(timed('desk', () => consentDesk.read({parentStudyId: id}))) : undefined;
-  facts.consent = desk ? {people: (desk.people || []).map(p => ({name: p.name, state: p.consent?.state || 'not-asked', request: !!p.request})), released: !!desk.release?.released, overridden: !!desk.release?.overridden, ready: !!desk.release?.ready, held: !!desk.release?.held} : null;
+  facts.consent = desk ? {people: (desk.people || []).map(p => ({name: p.name, state: p.consent?.state || 'not-asked', request: !!p.request})), released: !!desk.release?.released, givenTo: Object.keys(desk.release?.pieces || {}), givenToAll: !!desk.release?.coversAll, overridden: !!desk.release?.overridden, ready: !!desk.release?.ready, held: !!desk.release?.held} : null;
   for (const rel of [...recs('draft'), ...recs('map'), ...recs('src'), ...recs('raw'), ...recs('context'), ...(project ? checkFiles(project) : [])]) times.push(vaultStat(rel)?.mtime);
   facts.workChangedAt = newest(times);
   facts.changedAt = newest([facts.workChangedAt, place?.saved ? place.updatedAt : null]);

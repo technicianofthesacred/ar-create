@@ -5,6 +5,7 @@ import {sharedInstagramStudio} from './services/instagram-studio.mjs';
 import {sharedNeedsYou} from './services/needs-you.mjs';
 import {createSubjectOut,handleSubjectOut} from './services/subject-out.mjs';
 import {createSubjectStanding,handleStanding} from './services/subject-standing.mjs';
+import {handleAgentGuide} from './services/agent-guide-http.mjs';
 import {sharedSubjectPlaces} from './services/subject-places.mjs';
 import {createConversationCapture} from './services/conversation-capture.mjs';
 import {createCurrentWork} from './services/current-work.mjs';
@@ -120,6 +121,8 @@ import { releaseSha } from './services/release-sha.mjs';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const publicStudyModules=new Set(['/document-study/connected-workspace.mjs','/document-study/inquiry-workspace.mjs','/document-study/work-continuity-panel.mjs','/document-study/continuity-browser-recovery.mjs']);
+// Files a browser would run or draw as a page. Library copies of these are shown on their own, cut off from the app.
+const ACTIVE_FILES = new Set(['.html', '.htm', '.xhtml', '.xht', '.xml', '.svg', '.js', '.mjs']);
 const types = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg',
@@ -380,6 +383,11 @@ export async function createServer({ dataDir = path.join(root, 'data'), teaRecor
   };
   const consentDesk=createConsentDesk({dataDir,library,aliases:consentAliases});
   const magazineVault=createMagazineVault({...magazineConfig,dataDir,consentDesk,events,journal,leases,editorialRoot:path.join(root,'..','editorial'),intakeEngine:recordings.magazineIntake});
+  // createStore holds the one-owner record for this folder when shared articles are on, so no other app can be mid-save here.
+  if(sharedArticles&&studyDrafts)for(const item of studyDrafts.settleAfterStop()){
+    if(item.error)console.error('A draft left busy by a stopped run could not be settled:',item.error);
+    else console.log(`A draft left busy by a stopped run was settled: ${item.cleared.length} busy marks cleared, ${item.finished.length} saves finished, ${item.left.length} left for review.`);
+  }
   let originalPhotoProvider,publicationPhotoProvider;
   const originalPhotos=magazineConfig.filesRoot?{list:()=> (originalPhotoProvider??=createReviewMedia({filesRoot:magazineConfig.filesRoot})).list(),open:input=>(originalPhotoProvider??=createReviewMedia({filesRoot:magazineConfig.filesRoot})).open(input)}:null;
   const publicationPhotos=magazineConfig.magSendRepo?{catalog:input=> (publicationPhotoProvider??=createPublicationPhotoCatalog({repoRoot:magazineConfig.magSendRepo})).catalog(input),preview:input=>(publicationPhotoProvider??=createPublicationPhotoCatalog({repoRoot:magazineConfig.magSendRepo})).preview(input)}:null;
@@ -520,14 +528,19 @@ export async function createServer({ dataDir = path.join(root, 'data'), teaRecor
       if(await (await import('./services/words-http.mjs')).handleWords(request,response,{dataDir,events,recordings,checkWrite:()=>checkWrite(request,server)}))return;
       if(await (await import('./services/transcript-check-http.mjs')).handleTranscriptCheck(request,response,{dataDir,recordings,events,checkWrite:()=>checkWrite(request,server)}))return;
       if(await (await import('./services/phone-pickup-http.mjs')).handlePhonePickup(request,response,{dataDir,events,recordings,library,origin:()=>server.listening?'http://127.0.0.1:'+server.address().port:null,checkWrite:()=>checkWrite(request,server)}))return;
-      if(await (await import('./services/teajia-link-http.mjs')).handleTeajiaLink(request,response,{dataDir,events,library,checkWrite:()=>checkWrite(request,server),options:teajiaLink||{}}))return;
+      // What Research and the idea board read through: one shared instance, so both doors see the same records.
+      const researchServices=()=>({library,inquiries:inquiryInterface,drafts:studyDrafts,bindings:studyBindings,membership:projectMembership,researchAnswers,findings:studyDerivedFindings,consent:consentDesk,atlas:localAtlas,events});
+      if(await (await import('./services/teajia-link-http.mjs')).handleTeajiaLink(request,response,{dataDir,events,library,checkWrite:()=>checkWrite(request,server),options:teajiaLink||{},
+        ideas:async(kept,words)=>(await import('./services/idea-board-http.mjs')).sharedIdeaBoard({dataDir,services:researchServices()}).pickUp({kept,words})}))return;
       if(await handleStanding(request,response,subjectStanding))return;
+      if(await handleAgentGuide(request,response,subjectStanding))return;
       if(await (await import('./services/subject-places.mjs')).handleSubjectPlaces(request,response,{dataDir,checkWrite:()=>checkWrite(request,server)}))return;
       if(await (await import('./services/subject-lines.mjs')).handleSubjectLines(request,response,{dataDir,recordings,events,checkWrite:()=>checkWrite(request,server)}))return;
       if(await (await import('./services/story-page.mjs')).handleStoryPage(request,response,{dataDir,recordings,events,checkWrite:()=>checkWrite(request,server)}))return;
       if(await handleSubjectOut(request,response,{out:subjectOut,checkWrite:()=>checkWrite(request,server)}))return;
       if(await (await import('./services/subject-facts.mjs')).handleSubjectFacts(request,response,{dataDir,quotes:studyQuoteLinks,library,atlas:localAtlas,execution:nativeAIExecution??execution,events,checkWrite:()=>checkWrite(request,server)}))return;
-      if(await (await import('./services/research-topics-http.mjs')).handleResearchTopics(request,response,{dataDir,library,inquiries:inquiryInterface,drafts:studyDrafts,bindings:studyBindings,membership:projectMembership,researchAnswers,findings:studyDerivedFindings,consent:consentDesk,atlas:localAtlas,events,checkWrite:()=>checkWrite(request,server)}))return;
+      if(await (await import('./services/research-topics-http.mjs')).handleResearchTopics(request,response,{dataDir,...researchServices(),checkWrite:()=>checkWrite(request,server)}))return;
+      if(await (await import('./services/idea-board-http.mjs')).handleIdeaBoard(request,response,{dataDir,...researchServices(),checkWrite:()=>checkWrite(request,server)}))return;
       if(await (await import('./services/simmer-board.mjs')).handleSimmer(request,response,{dataDir,library,concepts:conceptWork,leases}))return;
       if(await (await import('./services/looks.mjs')).handleLooks(request,response,{dataDir,checkWrite:()=>checkWrite(request,server)}))return;
       if(await (await import('./services/accounts.mjs')).handleAccounts(request,response,{dataDir,checkWrite:()=>checkWrite(request,server)}))return;
@@ -774,6 +787,9 @@ export async function createServer({ dataDir = path.join(root, 'data'), teaRecor
         const size = (await lstat(file)).size;
         const mediaTypes = { '.m4a': 'audio/mp4', '.ogg': 'audio/ogg', '.flac': 'audio/flac', '.pdf': 'application/pdf' };
         const headers = { 'Content-Type': types[path.extname(file).toLowerCase()] || mediaTypes[path.extname(file).toLowerCase()] || 'application/octet-stream', 'Cache-Control': 'no-store', 'Accept-Ranges': 'bytes', 'Content-Disposition': `inline; filename*=UTF-8''${encodeURIComponent(path.basename(source.rel_path))}` };
+        // A saved web page, drawing or script is shown as a document of its own and never runs as part of the app.
+        if (ACTIVE_FILES.has(path.extname(file).toLowerCase())) headers['Content-Security-Policy'] = "sandbox; default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; frame-ancestors 'self'";
+        if (/javascript|ecmascript/.test(headers['Content-Type'])) headers['Content-Type'] = 'text/plain; charset=utf-8';
         let start = 0, end = size - 1;
         if (request.headers.range) {
           const match = /^bytes=(\d*)-(\d*)$/.exec(request.headers.range);

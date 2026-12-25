@@ -82,6 +82,12 @@ html[data-brand] .v2-desk-chip[aria-current]{box-shadow:inset 0 0 0 1px var(--v2
 .v2-main{display:block;min-width:0;overflow-wrap:break-word}
 .v2-main:focus{outline:0}
 .v2-page{max-width:var(--v2-width);margin:0 auto;padding:44px var(--v2-gutter) 96px;display:grid;grid-template-columns:minmax(0,1fr);gap:36px;min-width:0}
+/* a page with nothing to show (parts.js none): one title, a quiet line, one way on, in the middle of the page */
+.v2-none{box-sizing:border-box;display:grid;grid-template-columns:minmax(0,1fr);align-content:center;justify-items:center;gap:12px;min-height:calc(100dvh - var(--v2-top) - 160px);padding:40px 20px;text-align:center}
+.v2-none.v2-none h1{font:600 var(--size-ui)/1.4 var(--font-ui);letter-spacing:0;color:var(--fg-main);overflow-wrap:anywhere}
+.v2-none h1:focus{outline:0}
+.v2-none p{max-width:340px;font:400 var(--size-detail)/1.45 var(--font-ui);color:var(--fg-muted);overflow-wrap:anywhere}
+.v2-none .v2-none-go{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;max-width:none}
 .v2-page>header{display:flex;align-items:flex-end;justify-content:space-between;gap:12px 16px;flex-wrap:wrap}
 .v2-page h1{font:600 var(--size-page-title)/var(--lh-tight) var(--font-ui);letter-spacing:-.02em}
 .v2-page h2{font:600 var(--size-card-title)/var(--lh-tight) var(--font-ui);letter-spacing:-.01em}
@@ -164,6 +170,7 @@ dialog.v2-sheet::backdrop{background:rgba(10,9,7,.45)}
 /* ---------- Find (top bar) ---------- */
 .v2-find{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;min-width:0}
 .v2-find-box{display:flex;align-items:center;gap:10px;padding:8px 8px 8px 14px;border:1px solid var(--edge-strong);border-radius:10px;background:var(--surface-card);min-width:0;color:var(--fg-muted)}
+@layer ar-master{@media (max-width:850px),(pointer:coarse){:is(#v2-app,dialog.v2-sheet) .v2-find .v2-find-box.v2-find-box{height:auto!important;padding:4px 4px 4px 14px!important}:is(#v2-app,dialog.v2-sheet) .v2-find .v2-find-box input[name="q"]{height:var(--h-touch)!important;min-height:0!important}}}
 .v2-find-box:focus-within{border-color:var(--c3-ink2)}
 .v2-find-box .v2-ic{flex:none;width:16px;height:16px}
 @layer v2-controls{

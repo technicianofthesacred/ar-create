@@ -1,0 +1,31 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="base.css"><link rel="stylesheet" href="canvas.css"><script src="data.js"></script><style>
+.n{position:absolute;transform:translate(-50%,-50%);text-align:center;width:170px;z-index:2}
+.n .o{width:var(--s);height:var(--s);border-radius:50%;margin:0 auto 8px;background-size:cover;box-shadow:0 0 0 3px var(--paper),0 0 0 5px var(--c),0 8px 20px rgba(0,0,0,.15)}
+.n b{font:500 16px Lora,serif;display:block}.n small{font-size:11.5px;color:var(--quiet)}
+.n .w{position:absolute;right:38px;top:0;width:14px;height:14px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 3px var(--paper)}
+.s{position:absolute;transform:translate(-50%,-50%);width:10px;height:10px;border-radius:50%;z-index:2;background:#b9b3a3}
+.s.v{background:var(--tea);opacity:.5}
+.tip{position:absolute;z-index:4;background:var(--paper);border:1px solid var(--hair);border-radius:12px;padding:12px 14px;width:240px;box-shadow:0 10px 30px rgba(0,0,0,.1);font-size:12.5px;color:var(--quiet)}.tip b{font:500 16px Lora,serif;color:var(--ink);display:block;margin-bottom:4px}
+</style></head><body><script>document.write(band())</script>
+<div class="cv" id="cv">
+<div class="tools"><div class="lens"><span class="on">Canvas</span><span>Lanes</span><span>Journey</span></div><span class="crumb"><b>All ideas</b> · zoomed out</span><span class="pill">Tea</span><span class="pill">Art</span><span class="pill">Waiting for you 3</span><div class="say">Say an idea, it lands where you are<span class="mic"></span></div></div>
+<div class="region" style="left:120px;top:150px;width:900px;height:780px;background:rgba(63,91,69,.06)"></div>
+<div class="region" style="left:1060px;top:300px;width:330px;height:420px;background:rgba(178,122,46,.08)"></div>
+<span class="rl" style="left:160px;top:170px">Tea</span><span class="rl" style="left:1100px;top:320px">Art</span>
+<svg class="links" id="sv" width="1440" height="1000"></svg>
+<div class="tip" style="left:600px;top:150px"><b>Water, a series</b>Four parts that move together. Zoom in to open them.</div>
+<div class="zoom"><span>+</span><span>−</span><span>Fit</span></div>
+<div class="mini"><span class="vp" style="left:20px;top:14px;width:150px;height:92px"></span></div>
+</div><script>
+const pos=[[380,420,104],[260,700,72],[560,640,84],[700,300,66],[820,380,58],[880,500,58],[800,610,58],[520,850,78],[300,880,66],[1220,500,96]];
+const cv=document.getElementById('cv');let L='';
+const ln=(a,b,c,w,d='')=>{L+=`<path d="M${a[0]} ${a[1]} Q ${(a[0]+b[0])/2} ${(a[1]+b[1])/2-40} ${b[0]} ${b[1]}" stroke="${c}" stroke-width="${w}" fill="none" ${d}/>`};
+[[3,4],[4,5],[5,6]].forEach(([a,b])=>ln(pos[a],pos[b],'#3f5b45',3));
+[[0,2],[2,1],[7,4],[8,1],[0,3],[9,7],[9,0]].forEach(([a,b])=>ln(pos[a],pos[b],'#a8a291',1.4,'stroke-dasharray="5 6"'));
+IDEAS.forEach((i,k)=>{const [x,y,r]=pos[k];const c=i.s=='tea'?'var(--tea)':'var(--art)';
+ cv.insertAdjacentHTML('beforeend',`<div class="n" style="left:${x}px;top:${y+18}px;--s:${r}px;--c:${c}">${i.wait?'<i class="w"></i>':''}<div class="o" style="background-image:${img(i.img)}"></div><b>${i.series?i.part+'. ':''}${i.t}</b><small>${i.st}</small></div>`);
+ const n=i.rec+Math.min(i.ph,6)+i.vid;for(let j=0;j<n;j++){const a=Math.PI*(1.08+j/(Math.max(n-1,1))*0.84),R=r/2+34+(j%2)*12;const sx=x+Math.cos(a)*R,sy=y+Math.sin(a)*R;cv.insertAdjacentHTML('beforeend',`<i class="s ${j<i.rec?'v':''}" style="left:${sx}px;top:${sy}px"></i>`)}
+});
+document.getElementById('sv').innerHTML=L;
+const mini=document.querySelector('.mini');pos.forEach(([x,y],k)=>mini.insertAdjacentHTML('beforeend',`<i style="left:${x/1440*190}px;top:${y/1000*120}px;background:${k==9?'var(--art)':'var(--tea)'}"></i>`));
+</script></body></html>

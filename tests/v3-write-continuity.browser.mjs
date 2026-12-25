@@ -135,6 +135,12 @@ try{
       await page.locator('[data-wr-fail]').getByRole('button',{name:'Try again',exact:true}).waitFor();
       await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
     }
+    if(!process.env.AR_CREATE_EXPECT_BASELINE){
+      const notice=page.locator('#v2-messages .v2-msg');
+      await notice.waitFor();
+      const [note,bar]=[await notice.boundingBox(),await page.locator('.wr-bar').boundingBox()];
+      assert.ok(note.y>=bar.y+bar.height,'the notice about unsaved words sits under the Write, Read and Check row, not over it');
+    }
     const returned=await edit.evaluate(el=>({value:el.value,y:scrollY,top:Math.round(el.getBoundingClientRect().top),start:el.selectionStart,end:el.selectionEnd,
       direction:el.tagName==='TEXTAREA'?el.selectionDirection:(getSelection().anchorOffset>getSelection().focusOffset?'backward':'forward')}));
     assert.equal(returned.value,words,'unsaved words survive the switch');

@@ -6,13 +6,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import {StateError} from '../store.mjs';
+import {durableReplace,keepEarlier} from './files.mjs';
 import {currentActor,isHuman,requireWriteActor} from './actor.mjs';
 import {simmerOperations} from './simmer-operations.mjs';
 
 const SCHEMA='ar-create.simmer-board.v1',PREFIX='/api/simmer/',MAX_BODY=2*1024*1024,UUID=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i,HASH=/^[a-f0-9]{64}$/,ID=/^[A-Za-z0-9._:-]{1,160}$/;
 export const KINDS=Object.freeze(['photo','passage','mine','note','concept','question','choice','feeling','guidance','check','consent','voice','thread','letter']);
 // Who may carry Adrian's words from a chat into the board: Adrian himself, or an agent he is talking to. Never a cron or import.
-export const CARRIERS=Object.freeze(['human:adrian','agent:claude-code','agent:codex','agent:claude-design','agent:hermes','agent:grok','agent:chatgpt']);
+export const CARRIERS=Object.freeze(['human:adrian','agent:claude-code','agent:codex','agent:claude-design','agent:hermes','agent:grok','agent:chatgpt','agent:duet']);
 // Adrian's own words: only a human writes these kinds, and only a human sets these fields on any block.
 const HUMAN_KINDS=new Set(['mine','note']),HUMAN_FIELDS=['answer','reading','people','pick','held'],SENTENCE=['about','really','dish','reader'];
 const fail=(message,status=400)=>{throw new StateError(message,status);};
@@ -128,7 +129,7 @@ export function createSimmerBoards({dataDir,library}={}){
    const latest=withHash(load(subject));if(latest.revision!==current.revision||latest.hash!==current.hash)fail('This board changed during source verification. Reload it; nothing was overwritten.',409);
    const receipt=typeof extra==='function'?extra(next):extra;
    const board={schema:SCHEMA,subject,title:next.title||before.title,revision:before.revision+1,groups:next.groups,links:next.links,forming:next.forming,...(next.collectionId||before.collectionId?{collectionId:next.collectionId||before.collectionId}:{}),updatedAt:new Date().toISOString(),updatedBy:actor,operations:[{operationId:input.operationId,revision:before.revision+1,actor,...(receipt?{extra:receipt}:{})},...(before.operations||[])].slice(0,50)};
-   fs.mkdirSync(dir,{recursive:true});const tmp=file(subject)+'.'+process.pid+'.tmp';fs.writeFileSync(tmp,JSON.stringify(board,null,1));fs.renameSync(tmp,file(subject));
+   fs.mkdirSync(dir,{recursive:true});keepEarlier(file(subject));durableReplace(file(subject),JSON.stringify(board,null,1));
    return {...view(board),...(receipt?{receipt}:{})};
   });
  }

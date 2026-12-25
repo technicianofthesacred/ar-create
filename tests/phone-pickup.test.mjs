@@ -103,6 +103,23 @@ test('a failed attempt is tried again next time; a recording that cannot be done
  assert.equal((await g.pickup.status()).counts.setAside,1);
 });
 
+test('a recording not yet on this Mac is never given up: the phone site goes on offering it, and the others still go',async t=>{
+ const bad=randomUUID(),good=randomUUID(),f=await setup(t,{segments:[{id:bad},{id:good}]}),row=f.site.rows.get(bad),bytes=row.bytes;
+ row.bytes=Buffer.alloc(0);
+ for(let i=0;i<5;i++){const r=await f.pickup.check({reason:'button'});assert.equal(r.failed,1);assert.equal(r.skipped,0);f.clock.at+=60_000;}
+ assert.equal(row.skipped,null,'the phone site was never told to stop offering it');assert.ok(f.site.rows.get(good).improved);
+ row.bytes=bytes;
+ assert.equal((await f.pickup.check({reason:'button'})).finished,1,'it comes in once it can be fetched');
+});
+
+test('one the phone site cannot hand over does not stop the next, and one set aside earlier is taken up while it is still offered',async t=>{
+ const bad=randomUUID(),good=randomUUID(),f=await setup(t,{segments:[{id:bad},{id:good}]});f.site.rows.get(bad).gone=true;
+ const r=await f.pickup.check({reason:'button'});assert.equal(r.state,'ok');assert.equal(r.finished,1);assert.equal(r.failed,1);
+ const file=path.join(f.dir,'phone-pickup/segments',bad+'.json'),record=JSON.parse(fs.readFileSync(file,'utf8'));fs.writeFileSync(file,JSON.stringify({...record,phase:'skipped'}));
+ f.site.rows.get(bad).gone=false;f.clock.at+=60_000;
+ assert.equal((await f.pickup.check({reason:'button'})).finished,1);
+});
+
 test('only five new recordings are taken on at a time',async t=>{
  const f=await setup(t,{segments:Array.from({length:8},()=>({id:randomUUID()}))});
  const result=await f.pickup.check({reason:'button'});

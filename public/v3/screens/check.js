@@ -131,7 +131,7 @@
   switch(f?.code){
    case 'intent-unassessed':
     if(!record.field&&!String(record.body||'').trim())return {title:'Your direction',quiet:'Nothing to compare yet',says:'No direction for this piece was found to compare with the page.'};
-    return record.field==='adoptedDirection'?{title:'The direction you adopted',quiet:NOT_COMPARED,label:'The direction as you adopted it'}:{title:'Your direction',quiet:NOT_COMPARED,label:'What you said this piece is'};
+    return record.field==='adoptedDirection'?{title:'What you said this is about',quiet:NOT_COMPARED,label:'Your sentence'}:{title:'Your direction',quiet:NOT_COMPARED,label:'What you said this piece is'};
    case 'direction-unassessed':return {title:kind==='title'?'The title you chose':kind==='angle'?'The angle you chose':'The direction you chose',quiet:NOT_COMPARED,label:'What you chose'};
    case 'direction-unavailable':return {title:'The direction you chose',quiet:'Could not be read',says:'Your saved choices of angle and title could not be read for this piece.'};
    case 'guidance-unassessed':return {title:'Your instruction for this piece',quiet:NOT_COMPARED,label:'What you asked for'};
@@ -147,7 +147,7 @@
    case 'source-support-unassessed':{
     const n=Number(record.selectedSourceCount)||0;
     return n?{title:'Your sources',quiet:passagesWord(n)+' chosen. '+NOT_COMPARED,says:'Whether each sentence rests on a source was not compared.'}
-     :{title:'Your sources',quiet:'Nothing to compare yet',says:'No passage from your sources is chosen for this piece, so no sentence can be compared with a source.'};
+     :{title:'Sentences that are not quotes',quiet:NOT_COMPARED,says:'Check compares your quotes with your sources. No passage is chosen for the other sentences, so they are not compared.'};
    }
    case 'native-contracts-unavailable':return {title:'Words you kept or turned down',quiet:'Could not be read for this piece',says:'So nothing was compared with them.'};
    case 'decision-scope-unavailable':return {title:'A decision made for another piece',quiet:'Left out of this check'};
@@ -196,6 +196,7 @@
   const scope=()=>({bindingId:st.loc.bindingId,parentStudyId:id});
   const piece=()=>st.loc?.piece||undefined;
   const adv=section=>v2.advanced({subject:id,piece:piece(),section});
+  const yesHref=()=>!st.story&&st.loc?.form?.key?v2.href('subject/:id',{id},{form:st.loc.form.key,step:'yes'}):'';
   const writeHref=()=>v2.href('write/:id',{id},{piece:piece()});
 
   // ---------- his sentence beside what was said (check-words.js) ----------
@@ -312,7 +313,8 @@
      <div class="ck3-text" data-ck-text></div>
     </div></article>
     <aside class="ck3-col" aria-label="The check">
-     <div class="ck3-h"><h2 data-ck-state role="status"></h2></div>
+     <div class="ck3-h" role="status"><h2 data-ck-state></h2></div>
+     <div class="ck3-group" data-ck-on hidden></div>
      <div class="ck3-group" data-ck-run></div>
      <div class="ck3-group" data-ck-dec></div>
      <div class="ck3-group" data-ck-truth></div>
@@ -322,7 +324,9 @@
    paintRun();paintWords();paintDec();paintTruth();
   }
   function paintBar(){
-   const s=stateNow(),h=$('[data-ck-state]');
+   const s=stateNow(),h=$('[data-ck-state]'),on=$('[data-ck-on]');
+   // Nothing is left to look at: what comes after Check is his yes.
+   if(on){const go=human&&s.kind==='ok'?yesHref():'',given=!!st.truth.desk?.release?.released?.current,html=!go||st.truth.state==='idle'||st.truth.state==='reading'&&!st.truth.desk?'':given?item({title:'Next, put it out',says:'Your yes is given. Publish or post it yourself, then say where it went.',acts:`<a class="${BP}" href="${esc(v2.href('subject/:id',{id},{form:st.loc.form.key}))}">Back to the subject</a>`}):item({title:'Next, your yes',says:'Two questions before it goes out: are you comfortable sharing it, and is it accurate?',acts:`<a class="${BP}" href="${esc(go)}">Answer the questions</a>`});on.hidden=!html;if(on._html!==html){on._html=html;on.innerHTML=html;}}
    if(h){h.textContent=s.label;h.dataset.kind=s.kind;}
    const t=savedText(),status=$('[data-ck-status]');
    if(status){status.hidden=!t;status.title=AGENT_NOTE||t;const a=$('[data-ck-bar]'),b=$('[data-ck-bar-s]');if(a)a.textContent=t;if(b)b.textContent=t;}
@@ -363,7 +367,7 @@
    return item({title:list.length===1?'1 quote kept as you wrote it':list.length+' quotes kept as you wrote them',attrs:'data-ck-kept',more:`<details class="ck3-proof" data-ck-kept-list${st.keptOpen?' open':''}><summary data-ck="kept">Show ${list.length===1?'it':'them'}</summary><ul class="ck3-list">${list.map(({n,f})=>`<li><p class="ck3-words">${esc(f.words||'')}</p>${human?`<button type="button" class="${BQ}" data-ck="unkeep" data-n="${n}"${st.settling?' disabled':''}>Look at it again</button>`:''}</li>`).join('')}</ul></details>`});
   }
   const deviceNote=()=>deviceWords()?'<p class="ck3-says ck3-need" data-ck-note role="status">You have unsaved words in Write on this device. A check covers the saved words only.</p>':'';
-  const runButton=(again,off,second)=>`<button type="button" class="${second?B:BP}" data-ck="run"${off?' disabled':''}>${st.busy?'Checking':again?'Check it again':'Check it now'}</button>`;
+  const runButton=(again,off,second)=>`<button type="button" class="${second||again&&stateNow().kind==='ok'?B:BP}" data-ck="run"${off?' disabled':''}>${st.busy?'Checking':again?'Check it again':'Check it now'}</button>`;
   function paintStoryRun(box){
    keepFocus(box,()=>{
     const m=st.mag,finds=m&&!st.busy?storyFindings():[],empty=!st.rows.some(r=>r.words.trim()),cur=current();
@@ -606,6 +610,7 @@
   }
   function paintTruth(){
    const box=$('[data-ck-truth]');if(!box)return;
+   paintBar();
    keepFocus(box,()=>{
     const t=st.truth,d=t.desk;
     if(t.state==='error'||(t.state==='ready'&&!d)){box.innerHTML=item({title:'The claims and people could not be read',quiet:'Nothing is shown for them',need:true,says:t.note||'',attrs:'role="alert"',acts:`<button type="button" class="${B}" data-ck="truth">Read them again</button>`});return;}
@@ -618,9 +623,10 @@
     // Claims are shown only when some are recorded: the ones to look at each on their own paper, the rest in one.
     const claims=sorted.filter(look).map(claimItem).join('')+(d.claims.length?item({title:'Claims and quotes',quiet:count,attrs:'data-ck-claims',
      more:fine.length?`<details class="ck3-proof"><summary>The ${fine.length===1?'one':fine.length} with a source</summary><ul class="ck3-list">${fine.map(c=>`<li data-claim="sourced"><p class="ck3-words">${esc(c.text)}</p><p class="ck3-quiet">${esc(sourceWords(c.source))}</p></li>`).join('')}</ul></details>`:''}):'');
-    const shareLink=label=>`<a class="${B}" href="${esc(adv('share'))}" title="Opens Share in Advanced">${esc(label)}${icon('out')}</a>`;
+    // His yes and the people are asked on the subject's own page; a Magazine story's are kept in the Magazine.
+    const here=yesHref(),shareLink=label=>here?`<a class="${B}" href="${esc(here)}">${esc(label)}</a>`:`<a class="${B}" href="${esc(adv('share'))}" title="Opens Share in Advanced">${esc(label)}${icon('out')}</a>`;
     const people=d.people.length
-     ?item({title:'People in this piece',quiet:d.people.length===1?'1 person listed':d.people.length+' people listed',attrs:'data-ck-people',more:`<ul class="ck3-list">${d.people.map(p=>personLine(p,d)).join('')}</ul>`,says:'Their answers are kept in Share.',acts:shareLink('Open Share')})
+     ?item({title:'People in this piece',quiet:d.people.length===1?'1 person listed':d.people.length+' people listed',attrs:'data-ck-people',more:`<ul class="ck3-list">${d.people.map(p=>personLine(p,d)).join('')}</ul>`,says:here?'Their answers are kept with your yes.':'Their answers are kept in Share.',acts:shareLink(here?'Open their answers':'Open Share')})
      :item({title:'People in this piece',quiet:'No one is listed',attrs:'data-ck-people',says:'If someone is named, pictured or quoted, list them, so their consent is asked before you share it.',acts:shareLink('Add a person')});
     box.innerHTML=claims+people;
    });
@@ -681,24 +687,24 @@
   ctx.on({kinds:['study-draft.capture-sources*']},()=>{void cs?.refresh();});
 
   // ---------- opening ----------
-  function plain(text,{link=true,home=false}={}){
-   page.innerHTML=`<div class="ck3-none"><p role="status">${esc(text)}</p><p class="ck3-row">${home?`<a class="${B}" href="${esc(v2.href(''))}">${icon('back')}Home</a>`:`<a class="${B}" href="${esc(v2.href('subject/:id',{id}))}">${icon('back')}Back to the subject</a>`}${link?`<a class="${B}" href="${esc(adv('check'))}">Open in Advanced${icon('out')}</a>`:''}</p></div>`;
+  function plain(text,{link=true,home=false,title='This piece could not be opened',top='',more=[]}={}){
+   page.innerHTML=top+v2.ui.none({title,lines:[text],cls:'ck3-none',actions:[...more,home?{href:v2.href('desk'),label:'Back to the Desk'}:{href:v2.href('subject/:id',{id}),label:'Back to the subject'},...(link?[{href:adv('check'),label:'Open in Advanced',kind:'quiet',out:true}]:[])]});
   }
   async function ready(){
    try{
     if(typeof W().locate!=='function'){plain('Check could not find this piece’s words here, because the writing screen that finds them did not load. It opens in Advanced.');return;}
     let loc;
-    try{loc=await W().locate(id,ctx.query.piece||undefined);}catch(error){if(aborted())return;plain('This subject could not be opened, so there is nothing to check here. '+(error.message||''),{link:false,home:true});return;}
+    try{loc=await W().locate(id,ctx.query.piece||undefined);}catch(error){if(aborted())return;if(v2.ui.subjectGone(error)){plain(v2.ui.NO_SUBJECT.lines[0],{link:false,home:true,title:v2.ui.NO_SUBJECT.title});return;}plain(error.message||'Try again in a moment.',{link:false,home:true,title:'This subject could not be opened'});return;}
     if(aborted())return;
     st.loc=loc||{};
     ctx.setTitle(st.loc.standing?.title||'Check');if(st.loc.standing?.look)v2.brand(st.loc.standing.look);
     ctx.setAdvanced({subject:id,piece:piece(),section:'check'});
-    if(ctx.query.piece&&!st.loc.form){plain('This piece is not one of this subject’s Articles, or it does not exist. Go back to the subject to choose one.',{link:false});return;}
-    if(!st.loc.form){plain('This subject has no Article yet, so there is nothing to check here.',{link:false});return;}
+    if(ctx.query.piece&&!st.loc.form){plain('It is not one of this subject’s Articles, or it does not exist.',{link:false,title:'This piece could not be found'});return;}
+    if(!st.loc.form){plain('This subject has no Article yet.',{link:false,title:'Nothing to check yet',top:bar(),more:[{href:v2.href('write/:id',{id},{start:st.loc.forms?.length?'article':undefined}),label:'Write the first words',kind:'primary'}]});return;}
     if(st.loc.story){
      st.story=st.loc.story;
      const S=v2.shared.writeStory;
-     if(S&&await S.storyHasNoDraft(st.story)){if(aborted())return;st.none=true;page.innerHTML=`${bar()}<div class="ck3-none"><p role="status">${esc('This story has no draft yet, so there is nothing to check. A draft is started in the Magazine.')}</p></div>`;return;}
+     if(S&&await S.storyHasNoDraft(st.story)){if(aborted())return;st.none=true;plain('This story has no draft yet. The first draft is written with an assistant, in the Magazine.',{link:false,title:'Nothing to check yet',top:bar(),more:[{href:v2.advanced({}),label:'Open the Magazine in Advanced',out:true}]});return;}
      try{await loadDraft();if(aborted())return;await loadStoryCheck();}catch(error){if(aborted())return;plain((S?.storyWords(error))||'This story’s words could not be checked.');return;}
      if(aborted())return;
      shell();loadTruth();return;

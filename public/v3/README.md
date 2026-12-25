@@ -7,14 +7,14 @@ its one link "Version three"; the existing workspace (Advanced) stays at `/docum
 `design/2026-11-write/` (NOTES.md binds).
 
 **The frame** (`shell/frame.js`, `shell/frame.css`): the band (the top bar, one solid surface with a clear edge under
-it: Home, Research, Looks, Library; the subjects on the desk; Find, Needs you, Capture, the theme switch, then two quiet
-links, "Version two" and "Advanced"), the phone bar (Home, Research, Capture, Needs you), the message area and the main
+it: Ideas, Desk, Research, Looks, Library; the subjects on the desk; Find, Needs you, Capture, the theme switch, then two quiet
+links, "Version two" and "Advanced"), the phone bar (Ideas, Desk, Research, Capture, Needs you), the message area and the main
 area. One shell only is loaded: version two's `shell.js` and its top bar never are.
 
 **The two bars keep one clean line** (step 4, 15 December 2026). On a phone (850 wide and under) the top bar holds three
 things that always fit: the mark, a Find field (`.v3-find`, drawn only there) and the theme switch. Needs you and Capture
-are in the phone bar, so they leave the top; "Version two" and "Advanced" stay on the computer bar, and Home carries
-"Advanced" as one quiet link at its foot on a phone (`.h3-adv`). A subject on the desk with no cover picture shows its
+are in the phone bar, so they leave the top; "Version two" and "Advanced" stay on the computer bar, and Desk carries
+Looks, Library and "Advanced" as quiet links at its foot on a phone (`.h3-adv`), since the phone bar has no room for them. A subject on the desk with no cover picture shows its
 name only. The piece bar (`bar()` in `screens/write.js`, shared by Write, Read and Check) reads: the way back, which is
 an arrow and the subject's name ("Back to" is its label and title); the piece tabs; Write, Read, Check; the status in
 its one place on the right; then Write's tools by name (Undo, Versions, Sources, Focus; icons with the same names under
@@ -112,7 +112,18 @@ where it can ("Add a person" and "Open Share" open Share in Advanced) or nothing
 the source beside a finding, decisions for a Magazine story, an empty list of claims). Every class is `ck3-` and every
 rule starts with `.ck3`; the `data-ck-` attributes are version two's. Test: `tests/v3-check.test.mjs`.
 
-**Home** (route ``, the app's own address) is version three's own too: `screens/home.js` and `home.css`, listed in `index.html` in place of version two's two Home files. It is a copy of version two's Home (the same commands through `v2.call`, the same sections, controls and wording, and the same `v2.shared.home`) in the approved look: every class is `h3-`, every rule in `home.css` starts with `.v3-home`, each desk card and each folder group are paper, navigation is plain text with a line under the chosen one, Move up and Move down are always drawn, and a desk card with no cover picture has no cover block. Home answers three things in order. Needs you leads, with the accent dot and how many wait: the first three questions in full, each on the Needs you page's own paper item (`v2.shared.needs`), so he can answer from Home with the same call and an assistant sees the same buttons off; one answered there keeps its place with "Change it" until he leaves; "See all N" opens the page when there are more than three. On your desk keeps its five cards; each card's next step names the action on one line that never wraps ("Check it", "Write the words", "Look at the facts", "Confirm 2 words" when the transcript has words to confirm; any other step keeps its own name, and the full text is the link's title). Everything has one quiet sentence ("29 subjects: 6 in Gather, 13 in Research, 10 in Create", only the stations that hold any) in place of the six station filters, and one control line: By folder, By tag, By station, Recent on the left; Find, then Rows or Covers on the right. A row shows a cover only when its subject has one, and its "Move or archive" button is out of sight until the row is pointed at or holds the keyboard (always drawn where there is no pointer to hover with). On a phone each desk subject is one line and each row is two. Home keeps one key of its own on the device, `ar-v3-home-covers`: a JSON list of the ids of the desk subjects that had a cover picture last time (ids only, every read and write in try/catch), so a desk card keeps its cover block from first paint and the page does not jump when the covers arrive; when the covers have been read the list is updated to match. It never reads or writes version two's keys (the grouping and view choice, `ar-create-v2-home`, is shared on purpose). Test: `tests/v3-home.test.mjs`.
+**Ideas** (route ``, the app's own address, and `?idea=<id>` for one open idea) is version three's first screen since 24 December
+2026: `screens/ideas.js` and `ideas.css`, every class `i3-`, every rule under `.v3-ideas`. A canvas of idea cards he moves, joins
+with a line and gives photos; the four stages below it (Idea, Drafting, Made, Posted), each card or a whole series dragged
+between them; one idea open in a side panel; what each becomes (article, reel, Instagram post and the rest) as its forms, so
+Instagram is a filter here and never a second list. On a phone it is a list by stage. An idea is a research topic in an ideas
+group; where cards sit and the lines between them are `data/research-topics/board.json`, through `/api/ideas`
+(`runtime/services/idea-board.mjs`). Saying an idea goes through Capture, so the words are kept first. Opening the page asks
+Teajia quietly, at most every ten minutes, for ideas he told Claude ([TEAJIA-LINK](../../docs/TEAJIA-LINK.md)). Tests:
+`tests/idea-board.test.mjs`, `tests/v3-ideas.test.mjs`, and dragging in a real browser in `tests/v3-ideas.browser.mjs`.
+
+**Desk** (route `desk`; `#/home` still opens it; this was Home, the first screen, until 24 December 2026, and its files and
+tests keep that name) is version three's own too: `screens/home.js` and `home.css`, listed in `index.html` in place of version two's two Home files. It is a copy of version two's Home (the same commands through `v2.call`, the same sections, controls and wording, and the same `v2.shared.home`) in the approved look: every class is `h3-`, every rule in `home.css` starts with `.v3-home`, each desk card and each folder group are paper, navigation is plain text with a line under the chosen one, Move up and Move down are always drawn, and a desk card with no cover picture has no cover block. Home answers three things in order. Needs you leads, with the accent dot and how many wait: the first three questions in full, each on the Needs you page's own paper item (`v2.shared.needs`), so he can answer from Home with the same call and an assistant sees the same buttons off; one answered there keeps its place with "Change it" until he leaves; "See all N" opens the page when there are more than three. On your desk keeps its five cards; each card's next step names the action on one line that never wraps ("Check it", "Write the words", "Look at the facts", "Confirm 2 words" when the transcript has words to confirm; any other step keeps its own name, and the full text is the link's title). Everything has one quiet sentence ("29 subjects: 6 in Gather, 13 in Research, 10 in Create", only the stations that hold any) in place of the six station filters, and one control line: By folder, By tag, By station, Recent on the left; Find, then Rows or Covers on the right. A row shows a cover only when its subject has one, and its "Move or archive" button is out of sight until the row is pointed at or holds the keyboard (always drawn where there is no pointer to hover with). On a phone each desk subject is one line and each row is two. Home keeps one key of its own on the device, `ar-v3-home-covers`: a JSON list of the ids of the desk subjects that had a cover picture last time (ids only, every read and write in try/catch), so a desk card keeps its cover block from first paint and the page does not jump when the covers arrive; when the covers have been read the list is updated to match. It never reads or writes version two's keys (the grouping and view choice, `ar-create-v2-home`, is shared on purpose). Test: `tests/v3-home.test.mjs`.
 
 **Starting a subject from Home.** `screens/home-start.js` and `home-start.css`, mounted by `home.js` under the page's
 header, for Adrian only. Files dropped anywhere on Home, or chosen, open one line with a name filled in from the folder,
@@ -129,6 +140,14 @@ stopped for good (`key-slow`, which is not "no key"), the state answers within f
 interrupted goes on from its saved stages instead of being given up. Tests: `tests/phone-pickup-mac.test.mjs` (this Mac's
 real half with an invented phone site), `tests/v3-home-start.test.mjs`, and in a real browser
 `tests/v3-home-start.browser.mjs`.
+
+**One thing after another on a subject.** A step, the kept lines, the facts, the transcript and "Out in the world" each open
+over the subject's page with an address of their own (`step=` or `over=`), so the browser's Back closes what he opened and
+Forward opens it again; a screen says so by answering `ctx.address(query)` with true, and the frame then does not draw the page
+again. What he finishes closes itself and the page shows the next thing. The kept lines end in a way on ("Write the Article from
+these"), a new Article opens with those lines beside it, a clean Check leads to "Your yes", and that leads to "Say it is out".
+"Save the finished page as a file" opens the Article's own layout at its files (`step=photos&file=1`). A Magazine story with no
+draft says that the first one is written with an assistant; nothing here starts it. Test: `tests/v3-story-flow.browser.mjs`.
 
 **Needs you** (route `needs-you`) is version three's own: `screens/needs-you.js` and `needs-you.css`, listed in `index.html` before Home's files (it was drawn by Home's file until then). Every class is `n3-` and every rule in `needs-you.css` starts with `.v3-ny`. The page is one centred column; each question is a piece of paper: the question as the title, one quiet line (its subject as a link when the app says that subject exists, then who asked and when), then its answers as ordinary buttons under a hairline, with "Answer later" as the quiet one. The first one waiting has the accent border. A task that is not a yes or no (a link, with nothing to choose but "Done") shows its first sentence as the title, the rest as a plain line, and one main button that takes him there. Answering is `needs-you.answer`, as before; an answered question keeps its place with "Change it". "Answer later" sends nothing and answers nothing: it closes the question on this page until the page is opened again, and a quiet line offers it back ("Show it"). For an assistant every answer, "Change it" and "Answer later" is off with the reason. When nothing waits the page says "Nothing needs you." and offers "Back to Home". The file gives `v2.shared.needs` (the paper item and its answering, `askList`), which Home uses for the same item. Test: `tests/v3-needs-you.test.mjs`.
 
@@ -290,3 +309,8 @@ only look (they never write a key): their line "You have unsaved words in Write 
 key and at every version three slot of the same piece.
 
 Tests: `tests/v3-shell.test.mjs`, `tests/v3-home.test.mjs`, `tests/v3-needs-you.test.mjs`, `tests/v3-research.test.mjs`, `tests/v3-looks.test.mjs`, `tests/v3-write.test.mjs`, `tests/v3-write-start.test.mjs`, `tests/v3-read.test.mjs`, `tests/v3-check.test.mjs`, `tests/v3-slides.test.mjs`, `tests/v3-carousel.test.mjs`, and in a real browser `tests/v3-carousel.browser.mjs`, `tests/v3-write-words.browser.mjs`, `tests/v3-write-editing.browser.mjs`. Nothing scrolls sideways: `node scripts/review-sideways.mjs --v3` (or `--only=v3`).
+
+**A page with nothing to show** (25 December 2026) is one shared piece, `v2.ui.none({title, lines, actions})` in
+`public/v2/shell/parts.js` (`.v2-none`): a missing subject, topic, group or Carousel, and a subject with nothing to check yet.
+It has a title he can read, one quiet line and the real way on; the server's own sentence is shown only when something
+went wrong, never when a thing is simply not there (`v2.ui.subjectGone`).

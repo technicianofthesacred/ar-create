@@ -93,6 +93,14 @@ test('doubtful words in use block the final yes until Adrian confirms them; his 
  assert.equal(p.layouts.post.frames[0].words[0].corrected,true,'his correction is marked as his');
 });
 
+test('words Adrian read through and put in use are not doubted again by the studio; an unread or changed transcript still is', async () => {
+ let mine=false;const asked=[],s=createInstagramStudio({dataDir:fs.mkdtempSync(path.join(os.tmpdir(),'ig-read-')),library:{...library,confirmedByHim:(id,hash)=>{asked.push([id,hash]);return mine;}},teaTerms:TERMS});
+ const p=await as(AGENT,()=>s.propose({operationId:op(),title:'Read already',door:'art',material:{transcripts:[{sourceId:T_ID,sourceHash:T_HASH}],photos:[]}}));
+ const doubts=async()=>[...new Set((await s.read({id:p.id})).flagStatus.map(f=>f.status))];
+ assert.ok(p.flags.length);assert.deepEqual(await doubts(),['open']);mine=true;assert.deepEqual(await doubts(),['in-transcript']);assert.deepEqual(asked.at(-1),[T_ID,T_HASH],'the exact words he read, not only the recording');
+ mine=false;assert.deepEqual(await doubts(),['open'],'nothing is kept: it is asked each time');
+});
+
 test('captions label every part: his exact quote, a suggested wording beside the original, or a draft', async () => {
  let {s,p}=await opened();const L=lineStarting(p,'I think every crack');
  await assert.rejects(as(AGENT,()=>s.layout({...stamp(p),storyId:'S1',format:'post',caption:'He told me “every crack is a story of a life”.'})),e=>e.status===403,'invented quotation');

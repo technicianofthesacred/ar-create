@@ -10,6 +10,7 @@ import {ACCOUNTS_COMMANDS, ACCOUNTS_BODY} from './commands/accounts.mjs';
 import {TEMPLATES_COMMANDS, TEMPLATES_HUMAN_ONLY, TEMPLATES_BODY} from './commands/templates.mjs';
 import {TRANSCRIPT_CHECK_COMMANDS, TRANSCRIPT_CHECK_HUMAN_ONLY, TRANSCRIPT_CHECK_BODY} from './commands/transcript-check.mjs';
 import {PHONE_PICKUP_COMMANDS, PHONE_PICKUP_HUMAN_ONLY, PHONE_PICKUP_BODY} from './commands/phone-pickup.mjs';
+import {IDEA_BOARD_COMMANDS, IDEA_BOARD_BODY} from './commands/idea-board.mjs';
 import {TEAJIA_LINK_COMMANDS, TEAJIA_LINK_HUMAN_ONLY, TEAJIA_LINK_BODY} from './commands/teajia-link.mjs';
 import {SUBJECT_LINES_COMMANDS, SUBJECT_LINES_HUMAN_ONLY, SUBJECT_LINES_BODY} from './commands/subject-lines.mjs';
 import {STORY_PAGE_COMMANDS, STORY_PAGE_HUMAN_ONLY, STORY_PAGE_BODY} from './commands/story-page.mjs';
@@ -18,6 +19,7 @@ import {SUBJECT_FACTS_COMMANDS, SUBJECT_FACTS_HUMAN_ONLY, SUBJECT_FACTS_BODY} fr
 import {INSTAGRAM_KEPT_COMMANDS, INSTAGRAM_KEPT_HUMAN_ONLY, INSTAGRAM_KEPT_BODY} from './commands/instagram-kept.mjs';
 import {SUBJECT_PLACES_COMMANDS, SUBJECT_PLACES_HUMAN_ONLY, SUBJECT_PLACES_UNDO, SUBJECT_PLACES_BODY} from './commands/subject-places.mjs';
 import {STANDING_COMMANDS} from './commands/standing.mjs';
+import {AGENT_GUIDE_COMMANDS} from './commands/agent-guide.mjs';
 import {RESEARCH_TOPICS_COMMANDS, RESEARCH_TOPICS_HUMAN_ONLY, RESEARCH_TOPICS_READ_ONLY, RESEARCH_TOPICS_UNDO, RESEARCH_TOPICS_BODY} from './commands/research-topics.mjs';
 
 /**
@@ -153,7 +155,7 @@ const BODY = {
   '/api/consent/people/remove': ['parentStudyId','pieceKey?','operationId','expectedRevision','expectedHash','personId','reason'],
   '/api/consent/share/answer': ['parentStudyId','pieceKey?','operationId','expectedRevision','expectedHash','question:comfort|accuracy','answer:yes|not-yet','note?'],
   '/api/consent/share/override': ['parentStudyId','pieceKey?','operationId','expectedRevision','expectedHash','reason'],
-  '/api/consent/share/release': ['parentStudyId','pieceKey?','operationId','expectedRevision','expectedHash'],
+  '/api/consent/share/release': ['parentStudyId','pieceKey?','operationId','expectedRevision','expectedHash','piece? (the form key this yes is for, such as out:<id> or ig:<id>; without it the yes covers every piece)'],
   '/api/presence': ['stage', 'scope:{kind,id}', 'dirty', 'sequence'],
   '/api/simmer/board': ['subject', 'operationId', 'expectedRevision', 'expectedHash', 'board'],
   '/api/simmer/intake': ['subject? (or title for a new subject)', 'title?', 'operationId', 'folder? (full path Adrian named)', 'photos? (file names in it)', 'words?:[{text,said?:typed|spoken}] (his exact words)', 'group?', 'collectionId?', 'expectedRevision?', 'expectedHash?', 'resume?:{expectedRevision,expectedHash} (identical interrupted operation only)'],
@@ -166,7 +168,7 @@ function section(route) {
   if (/^(subject-places|subject-lines|story-page|subjects?\/standing)(\/|$)/.test(r)) return 'subjects';
   const rules = [[/^first-flow\/material-triage$/, 'material'], [/^(concept|study\/human-direction|study\/direction)/, 'direction'], [/^(library|sources|collections|collection-relationships|connections|icloud-albums|evidence|study-originals|study\/source-context)/, 'library'], [/^material/, 'material'],
     [/^(study-draft|study-ai)/, 'draft'], [/^(study\/(outputs|carousel-make)|carousel|article|exports|shared-articles|shared-carousels|instagram|teajia-link|looks?(\/|$)|accounts?(\/|$)|templates?(\/|$))/, 'outputs'], [/^study\/share/, 'share'], [/^consent/, 'consent'], [/^(study\/footage|study\/photos|study\/media-usage|media)/, 'media'],
-    [/^(study\/research|study-research|research-material|research|first-flow)/, 'research'], [/^(pieces|state)/, 'piece'], [/^(source-sessions|recordings|ingestion|transcript-tools|transcription)/, 'transcript'],
+    [/^(study\/research|study-research|research-material|research|ideas|first-flow)/, 'research'], [/^(pieces|state)/, 'piece'], [/^(source-sessions|recordings|ingestion|transcript-tools|transcription)/, 'transcript'],
     [/^inquiries/, 'collection'], [/^work-continuity/, 'continuity'], [/^magazine/, 'magazine'], [/^(terminal|ai\/execution|requests|passage)/, 'agent-runtime'], [/^(writing-template|guidance|voice-corrections)/, 'writing'],
     [/^(i64os|capabilities|events|presence|leases|journal)/, 'system']];
   return rules.find(([pattern]) => pattern.test(r))?.[1] || 'system';
@@ -207,6 +209,7 @@ export const CUSTOM_COMMANDS = [
   ...TRANSCRIPT_CHECK_COMMANDS,
   ...PHONE_PICKUP_COMMANDS,
   ...TEAJIA_LINK_COMMANDS,
+  ...IDEA_BOARD_COMMANDS,
   ...SUBJECT_PLACES_COMMANDS,
   ...SUBJECT_LINES_COMMANDS,
   ...STORY_PAGE_COMMANDS,
@@ -214,6 +217,7 @@ export const CUSTOM_COMMANDS = [
   ...SUBJECT_OUT_COMMANDS,
   ...INSTAGRAM_KEPT_COMMANDS,
   ...STANDING_COMMANDS,
+  ...AGENT_GUIDE_COMMANDS,
   ...RESEARCH_TOPICS_COMMANDS,
   ['GET', '/api/simmer/board', ['subject']], ['POST', '/api/simmer/board', ['subject', 'operationId', 'expectedRevision', 'expectedHash', 'board']],
   // Simmer from a chat: an agent carries Adrian's photos and exact words in, proposes onto the board, and records the dish he names.
@@ -242,7 +246,7 @@ export const PROSE_SAVES = Object.freeze(['POST /api/study-draft/save', 'POST /a
 /** Human-only decisions an agent may carry from a chat with Adrian, with his exact words (actor.mjs chatDecider). */
 export const CHAT_RELAYABLE = Object.freeze(new Set(['POST /api/instagram/choose', 'POST /api/instagram/confirm', 'POST /api/instagram/meaning', 'POST /api/instagram/ready', 'POST /api/consent/people/answer']));
 /** Decisions only a human makes. Agents propose; the record says who decided. */
-const HUMAN_ONLY = new Set([...PROSE_SAVES, 'POST /api/study-draft/capture-sources', 'POST /api/study-draft/capture-sources/stop', 'POST /api/study-draft/set-aside', 'POST /api/study-draft/check/keep', 'POST /transcription/{id}/review', 'POST /api/instagram/choose', 'POST /api/instagram/confirm', 'POST /api/instagram/meaning', 'POST /api/instagram/ready', 'POST /api/source-sessions/check','POST /api/recordings/source','POST /api/study/language/accept','POST /api/study/language/reject','POST /api/source-language/accept','POST /api/source-language/reject','POST /api/study/outputs/visual-review','POST /api/magazine/working-draft/ai/run', 'POST /api/magazine/working-draft/ai/accept', 'POST /api/magazine/working-draft/ai/reject', 'POST /api/first-flow/material-triage', 'POST /api/magazine/working-draft/share-feedback/prepare-mapping', 'POST /api/magazine/working-draft/share-feedback/prepare-paragraph', 'POST /api/magazine/working-draft/share-feedback/undo', 'POST /api/magazine/mechanical-check', 'POST /api/source-sessions/translation-accept', 'POST /api/magazine/working-draft/prepare', 'POST /api/magazine/working-draft/edit', 'POST /api/magazine/working-draft/undo', 'POST /api/study-ai/accept', 'POST /api/study-ai/reject', 'POST /api/voice-corrections/decide', 'POST /api/voice-corrections/rewrites', 'POST /api/study-ai/human-contract', 'POST /api/study/share/fact', 'POST /api/study/share/save', 'POST /api/study/share/undo',
+const HUMAN_ONLY = new Set([...PROSE_SAVES, 'PUT /api/state', /* the whole project record at once, his words included */ 'POST /api/study-draft/capture-sources', 'POST /api/study-draft/capture-sources/stop', 'POST /api/study-draft/set-aside', 'POST /api/study-draft/check/keep', 'POST /transcription/{id}/review', 'POST /api/instagram/choose', 'POST /api/instagram/confirm', 'POST /api/instagram/meaning', 'POST /api/instagram/ready', 'POST /api/source-sessions/check','POST /api/recordings/source','POST /api/study/language/accept','POST /api/study/language/reject','POST /api/source-language/accept','POST /api/source-language/reject','POST /api/study/outputs/visual-review','POST /api/magazine/working-draft/ai/run', 'POST /api/magazine/working-draft/ai/accept', 'POST /api/magazine/working-draft/ai/reject', 'POST /api/first-flow/material-triage', 'POST /api/magazine/working-draft/share-feedback/prepare-mapping', 'POST /api/magazine/working-draft/share-feedback/prepare-paragraph', 'POST /api/magazine/working-draft/share-feedback/undo', 'POST /api/magazine/mechanical-check', 'POST /api/source-sessions/translation-accept', 'POST /api/magazine/working-draft/prepare', 'POST /api/magazine/working-draft/edit', 'POST /api/magazine/working-draft/undo', 'POST /api/study-ai/accept', 'POST /api/study-ai/reject', 'POST /api/voice-corrections/decide', 'POST /api/voice-corrections/rewrites', 'POST /api/study-ai/human-contract', 'POST /api/study/share/fact', 'POST /api/study/share/save', 'POST /api/study/share/undo',
   'POST /api/shared-articles/requests/{id}/accept', 'POST /api/shared-articles/requests/{id}/reject', 'POST /api/shared-carousels/requests/{id}/accept', 'POST /api/shared-carousels/requests/{id}/reject',
   'POST /api/article/make/{id}/accept', 'POST /api/consent/people/sent', 'POST /api/consent/people/answer', 'POST /api/consent/people/remove', 'POST /api/consent/share/answer', 'POST /api/consent/share/override', 'POST /api/consent/share/release', 'POST /api/inquiries/association/change', 'POST /api/inquiries/references/change', 'POST /api/inquiries/direction-references/change']);
 
@@ -699,3 +703,5 @@ for (const key of RESEARCH_TOPICS_HUMAN_ONLY) HUMAN_ONLY.add(key);
 for (const key of RESEARCH_TOPICS_READ_ONLY) CUSTOM_READ_ONLY.add(key);
 Object.assign(UNDO, RESEARCH_TOPICS_UNDO);
 Object.assign(BODY, RESEARCH_TOPICS_BODY);
+// The idea board (runtime/commands/idea-board.mjs): where an idea stands, sits and what it touches.
+Object.assign(BODY, IDEA_BOARD_BODY);

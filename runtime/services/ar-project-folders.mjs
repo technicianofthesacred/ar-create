@@ -537,6 +537,27 @@ doing: AR Create explicit project action
       });
     });
   }
+  /** For the start of the app only, when it is the one owner of this folder and nothing of its own can be running.
+   * Clears the busy marks a stopped run left, then finishes a save it had already written down in full.
+   * A record that changed since is left alone and stays for a person, as before. */
+  function settleAfterStop(projectId) {
+    const cleared = [], finished = [], left = [];
+    const mark = (file, ours, name) => {
+      const stat = fs.lstatSync(file, { throwIfNoEntry: false });
+      if (!stat || !stat.isFile() || stat.isSymbolicLink() || stat.nlink !== 1 || !ours(stat)) return;
+      fs.unlinkSync(file); cleared.push(name);
+    };
+    mark(ownedFile("adapter.lock"), stat => stat.size === 0, "adapter.lock");
+    const b = load(projectId), run = location(b.roots.workflow, "Workflow/_mag-running.md", true);
+    // Only the mark withRun writes. An empty one is the same mark, cut off before its words reached the disk.
+    mark(run, stat => stat.size === 0 || stat.size < 4096 && /\ndoing: AR Create explicit project action\n$/.test(fs.readFileSync(run, "utf8")), "_mag-running.md");
+    for (const item of workflowReadiness(projectId).unresolved) {
+      if (!["pending", "partial", "applied"].includes(item.state)) { left.push(item); continue; }
+      try { recoverOperation({ projectId, operationId: item.operationId }); finished.push(item.operationId); }
+      catch (error) { left.push({ ...item, reason: error.message }); }
+    }
+    return { projectId, cleared, finished, left };
+  }
   // This is an inspection, not a launch lock. A command launcher must inspect
   // again while holding the same exclusive Magazine run marker.
   function workflowReadiness(projectId) {
@@ -558,7 +579,7 @@ doing: AR Create explicit project action
     }
     return { projectId, ready: unresolved.length === 0, unresolved };
   }
-  return { bind,readDraftStatus,readDraftProjection,prepareDraftCorrespondence:input=>nativeRequest(input,'draft-prepare'),rebindDraftCorrespondence:input=>nativeRequest(input,'draft-rebind'),applyDraftOperations:(input,internal)=>nativeRequest(input,'draft-operations',internal),undoDraftOperation:input=>nativeRequest(input,'draft-undo'),restoreDraftVersion:input=>nativeRequest(input,'draft-restore'), readBinding: (id) => structuredClone(load(id)), scan, add, reconnect, readWorkflow, workflowReadiness, answerQuestion: (input) => change(input, "answer"), reviseAnswer: (input) => change(input, "revise-answer"), editDraft: (input) => change(input, "edit"), inspectOperation, recoverOperation };
+  return { bind,readDraftStatus,readDraftProjection,prepareDraftCorrespondence:input=>nativeRequest(input,'draft-prepare'),rebindDraftCorrespondence:input=>nativeRequest(input,'draft-rebind'),applyDraftOperations:(input,internal)=>nativeRequest(input,'draft-operations',internal),undoDraftOperation:input=>nativeRequest(input,'draft-undo'),restoreDraftVersion:input=>nativeRequest(input,'draft-restore'), readBinding: (id) => structuredClone(load(id)), scan, add, reconnect, readWorkflow, workflowReadiness, answerQuestion: (input) => change(input, "answer"), reviseAnswer: (input) => change(input, "revise-answer"), editDraft: (input) => change(input, "edit"), inspectOperation, recoverOperation, settleAfterStop };
 }
 export {
   createBoundProjectFolders,

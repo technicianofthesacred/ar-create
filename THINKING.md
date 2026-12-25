@@ -38,3 +38,33 @@ Direction and design conversations for AR Create that produced decisions, reject
 **What this entry exists to prevent:** Future Claude: do not re-propose labelled reading sections, compressed AI-style distillations, digesting at taking in, free tags, or mixing interpretation into a source's levels without addressing the reasons above. The rules live in docs/research/wisdom-bank/WISDOM-BANK.md.
 
 ---
+
+## 2026-12-19 — The idea board as the home, and a graph underneath it
+
+**Topic:** Adrian's handoff made the idea board AR Create's landing home. Over the evening he asked for many visual directions, chose the infinite canvas (a knowledge graph you zoom) mixed with working views, and raised MNSTRY Atelier as a possible foundation under AR Create and i64 OS.
+
+**Convergent answer:** One graph of ideas and everything that feeds them, read from AR Create's existing records, shown one ring at a time on a zoomable canvas, with Lanes and Journey as lenses. Atelier's pattern (typed files, named links, audience, bounded slices) is adopted; the package first runs on a separate Git knowledge folder that AR Create writes into. Plan: docs/plans/2026-12-19-idea-board.md.
+
+**Rejected paths, with reasons:**
+- A simplified board only: loses the depth of the network he wants.
+- Atelier installed under the whole vault at once: the vault holds his only copies, i64 OS already writes front matter there, Atelier expects Git and is v0.5.
+- A separate graph database: links stay records with a reason (as in the wisdom bank entry above).
+
+**The honest tensions left unresolved:** which rendering sets the look (14, 15, 16 recommended); one shared vocabulary across i64 OS, AR Create and Atelier; whether keep should gain an Undo.
+
+**Concrete next moves, in order:** the graph read with tests; the canvas as the first screen; then the build order in the plan. Work resumes in Codex.
+
+---
+
+## 2026-12-25: The ideas go into the Atelier portfolio he already has
+
+**Topic:** The trial promised in the entry above ran on throwaway copies, and Adrian chose where the copy of the ideas lives.
+
+**Convergent answer:** A folder of its own in his existing private Atelier portfolio, written one way by `scripts/ideas-to-atelier.mjs`. This replaces the separate Git knowledge folder of 19 December. AR Create stays the home of the ideas and of search; Atelier is the map and the checker beside them.
+
+**Rejected paths, with reasons:**
+- A new separate knowledge folder: a second Atelier store to look after.
+- Atelier as the home or the search for ideas: its lookup reads titles, summaries and tags, never the words inside a note or recording.
+- Copying recordings, transcripts or note text: Atelier's private marking is a label, not a lock.
+
+**The honest tensions left unresolved:** one shared vocabulary across i64 OS, AR Create and Atelier; whether the copy should ever refresh by itself; linking an idea to a tea in the library.

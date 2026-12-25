@@ -1,0 +1,12 @@
+.cv{position:relative;height:1000px;overflow:hidden;background-color:#f1eee6;background-image:radial-gradient(#d8d3c6 1px,transparent 1px);background-size:24px 24px}
+.tools{position:absolute;left:24px;top:20px;right:24px;display:flex;gap:12px;align-items:center;z-index:5}
+.lens{display:flex;background:var(--paper);border:1px solid var(--hair);border-radius:999px;padding:4px;box-shadow:0 2px 8px rgba(0,0,0,.05)}
+.lens span{padding:7px 16px;border-radius:999px;font-size:13.5px;color:var(--quiet)}.lens span.on{background:var(--ink);color:var(--paper)}
+.tools .say{margin-left:auto;width:420px;height:44px;box-shadow:0 2px 8px rgba(0,0,0,.05)}
+.crumb{background:var(--paper);border:1px solid var(--hair);border-radius:999px;padding:8px 14px;font-size:13px;color:var(--quiet)}.crumb b{color:var(--ink)}
+.zoom{position:absolute;left:24px;bottom:28px;display:flex;flex-direction:column;background:var(--paper);border:1px solid var(--hair);border-radius:12px;overflow:hidden;z-index:5}.zoom span{width:40px;height:38px;display:grid;place-items:center;font-size:18px;color:var(--quiet);border-bottom:1px solid var(--hair)}.zoom span:last-child{border:0;font-size:11px}
+.mini{position:absolute;right:24px;bottom:28px;width:190px;height:120px;background:var(--paper);border:1px solid var(--hair);border-radius:12px;z-index:5;overflow:hidden}
+.mini i{position:absolute;width:6px;height:6px;border-radius:50%}.mini .vp{position:absolute;border:1.5px solid var(--ink);border-radius:4px}
+svg.links{position:absolute;inset:0;z-index:1}
+.region{position:absolute;border-radius:40px;z-index:0}
+.rl{position:absolute;font:500 30px Lora,serif;color:rgba(45,48,42,.35);z-index:1}

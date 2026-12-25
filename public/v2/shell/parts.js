@@ -11,6 +11,7 @@
  const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  // Line icons, drawn for version two. 24 by 24, stroke only, so they take the text colour.
  const PATHS={
+  idea:'M12 3a6 6 0 0 0-3.500 10.900V16h7v-2.100A6 6 0 0 0 12 3zM9.500 20h5',
   home:'M4 11l8-7 8 7v9H4zM10 20v-6h4v6',search:'M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14zM16 16l4 4',plus:'M12 5v14M5 12h14',
   sun:'M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4',
   moon:'M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z',ask:'M5 5h14v10H10l-5 4z',back:'M15 5l-7 7 7 7',chev:'M9 6l6 6-6 6',right:'M5 12h14M13 6l6 6-6 6',
@@ -36,6 +37,16 @@
   const href=advanced?root.v2?.advanced?.(advanced===true?{}:advanced):'';
   return `<div class="v2-notbuilt" data-v2-notbuilt><p><b>Not built yet.</b>${what?' '+esc(what):''}</p>${href?`<a class="v2-out" href="${esc(href)}">Open in Advanced${icon('out')}</a>`:''}</div>`;
  }
+
+ /** A page with nothing to show: what is the matter as its title, a quiet line or two, and the real way on. Every dead end
+     and empty page is this one. actions: [{href,label,kind,out}]; the first is where he most
+     likely wants to go. kind: primary | secondary | quiet; out: it leaves for the existing workspace. */
+ function none({title,lines=[],actions=[],cls='',attrs=''}){
+  return `<div class="v2-none${cls?' '+cls:''}"${attrs?' '+attrs:''}><h1 tabindex="-1">${esc(title)}</h1>${[].concat(lines).filter(Boolean).map(l=>`<p>${esc(l)}</p>`).join('')}<p class="v2-none-go">${actions.map(a=>`<a class="ar-${a.kind||'secondary'}" href="${esc(a.href)}">${esc(a.label)}${a.out?icon('out'):''}</a>`).join('')}</p></div>`;
+ }
+ /** The app answered that it has no such subject (and not that something else went wrong on the way). */
+ const subjectGone=error=>error?.status===404&&/subject/i.test(String(error.message||''));
+ const NO_SUBJECT=Object.freeze({title:'This subject could not be found',lines:['It may have been removed, or the link is old.']});
 
  // ---- the message area: one quiet line at a time, read out to screen readers ----
  let area=null,timer=null;
@@ -118,5 +129,5 @@
   if(typeof entry!=='string'||!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(entry))return '';
   return `<a class="ar-link" data-tea-record href="https://www.teajia.com/admin/compass?tab=library&amp;entry=${esc(entry)}" target="_blank" rel="noopener noreferrer">Open tea record${icon('out')}</a>`;
  }
- root.V2Parts=Object.freeze({teaRecordLink,esc,icon,ring,step,notBuilt,say,undo,sheet,reorder,storyProse});
+ root.V2Parts=Object.freeze({teaRecordLink,esc,icon,ring,step,notBuilt,none,subjectGone,NO_SUBJECT,say,undo,sheet,reorder,storyProse});
 })(window);

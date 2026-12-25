@@ -1,3 +1,14 @@
+---
+title: "How the Mac gives phone recordings a better transcript"
+kg:
+  id: ar-create:phone-pickup
+  type: document
+  status: active
+  audience: private
+  relations:
+    depends_on: ["ar-create:words", "mandala:voice"]
+---
+
 # Phone pickup: the Mac improves recordings made on the phone
 
 Recordings made in the phone oracle (mandalacodes) get a quick draft from Groq on the phone. The Mac picks them up and gives them AR Create's better transcript. The phone's draft stays as the raw record.

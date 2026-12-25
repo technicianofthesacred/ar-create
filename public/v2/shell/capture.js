@@ -332,6 +332,8 @@
     try{
      const file={name:dr.name,base64:await base64Of(dr.blob)};
      const r=await fileIn(file);
+     // A screen that asked for the recording takes it from here (Ideas makes an idea of it).
+     if(typeof options.onSaved==='function'){unurl(dr.url);S.draft=null;S.busy=false;close();options.onSaved(r.source);return;}
      const note=await transcriptNote(r.source.id);
      unurl(dr.url);S.draft=null;S.busy=false;
      finish({text:`<b>Recording</b> ${whereWords([r.home])}.`,r,notes:[note,...(r.why?[attachNote(r.why)]:[])]});

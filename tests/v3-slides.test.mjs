@@ -37,6 +37,7 @@ async function mount({answers,params={id:PIECE},query={kind:'output',subject:'de
   call:async(name,input={})=>{calls.push({name,input});const a=answers[name];if(a===undefined)throw Object.assign(new Error('Unknown '+name),{kind:'refused'});if(a instanceof Error)throw a;return typeof a==='function'?a(input):JSON.parse(JSON.stringify(a));},
   isHuman:()=>true,actor:()=>'human:adrian',actorName:a=>a,brand:()=>{},
   ui:{esc,icon:n=>'<i data-ic="'+n+'"></i>',say(){return ()=>{};},reorder:()=>()=>{}}};
+ w.eval(read('public/v2/shell/parts.js'));w.v2.ui.none=w.V2Parts.none;
  w.eval(code);
  const el=w.document.getElementById('main');el.innerHTML=def.render({});
  const aborter=new w.AbortController();
@@ -161,18 +162,18 @@ test('the drawings are the renderer\'s own, untouched: the same page in a sandbo
  assert.match(css,/\.v2-page\.v3-slides\.sl\{[^}]*--bigw:min\(670px,max\(220px,calc\(\(100dvh - 200px\) \* \.8\)\)\)/,'the slide keeps its size');
 });
 
-test('without a Carousel: "No Carousel is open", one quiet line, Back to Home; other dead ends say what and lead back', async () => {
+test('without a Carousel: "No Carousel is open", one quiet line, Back to the Desk; other dead ends say what and lead back', async () => {
  let r=await mount({answers:ok,query:{kind:'output'}});
  let n=r.doc.querySelector('[data-s3-none]');
  assert.equal(n.querySelector('h1').textContent,'No Carousel is open');assert.equal(n.querySelector('p').textContent,'Open a Carousel from its subject to see its slides.');
- assert.deepEqual([...n.querySelectorAll('a')].map(a=>[a.textContent,a.getAttribute('href')]),[['Back to Home','#/']]);assert.equal(r.calls.length,0);
+ assert.deepEqual([...n.querySelectorAll('a')].map(a=>[a.textContent,a.getAttribute('href')]),[['Back to the Desk','#/desk']]);assert.equal(r.calls.length,0);
  r=await mount({answers:{'instagram.plan.get':Object.assign(new Error('Name the plan by its id.'),{status:400,kind:'refused'})},params:{id:'none'},query:{}});
  n=r.doc.querySelector('[data-s3-none]');
- assert.equal(txt(n),'No Carousel is openOpen a Carousel from its subject to see its slides.Back to Home');assert.doesNotMatch(txt(r.doc.body),/Name the plan by its id/);
+ assert.equal(txt(n),'No Carousel is openOpen a Carousel from its subject to see its slides.Back to the Desk');assert.doesNotMatch(txt(r.doc.body),/Name the plan by its id/);
  r=await mount({answers:{'instagram.plan.get':Object.assign(new Error('No Instagram plan has that id.'),{status:404,kind:'refused'})},query:{}});
  assert.equal(r.doc.querySelector('[data-s3-none] h1').textContent,'No Carousel is open');
  r=await mount({answers:{'instagram.plan.get':Object.assign(new Error('The app could not answer. Nothing was changed.'),{status:500,kind:'failed'})},query:{}});
- assert.equal(txt(r.doc.querySelector('[data-s3-none]')),'The slides could not be readThe app could not answer. Nothing was changed.Back to Home');
+ assert.equal(txt(r.doc.querySelector('[data-s3-none]')),'The slides could not be readThe app could not answer. Nothing was changed.Back to the Desk');
  r=await mount({answers:{...ok,'study.outputs':()=>view([carousel()])},params:{id:'nope'}});
  n=r.doc.querySelector('[data-s3-none]');assert.match(n.querySelector('h1').textContent,/was not found/);
  assert.deepEqual([...n.querySelectorAll('a')].map(a=>[a.textContent,a.getAttribute('href')]),[['Back to The lantern night','#/subject/demo-lantern']]);

@@ -55,3 +55,14 @@ test('an opened step says what it is for in one sentence, and promises photograp
   assert.equal(S.about(step('transcript', 'done'), article), ''); assert.equal(S.about(step('facts', 'todo'), article), '');
   for (const id of ['dish', 'yes']) assert.match(S.about(step(id, 'todo'), article), /[.?]$/);
 });
+test('the first draft of a Magazine story cannot be started here; once there are words they are opened here', () => {
+ assert.equal(S.here(step('words', 'next'), article, {magazine: true}), false); assert.equal(S.here(step('words', 'done'), article, {magazine: true}), true); assert.equal(S.here(step('words', 'next'), article), true);
+});
+test('a piece that is out with words changed since its check is behind; one that is not out, or still checked, is not', () => {
+ const out = {...article, out: {where: 'x'}}; assert.equal(S.behind([step('check', 'flag')], out), true); assert.equal(S.behind([step('check', 'done')], out), false); assert.equal(S.behind([step('check', 'flag')], article), false); assert.equal(S.behind(), false);
+});
+
+test('a piece whose yes was given to another piece asks for its own, in one plain sentence', () => {
+ const c = S.card({id: 'yes', name: 'Your yes', state: 'todo', note: 'Not given for this piece yet'}, {kind: 'instagram', name: 'Carousel'});
+ assert.deepEqual([c.body, c.go], ['Your earlier yes was for another piece. This one waits for its own.', 'Give your yes']);
+});

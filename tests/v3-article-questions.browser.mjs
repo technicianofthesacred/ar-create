@@ -190,7 +190,7 @@ async function checkQuestions({page,panel,ask,draft,before,write,context,base}){
   await page.goto(write('mag-salt-lake-weaver'));
   assert.deepEqual((await (await response).json()).questions, []);
   await panel.waitFor({state: 'hidden'});
-  await page.goto(base + '/v3/index.html#/');
+  await page.goto(base + '/v3/index.html#/desk');
   const needs = await context.request.get(base + '/api/needs-you?status=all');
   assert.equal((await needs.json()).asks.length, 0);
   assert.equal(await page.getByText('How should the maker be introduced?', {exact: true}).count(), 0);

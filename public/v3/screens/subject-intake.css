@@ -10,6 +10,7 @@
 .subj-in-sub{margin-top:var(--s1);font-size:var(--size-detail);color:var(--fg-muted)}
 .subj-in-story{margin-top:var(--s2,8px)}
 .subj-in-story[hidden]{display:none}
+@layer ar-master{.subj .subj-in-story a.subj-link{display:inline-flex!important;align-items:center!important;min-height:var(--ctl-h)!important}}
 .subj-in-story svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
 .subj-in-card{margin-top:var(--s2);padding:var(--s5);border:1px solid var(--edge);border-radius:var(--r-surface);background:var(--surface-card)}
 .subj-in-card.first{margin-top:var(--s5)}
@@ -138,6 +139,22 @@
 .subj-ph-acts{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2);margin-top:20px;padding-top:var(--s4);border-top:1px solid var(--edge)}
 .subj-ph-acts span{margin-left:auto;font-size:var(--size-detail);color:var(--fg-muted)}
 .subj[data-intake] .subj-step [data-subj-embed="arrange"]:has([data-subj-startarrange]){display:none}
+/* The layout editor, opened here, was coloured for a dark page. Its tools take this page's colours; the article inside keeps the dark
+   paper it is made on, so what he sees is what is saved. When nothing changed since, the editor's own line about it says nothing. */
+.subj[data-intake] .subj-step .subj-embed .ar-composition-workbench{background:var(--surface-card)!important;color:var(--fg-main)}
+.subj[data-intake] .subj-step .subj-embed .ar-composition-workbench .ar-output-reader.cwb-paper{background:var(--tj-read-bg)!important}
+.subj[data-intake] .subj-step .subj-embed .ar-composition-workbench .cwb-paper .ar-recorded-prose{padding-inline:20px}
+.subj[data-intake] .subj-step .subj-embed .ar-composition-workbench :is(.cwb-toolbar,.cwb-tabs,.cwb-canvas,.cwb-inspector,.cwb-status,.cwb-manuscript-receipt,.cwb-new-options,.cwb-no-photo){background:transparent!important;border-color:var(--edge)!important}
+.subj[data-intake] .subj-step .subj-embed .ar-composition-workbench .cwb-new-options{background:var(--surface-card)!important}
+.subj[data-intake] .subj-step .subj-embed .ar-composition-workbench :is(h1,h2,h3,strong):not(.ar-output-reader *){color:var(--fg-main)!important}
+.subj[data-intake] .subj-step .subj-embed .ar-composition-workbench :is(.cwb-field,.cwb-help,.cwb-status,.cwb-status>span,.cwb-tabs button span,.cwb-manuscript-receipt,.cwb-menu-label,.cwb-rename,.cwb-stale,.cwb-no-photo,.cwb-empty-mark){color:var(--fg-muted)!important}
+.subj[data-intake] .subj-step .subj-embed .ar-composition-workbench .cwb-saved a{color:var(--fg-main)!important;text-decoration:underline}
+.subj[data-intake] .subj-step .subj-embed .ar-composition-workbench .cwb-field :is(input,textarea,select){background:var(--surface-card)!important;color:var(--fg-main)!important;border-color:var(--edge-strong)!important}
+.subj[data-intake] .subj-step .subj-embed .ar-composition-workbench .cwb-photo-list .cwb-photo-row{background:transparent!important;border-color:var(--edge)!important;color:var(--fg-main)!important}
+.subj[data-intake] .subj-step .subj-embed .ar-composition-workbench .cwb-photo-list .cwb-photo-row[aria-pressed=true]{background:var(--fill)!important;border-color:var(--fg-main)!important}
+.subj[data-intake] .subj-step .subj-embed .ar-composition-workbench .cwb-manuscript-receipt:not(.is-stale){display:none!important}
+.subj[data-intake] .subj-step .subj-embed .ar-composition-workbench .cwb-manuscript-receipt.is-stale{flex-wrap:wrap!important;background:var(--fill)!important}
+.subj[data-intake] .subj-step .subj-embed .ar-composition-workbench .cwb-status>span:last-child:not(:first-child){display:none}
 @layer v2-controls{
  .subj .subj-ph-tile{display:block!important;width:100%!important;height:auto!important;min-height:0!important;padding:0!important;border:0!important;border-radius:var(--r-control)!important;background:transparent!important;box-shadow:none!important;color:inherit!important;font:inherit!important;text-align:left!important;white-space:normal!important;transform:none!important;transition:none!important;cursor:pointer}
  .subj .subj-ph-tile:focus-visible{outline:2px solid var(--edge-ink)!important;outline-offset:2px!important}
@@ -221,9 +238,14 @@ dialog.v2-sheet.subj-optsdlg{width:min(520px,calc(100% - 24px))}
  .subj-in-row .acts:has(.subj-in-open:only-child){position:absolute;inset:0;margin:0}
  .subj-in-row .subj-in-open:only-child{--ctl-h:100%;width:100%;opacity:0}
  .subj-in-row .subj-in-open:only-child:focus-visible{opacity:1}
+ /* the same for a step whose one button is "Open" and that holds nothing else to press */
+ .subj-in-did:has(>:is(a,button)[aria-label^="Open"]):not(:has(>div :is(a,button,summary,audio,video))){position:relative}
+ @layer ar-master{.subj-in-did:not(:has(>div :is(a,button,summary,audio,video)))>:is(a,button)[aria-label^="Open"]{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;margin:0!important;opacity:0}
+  .subj-in-did:not(:has(>div :is(a,button,summary,audio,video)))>:is(a,button)[aria-label^="Open"]:focus-visible{opacity:1}}
  /* and a mark at its end says so */
  .subj-in-row:has(.subj-in-open:only-child){grid-template-columns:40px minmax(0,1fr) 16px}
- .subj-in-row:has(.subj-in-open:only-child)::after{content:"";grid-column:3;grid-row:1;justify-self:center;width:7px;height:7px;border:solid var(--fg-muted);border-width:1.6px 1.6px 0 0;transform:rotate(45deg)}
+ .subj-in-did:has(>:is(a,button)[aria-label^="Open"])::after{margin-right:5px}
+ .subj-in-row:has(.subj-in-open:only-child)::after,.subj-in-did:has(>:is(a,button)[aria-label^="Open"]):not(:has(>div :is(a,button,summary,audio,video)))::after{content:"";grid-column:3;grid-row:1;justify-self:center;width:7px;height:7px;border:solid var(--fg-muted);border-width:1.6px 1.6px 0 0;transform:rotate(45deg)}
 }
 @media (prefers-reduced-motion:reduce){.subj-in-row .bar i{transition:none}.subj-in-row .bar.some i{width:100%;animation:none;opacity:.5}}
 .subj .subj-in p{text-wrap:pretty}

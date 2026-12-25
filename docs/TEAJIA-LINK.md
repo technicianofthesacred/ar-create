@@ -1,3 +1,14 @@
+---
+title: "How AR Create keeps things from Teajia and offers pieces back"
+kg:
+  id: ar-create:teajia-link
+  type: document
+  status: active
+  audience: private
+  relations:
+    depends_on: ["teajia:ar-create-link"]
+---
+
 # The Teajia link: AR Create keeps, Teajia shows
 
 Adrian, 16 December 2026: AR Create keeps and shapes everything he shares (his words from Claude threads and voice, photos, films, links); Teajia shows the finished pieces. "This actually needs to connect to AR Create. AR Create's role is to do this and to be interconnected." The Teajia side is written in Teajia's `docs/agents/AR-CREATE-CONTENT-MACHINE.md`.
@@ -10,7 +21,7 @@ Adrian, 16 December 2026: AR Create keeps and shapes everything he shares (his w
 
 ## How it works (pull, never push)
 
-Teajia and every cloud Claude thread cannot reach this Mac, so the Mac asks, only when told to (no timer).
+Teajia and every cloud Claude thread cannot reach this Mac, so the Mac asks: when told to, and when Adrian opens the Ideas board (at most once in ten minutes, and nothing while the board is closed).
 
 | Step | Who | Tool |
 |---|---|---|
@@ -19,6 +30,8 @@ Teajia and every cloud Claude thread cannot reach this Mac, so the Mac asks, onl
 | Each is filed whole into the Library, folder `Kept from Claude/<yyyy-mm>`: words as a note with what it is about at the top, a photo as the photo itself (true bytes), a film or link as a note holding the link | AR Create | Library import |
 | Teajia is told, with the Library id and hash, and drops its copy | AR Create | Teajia `mark_kept_taken` (preview, then confirm) |
 | A finished piece is offered back; it lands only in his own view | `teajia offer` | Teajia `offer_photograph`, `offer_tea_note`, `create_article_draft` |
+
+**An idea he tells Claude, from any thread or his phone, becomes a card on the Ideas board.** The thread keeps his exact words with `keep_this`, `about.type` `idea`, `about.name` a short title, and `about.id` a hint: the stream, then a slash and what it becomes, joined by `+` (`tea/article+reel`, `art/post`; all of it optional). It is filed like any kept words and then added to the board, once, pointing at that note. A photo kept the same way becomes the idea's photo.
 
 Teajia keeps an untaken entry until AR Create has it. An entry AR Create cannot read stays on Teajia; one it fails to file three times is set aside and shown in `teajia kept`.
 
