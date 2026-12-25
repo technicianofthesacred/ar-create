@@ -677,3 +677,9 @@ see Delivery's candidate and installed evidence.
 Adrian saw the board drawn with his own ideas and approved it: "Yes, please do build it like in the picture, it looks great."
 One home for every idea, tea and art, whatever it becomes; Instagram is one of the things an idea becomes, never a second list.
 Ideas told to any Claude land on the board. Home moves to Desk. Agents add and propose; stages, letting go and his words stay his.
+
+### 25 December 2026: Nobody is quoted without being asked
+
+Adrian chose the cautious rule, "Stop me", for an article that quotes someone who has not been asked, and chose its place from three pictures: the top of the list in Check.
+A voice quoted from a recording in use holds the piece until he answers for that person: ask them, no need to ask with a reason, or his own voice. Only he answers.
+This extends "Every way out respects the consent hold" (3 November). A yes given before it stands until that record changes. People named, pictured or retold without quote marks are still his to list.
