@@ -7,7 +7,7 @@
    "path": "LESSONS.md",
    "source": "~/.claude/skills/mag/LESSONS.md",
    "sha256": "132101c0f718e49eca96f888cc39dab526fe1b96a34a8f8731aeb369ecf7741c",
-   "editedSha256": "f688c3fb6e473bdd99d46b8870040635376b0b932dbb29f1d7c9804999ef923c",
+   "editedSha256": "108a5f778f514a0d6ecf5ff91fc372b2569ba5a37c4ac6f3654bc0062af5901f",
    "editedBecause": "lessons added in the repo on 2026-10-24 (484afb2: the map entry and \"Research and documents are for people and agents\"); the installed copy is the 6 Oct original; 2026-12-25: general wording in the repo; a host keeps its own version in privateEditorialDir"
   },
   {
