@@ -65,6 +65,15 @@ test('a correction inside a moment shows and says so; one beside it changes noth
   assert.deepEqual([two.state, two.words, two.from, two.to, two.note], ['kept', 'hurry a leaf', [1, 3], [1, 5], undefined]);
 });
 
+test('words marked again after a correction are the moment he already has, with its exact times', async t => {
+  const f = await setup(t), pot = await f.idea('The pot'), first = await f.act('mark', {jobId: f.rec.id, from: [1, 2], to: [1, 4], words: 'hurry a leaf'}); await f.act('mark', {jobId: f.rec.id, from: [0, 1], to: [0, 2], words: 'the bred'});
+  await f.retype([0], 'So the bread is ready.'); await f.retype([1], 'You really cannot hurry a leaf that is damp.');
+  const again = await f.act('mark', {jobId: f.rec.id, from: [1, 3], to: [1, 5], words: 'hurry a leaf', ideaId: pot}); assert.equal(again.momentId, first.momentId); assert.equal(again.moments.length, 2);
+  const m = again.moments.find(x => x.id === first.momentId); assert.deepEqual([m.start, m.end, m.exact, m.ideas], [first.moments[0].start, first.moments[0].end, true, [pot]]);
+  const bread = await f.act('mark', {jobId: f.rec.id, from: [0, 1], to: [0, 2], words: 'the bread'}); assert.equal(bread.moments.length, 2, 'the corrected words themselves too');
+  assert.equal((await f.act('mark', {jobId: f.rec.id, from: [1, 2], to: [1, 5], words: 'cannot hurry a leaf'})).moments.length, 3, 'a wider stretch is its own moment');
+});
+
 test('only he marks, places and lets go, on the page; anyone reads; a stale reading marks nothing', async t => {
   const f = await setup(t), body = () => ({operationId: randomUUID(), jobId: f.rec.id, ...HURRY});
   assert.equal((await f.agent('POST', '/api/moments/mark', body())).status, 403); assert.equal((await f.agent('GET', '/api/moments')).status, 200);

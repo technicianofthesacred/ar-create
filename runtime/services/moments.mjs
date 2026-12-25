@@ -151,10 +151,12 @@ export function createMoments({dataDir,transcript,title=()=>'',ideas}={}){
     if(!JOB.test(input.jobId||''))fail('jobId is the recording\'s own id.');
     if(typeof input.words!=='string'||!input.words.trim()||input.words.length>MAX_WORDS)fail('Send the words as they read on the page.');
     if(input.ideaId!==undefined)await known(input.ideaId);
-    const now=passageOf(transcript(input.jobId),input.from,input.to);
+    const seen=transcript(input.jobId),now=passageOf(seen,input.from,input.to);
     if(!now.words)fail('Those words were taken out of the transcript.',409);
     if(now.words!==split(input.words).join(' '))fail('Those words changed since you read them. Read the recording again; nothing was marked.',409);
-    let m=record.moments.find(x=>!x.letGoAt&&x.jobId===input.jobId&&x.times===now.times&&x.at[0]===now.at[0]&&x.at[1]===now.at[1]&&x.run===now.run);
+    // Where each marked moment is now, through every correction: the same words are the same moment, with the times it already has.
+    const here=x=>{const n=momentNow(x,seen);return !!n.from&&stableJson([n.from,n.to])===stableJson([input.from,input.to]);};
+    let m=record.moments.find(x=>!x.letGoAt&&x.jobId===input.jobId&&here(x));
     if(!m){
      if(record.moments.length>=MAX_MOMENTS)fail('There are '+MAX_MOMENTS+' moments, which is as many as this holds.',409);
      m={id:randomUUID(),jobId:input.jobId,...now,markedAt:at,markedBy:by};record.moments.push(m);
