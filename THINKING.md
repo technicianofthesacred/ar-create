@@ -53,3 +53,18 @@ Direction and design conversations for AR Create that produced decisions, reject
 **The honest tensions left unresolved:** which rendering sets the look (14, 15, 16 recommended); one shared vocabulary across i64 OS, AR Create and Atelier; whether keep should gain an Undo.
 
 **Concrete next moves, in order:** the graph read with tests; the canvas as the first screen; then the build order in the plan. Work resumes in Codex.
+
+---
+
+## 2026-12-25: The ideas go into the Atelier portfolio he already has
+
+**Topic:** The trial promised in the entry above ran on throwaway copies, and Adrian chose where the copy of the ideas lives.
+
+**Convergent answer:** A folder of its own in his existing private Atelier portfolio, written one way by `scripts/ideas-to-atelier.mjs`. This replaces the separate Git knowledge folder of 19 December. AR Create stays the home of the ideas and of search; Atelier is the map and the checker beside them.
+
+**Rejected paths, with reasons:**
+- A new separate knowledge folder: a second Atelier store to look after.
+- Atelier as the home or the search for ideas: its lookup reads titles, summaries and tags, never the words inside a note or recording.
+- Copying recordings, transcripts or note text: Atelier's private marking is a label, not a lock.
+
+**The honest tensions left unresolved:** one shared vocabulary across i64 OS, AR Create and Atelier; whether the copy should ever refresh by itself; linking an idea to a tea in the library.
