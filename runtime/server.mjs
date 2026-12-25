@@ -60,6 +60,7 @@ import {createStudyPhotos,studyPhotoPreviewInput} from './services/study-photos.
 import {createStudyOwnedPhotoBindings} from './services/study-owned-photo-bindings.mjs';
 import {createConceptWork} from './services/concept-work.mjs';
 import {createConsentDesk} from './services/consent-desk.mjs';
+import {createQuotedVoices} from './services/quoted-voices.mjs';
 import {createStudyHumanDirection} from './services/study-human-direction.mjs';
 import {createStudyResearchChoices} from './services/study-research-choices.mjs';
 import {createStudyQuoteLinks} from './services/study-quote-links.mjs';
@@ -381,7 +382,7 @@ export async function createServer({ dataDir = path.join(root, 'data'), i64osDir
     for(const link of links)if(link.ids.includes(id)){let story=null;try{story=magazineVault.projects.byFile(link.path);}catch{}if(story?.storyId)out.add(story.storyId);}
     out.delete(id);return [...out];
   };
-  const consentDesk=createConsentDesk({dataDir,library,aliases:consentAliases});
+  const consentDesk=createConsentDesk({dataDir,library,aliases:consentAliases,...(studyDrafts?{quotedIn:createQuotedVoices({drafts:studyDrafts})}:{})});
   const magazineVault=createMagazineVault({...magazineConfig,dataDir,consentDesk,events,journal,leases,editorialRoot:path.join(root,'..','editorial'),intakeEngine:recordings.magazineIntake});
   // createStore holds the one-owner record for this folder when shared articles are on, so no other app can be mid-save here.
   if(sharedArticles&&studyDrafts)for(const item of studyDrafts.settleAfterStop()){
@@ -401,7 +402,7 @@ export async function createServer({ dataDir = path.join(root, 'data'), i64osDir
   // Coordination and navigation/selection are not authored changes. Keep them out of edit activity.
   const NOT_JOURNALED=new Set(['presence.post','leases.acquire','leases.release','journal.handoff','journal.ask','first-flow.select','study.photos.select','study.human-direction.select','study-draft.open']);
   // Decisions whose reason belongs in the journal line itself (Adrian overriding the consent hold, taking a person off).
-  const JOURNAL_REASONS=new Set(['consent.share.override','consent.people.remove']);
+  const JOURNAL_REASONS=new Set(['consent.share.override','consent.people.remove','consent.voices.answer']);
   // The path the router will act on, so the journal reads the same spelling it does (the human-only gate checks every spelling, see gateSpellings):
   // decoded, as routeRequest matches it, and URL-normalised under /transcription/, as the recordings router
   // matches it (that folds `..`, `.` and backslashes). Null when the path cannot be decoded; the router refuses that.

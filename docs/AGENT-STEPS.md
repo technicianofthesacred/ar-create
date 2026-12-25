@@ -256,13 +256,13 @@ Workflow/4-Review/CHECK - <story> (story, round N).md saves directly. Fixes to t
 
 1. Read: `consent.desk`
 2. Do: `consent.claims.record`, `consent.claims.link`, `consent.claims.flag`, `consent.people.record`, `consent.people.draft-request`
-3. His alone (refused to agents with 403): `consent.people.sent`, `consent.people.answer`, `consent.share.answer`, `consent.share.override`, `consent.share.release`
+3. His alone (refused to agents with 403): `consent.people.sent`, `consent.people.answer`, `consent.voices.answer`, `consent.share.answer`, `consent.share.override`, `consent.share.release`
 
 **AR Create subject**
 
 1. Read: `consent.desk`
 2. Do: `consent.claims.record`, `consent.claims.link`, `consent.claims.flag`, `consent.people.record`, `consent.people.draft-request`
-3. His alone (refused to agents with 403): `consent.people.sent`, `consent.people.answer`, `consent.share.answer`, `consent.share.override`, `consent.share.release`
+3. His alone (refused to agents with 403): `consent.people.sent`, `consent.people.answer`, `consent.voices.answer`, `consent.share.answer`, `consent.share.override`, `consent.share.release`
 
 **Done when:** Given, or everyone said yes.
 

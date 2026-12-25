@@ -197,12 +197,12 @@ export const STEPS = Object.freeze([
   magazine: {
    read: ['consent.desk'],
    do: ['consent.claims.record', 'consent.claims.link', 'consent.claims.flag', 'consent.people.record', 'consent.people.draft-request'],
-   yours: ['consent.people.sent', 'consent.people.answer', 'consent.share.answer', 'consent.share.override', 'consent.share.release'],
+   yours: ['consent.people.sent', 'consent.people.answer', 'consent.voices.answer', 'consent.share.answer', 'consent.share.override', 'consent.share.release'],
   },
   subject: {
    read: ['consent.desk'],
    do: ['consent.claims.record', 'consent.claims.link', 'consent.claims.flag', 'consent.people.record', 'consent.people.draft-request'],
-   yours: ['consent.people.sent', 'consent.people.answer', 'consent.share.answer', 'consent.share.override', 'consent.share.release'],
+   yours: ['consent.people.sent', 'consent.people.answer', 'consent.voices.answer', 'consent.share.answer', 'consent.share.override', 'consent.share.release'],
   },
   doneWhen: 'Given, or everyone said yes.',
  }),

@@ -83,21 +83,30 @@ async function walk(browser, width) {
 
     await link('Read').or(button('Read')).first().click(); await p.waitForURL(/read\//); const check = link('Check it').or(button('Check it')); await check.waitFor();
     await show('read-through', {1: p.locator('main').getByText(MINE), 2: check, 3: link('Change the words').or(button('Change the words'))});
-    await check.click(); await p.waitForURL(/check\//); await button('Check it now').click(); const answer = link('Answer the questions'); await answer.waitFor({timeout: 30000});
-    const quotes = p.getByText(/Every quote is in your source, word for word/); await show('check-piece', {1: quotes, 2: answer});
-    const people = await p.getByText('No one is listed').count(); // the piece quotes the grower, and nobody has said so
-    await answer.click(); await step().waitFor();
+    await check.click(); await p.waitForURL(/check\//); await button('Check it now').click(); const answer = button('Answer the questions'); await answer.waitFor({timeout: 30000});
+    const quotes = p.getByText(/Every quote is in your source, word for word/), asking = p.locator('[data-ck-asking]');
+    // The piece quotes the grower, and nobody has asked them: his yes waits until he has answered for them.
+    await asking.waitFor(); assert.ok(await answer.isDisabled(), 'the yes waits for the people he quotes'); await p.evaluate(() => scrollTo(0, 0));
+    await show('ask-quoted', {1: asking.locator('.ck3-words').first(), 2: button('Add them to ask', asking), 3: button('No need to ask', asking)});
+    await button('Add them to ask', asking).click(); await asking.getByLabel('Whose voice is this?').fill('Mrs Oda'); if (out) {await quiet(); await p.screenshot({path: path.join(out, `${width}-x-name.png`)});}
+    await button('Add them to ask', asking).click(); await asking.waitFor({state: 'detached'});
+    const go = link('Answer the questions'); await go.waitFor(); await p.evaluate(() => scrollTo(0, 0)); await show('check-piece', {1: quotes, 2: go});
+    await go.click(); await step().waitFor();
 
+    // She was asked and said yes: his to record, and until he does the piece stays on hold.
+    const said = step().getByLabel('Their answer'), held = step().getByText('Mrs Oda has not given consent', {exact: false}); await held.waitFor(); await said.selectOption('yes'); await p.evaluate(() => document.activeElement?.blur());
+    await show('their-answer', {1: said, 2: button('Save answer', step())});
+    await button('Save answer', step()).click(); await held.waitFor({state: 'detached'});
     const yes = n => step().getByRole('button', {name: 'Yes', exact: true}).nth(n);
     for (const n of [0, 1]) {await yes(n).click(); await p.waitForFunction(k => document.querySelectorAll('.subj-step.zoomed [aria-pressed=true],.subj-step.zoomed [aria-checked=true]').length > k, n);}
-    await show('give-yes', {1: yes(0), 2: yes(1), 3: p.getByText('Add a person', {exact: true}), 4: button('Yes, release this')});
+    await button('Yes, release this').scrollIntoViewIfNeeded(); await show('give-yes', {1: yes(0), 2: yes(1), 3: button('Yes, release this')});
     await button('Yes, release this').click(); await step().getByText('Your yes is kept.', {exact: false}).waitFor(); await button('Say it is out', step()).click();
 
     const where = p.getByLabel('Where it went'); await where.fill('The spring newsletter');
     await show('say-out', {1: link('Save the finished page as a file'), 2: where, 3: button('It is out')});
     await button('It is out').click(); await p.getByText('Everything is done.').waitFor(); const doneInView = await p.getByText('Everything is done.').evaluate(e => {const b = e.getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight;});
     assert.deepEqual(errors, [], 'no page error on the way');
-    return {width, height: p.viewportSize().height, ok: true, steps, seen: {quotesSomeoneButListsNoOne: people > 0, doneInView}};
+    return {width, height: p.viewportSize().height, ok: true, steps, seen: {doneInView}};
   } catch (e) {if (out) await p.screenshot({path: path.join(out, `${width}-stopped.png`)}); return {width, ok: false, stoppedAfter: steps.at(-1)?.id || 'the start', error: String(e.message || e).slice(0, 500), steps};}
   finally {await ctx.close(); await new Promise(r => {server.close(r); server.closeAllConnections?.();}); fs.rmSync(home, {recursive: true, force: true});}
 }

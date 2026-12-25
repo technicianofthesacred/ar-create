@@ -58,6 +58,14 @@
 .ck3 .ck3-list li{display:block;padding:8px 0;border-top:1px solid var(--edge);min-width:0;font:400 var(--size-ui)/var(--lh-ui) var(--font-ui);color:var(--fg-main);overflow-wrap:anywhere}
 .ck3 .ck3-list li:last-child{padding-bottom:0}
 .ck3 .ck3-list b{font-weight:600}
+/* the people quoted and not asked yet: their words, his answer, and the one field an answer can need */
+.ck3 [data-ck-asking] .ck3-list li{display:grid;gap:8px;padding:12px 0}
+.ck3 [data-ck-asking] .ck3-list li:last-child{padding-bottom:0}
+.ck3 [data-ck-settled] .ck3-b{margin-top:8px}
+.ck3 .ck3-ask,.ck3 .ck3-same{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.ck3 .ck3-same .ck3-quiet{flex:1 1 100%}
+.ck3 .ck3-field{display:grid;gap:4px;font:400 var(--size-detail)/var(--lh-ui) var(--font-ui);color:var(--fg-muted)}
+.ck3 .ck3-field input{box-sizing:border-box;width:100%;min-width:0;min-height:var(--ctl-h);padding:0 10px;border:1px solid var(--edge-strong);border-radius:var(--r-control);background:var(--surface-card);color:var(--fg-main);font:400 var(--size-ui)/var(--lh-ui) var(--font-ui)}
 .ck3 .ck3-proof{font:400 var(--size-detail)/var(--lh-ui) var(--font-ui);color:var(--fg-muted);min-width:0}
 .ck3 .ck3-proof summary{cursor:pointer;font-weight:600;padding:4px 0}
 .ck3 .ck3-proof summary:focus-visible{outline:2px solid var(--edge-ink);outline-offset:2px;border-radius:var(--r-control)}
