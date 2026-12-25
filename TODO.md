@@ -7,10 +7,10 @@ Reconciled 10 November 2026; installed release refreshed 13 November 2026 (versi
 Read from the plans, open pull requests, code and tests. "Launch" has no written definition yet; this list assumes it means Adrian making real pieces with the app from start to finish, on his Mac, with nothing private in the public code.
 
 1. **One real piece taken all the way by Adrian.** The path works on invented data. No record shows a real recording going from the talk to a finished Article and Carousel that he accepted by eye.
-2. **Finished work that is not in the app yet.** Pull request #316 joins the steps from a recording to "It is out", #317 gives each piece its own yes, and #320 keeps his place and words when he moves between Write and Read. Each changes screens, so each needs his look before it merges.
+2. **Finished work he has not looked at yet.** The steps from a recording to "It is out" (#316) and a separate yes for each piece (#317) merged on 25 December. #320, which keeps his place and words when he moves between Write and Read, is still open and changes screens, so it needs his look first.
 3. **A second copy of his saved work.** The home holds the only copies. The tool is built ([BACKUP](docs/BACKUP.md)); he has to choose where the copy lives and how often it is taken.
 4. **Private material out of the public code and its history.** Handled separately; it has to finish before the repository is shown to anyone.
-5. **Checks that catch a break before he does.** The 105 test files that never ran are in the suite as of this list, and the known security warnings in outside packages are closed.
+5. **Checks that catch a break before he does.** The 105 test files that never ran are in the suite as of this list. One known security warning is left: a specially made web page could freeze the app while it reads the page in (parse5, through jsdom 25). Moving to jsdom 27.0.1 closes it and was tried on 25 December: about five old tests need adjusting to it first.
 
 ## Next useful checkpoint
 
@@ -40,7 +40,7 @@ Except the Magazine check, each of these runs in a fresh worktree against `npm r
 - [ ] Finish Arrange: cover, opener, body and closing roles, captions and credits, placing and removing each item independently, previews, exact exports and Undo where allowed. (C04/C05/C06, S08 to S12)
 - [ ] Show useful Research preparation, a proposal backed by sources, and Adrian's decision carried into the right output. Literal Library search is not fact checking or meaning-based search. (C01/C03/C04, S03 to S06)
 - [ ] Topic organization and a docked Find, Where used and History panel, as separate enhancements. Keep existing folders and owners. (C02/C04/C05)
-- [ ] Try to reproduce the old console 409 on the history request before Direction, before changing anything; PR160's fix was reverted in PR161. If it no longer happens, leave the current words and context as they are. (C02/C04, S04 to S06)
+- [ ] The old 409 on the history request before Direction did not come back on 25 December, in Advanced on invented data: unsaved words, the piece and the cursor all stayed in place through Source, Research and Direction. A different, harmless 409 shows in the console each time: `/api/first-flow` is asked about a project that is not the selected one. Still to walk: the same trip starting from version three's Write. (C02/C04, S04 to S06)
 - [ ] Check the remaining Magazine command and editorial paths against the single-writer lock, using the installed CLI and exact revisions. Originals stay read-only. (C04/C06)
 - [ ] Measure transcript correction accuracy on one small example before adding an extra grading pass. (C03/C04, S02)
 - [x] Refresh the dependency audit and verify web article extraction with the patched Readability 0.6.0. Runtime, MCP SDK and UI kit reported zero production findings after the update. (C04/C06)

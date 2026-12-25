@@ -141,6 +141,8 @@
   }catch(error){fail(error);}
  }
  async function fileIn(id,groupId,after){try{const t=await v2.call('research-topics.read',{id});await v2.call('research-topics.save',{id,...v2.expect(t),groupId});await after?.();}catch(error){fail(error);}}
+ /** A topic or group that is not there, or could not be read: the way back is always Research. */
+ const missing=(error,what)=>{const gone=error?.status===404||/^That is not a (topic|group) id/.test(String(error?.message||''));return v2.ui.none({title:gone?`This ${what} could not be found`:`This ${what} could not be opened`,lines:[gone?'It may have been let go, or the link is old.':error?.message||'Try again in a moment.'],actions:[{href:v2.href('research'),label:'Back to Research'}]});};
  const problem=error=>`<p class="v2-msg" data-tone="bad">${esc(error?.message||'Research could not be read.')}</p>`;
 
  /* ---------- the list: version three's own ---------- */
@@ -183,7 +185,7 @@
   return all.map(([k,label,short])=>`<a class="ar-tab r3-tab" href="${esc(viewHref(k))}" data-rs-view="${k}"${k===show?' aria-current="page"':''}>${label===short?`<span>${esc(label)}</span>`:`<span class="r3-lg">${esc(label)}</span><span class="r3-sm">${esc(short)}</span>`}${counts?` <small>${counts[k]??0}</small>`:''}</a>`).join('');
  }
  /** The Find field: one wide field and its main button. The field itself says what it does. */
- const FIND_SAYS='Find exact words in everything you have gathered';
+ const FIND_SAYS='Find exact words you have gathered';
  function findField(){
   return `<form class="r3-find" data-rs-ask role="search"><label class="h3-find r3-field">${icon('search')}<input name="q" type="search" autocomplete="off" maxlength="256" aria-label="${FIND_SAYS}" placeholder="${FIND_SAYS}"></label><button class="ar-primary" type="submit">Find</button></form><div class="r3-found" data-rs-answer aria-live="polite"></div>`;
  }
@@ -228,7 +230,7 @@
     }
     if(ctx.signal.aborted)return;
     groups=list.groups;const topics=list.topics;
-    count.textContent=plural(list.counts.all,'topic')+'. Most are made from your subjects’ research: what you gather, record and check.';
+    count.textContent=list.counts.all?plural(list.counts.all,'topic')+'. Most are made from your subjects’ research: what you gather, record and check.':'Topics are made from your subjects’ research: what you gather, record and check.';
     el.querySelector('[data-rs-tabs]').innerHTML=tabsHTML(list.counts,show);
     let body='';
     if(show==='all'){
@@ -263,7 +265,7 @@
    const paint=async()=>{
     let list;
     try{[g,list]=await Promise.all([v2.call('research-topics.group',{id}),v2.call('research-topics')]);}catch(error){
-     if(!ctx.signal.aborted)el.querySelector('[data-rs-main]').innerHTML=`<header><h1>Research group</h1></header>${problem(error)}`;
+     if(!ctx.signal.aborted)el.querySelector('[data-rs-main]').innerHTML=missing(error,'group');
      return;
     }
     if(ctx.signal.aborted)return;
@@ -364,7 +366,7 @@
    const id=ctx.params.id,tab=['read','decide','sources'].includes(ctx.query.tab)?ctx.query.tab:'read';let t=null,groups=[];
    const paint=async()=>{
     try{const [topic,list]=await Promise.all([v2.call('research-topics.read',{id}),v2.call('research-topics.groups')]);t=topic;groups=list.groups;}catch(error){
-     if(!ctx.signal.aborted)el.querySelector('[data-rs-body]').innerHTML=`<div class="v2-page">${problem(error)}</div>`;
+     if(!ctx.signal.aborted)el.querySelector('[data-rs-body]').innerHTML=missing(error,'topic');
      return;
     }
     if(ctx.signal.aborted)return;

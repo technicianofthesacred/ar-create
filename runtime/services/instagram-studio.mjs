@@ -15,6 +15,7 @@ import crypto from 'node:crypto';
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
 import {StateError} from '../store.mjs';
+import {durableReplace,keepEarlier} from './files.mjs';
 import {currentActor,isHuman,requireWriteActor,chatDecider} from './actor.mjs';
 import {FORMATS,CAPTION,FACTS,catalog,templateById,codeToLayoutId,renderFrame,frameDocument,sheetDocument,lookRefusal,ownRefusal,frameHeight,isLayoutId} from './instagram-templates.mjs';
 import {sharedTemplates,OWN_ID} from './templates.mjs';
@@ -54,7 +55,6 @@ const content=p=>JSON.stringify({subject:p.subject,title:p.title,door:p.door,loo
 const withHash=p=>({...p,hash:digest(content(p))});
 // Lines a piece leans on: on a frame, quoted in a caption, or in a story's spine.
 const usedLines=(p,format)=>{const out=new Set();for(const [f,l] of Object.entries(p.layouts||{})){if(format&&f!==format)continue;for(const fr of l.frames)for(const w of fr.words)out.add(w.lineId);for(const part of l.caption?.parts||[])if(part.lineId)out.add(part.lineId);}if(!format)for(const s of p.stories||[])for(const id of s.spine)out.add(id);return out;};
-const openFlags=(p,lineIds)=>(p.flags||[]).filter(f=>lineIds.has(f.lineId)&&!p.confirmations?.[f.id]);
 const layoutHash=l=>digest(JSON.stringify({storyId:l.storyId,format:l.format,frames:l.frames,caption:l.caption}));
 
 export function createInstagramStudio({dataDir,library,teaTerms,consentDesk=null,looks=null,accounts=null,templates:ownTemplates=null}={}){
@@ -104,6 +104,13 @@ export function createInstagramStudio({dataDir,library,teaTerms,consentDesk=null
  const accountOf=p=>{const a=accountStore(),lookId=lookOf(p).id;
   if(p.account){const mine=a.load(p.account);return mine?{...a.brief(mine),from:'plan',postsLook:mine.looks.includes(lookId)}:{id:p.account,name:null,service:null,handle:'',link:'',from:'plan',postsLook:false,missing:true};}
   const first=a.defaultFor(lookId);return first?{...a.brief(first),from:'look',postsLook:true}:null;};
+ /**
+  * Lines whose words need no second asking: their recording's transcript is the one Adrian read through and put in use himself,
+  * byte for byte. The studio's own finds (a number, a name) rest on that reading. A doubt an assistant added is still asked.
+  */
+ const readLines=p=>{const his=new Set((p.material?.transcripts||[]).filter(t=>library?.confirmedByHim?.(t.sourceId,t.sourceHash)).map(t=>t.sourceId));return new Set(his.size?(p.lines||[]).filter(l=>his.has(l.sourceId)).map(l=>l.id):[]);};
+ const settled=(f,read)=>f.by==='studio'&&read.has(f.lineId);
+ const openFlags=(p,lineIds)=>{const read=readLines(p);return (p.flags||[]).filter(f=>lineIds.has(f.lineId)&&!p.confirmations?.[f.id]&&!settled(f,read));};
  const file=id=>path.join(dir,id+'.json');
  const serial=(id,fn)=>{const run=(queues.get(id)||Promise.resolve()).then(fn,fn);queues.set(id,run.catch(()=>{}));return run;};
  const load=id=>{if(!UUID.test(id||''))fail('Name the plan by its id.');try{const p=JSON.parse(fs.readFileSync(file(id),'utf8'));if(p.schema!==SCHEMA||p.id!==id)fail('This plan file is not readable.',409);return p;}catch(error){if(error.code==='ENOENT')fail('No Instagram plan has that id.',404);throw error;}};
@@ -131,10 +138,10 @@ export function createInstagramStudio({dataDir,library,teaTerms,consentDesk=null
   if(!scopes.length){if(requireLink)throw Object.assign(new StateError(UNLINKED,423),{hold:unlinkedHold});return;}
   consentDesk.assertNotHeld(scopes,what);
  };
- const view=p=>{const {operations,...rest}=withHash({...empty(),...p});const used=usedLines(rest);
+ const view=p=>{const {operations,...rest}=withHash({...empty(),...p});const used=usedLines(rest),read=readLines(rest);
   const left=placedLeftOut(rest);
-  return {...rest,drawnIn:lookOf(rest),account:accountOf(rest),publishHold:holdOf(rest),coverage:coverage(rest),flagStatus:rest.flags.map(f=>({id:f.id,status:rest.confirmations[f.id]?.verdict||'open',inUse:used.has(f.lineId)})),asks:readAsks(p.id).asks,...(left.length?{placedLeftOut:left}:{})};};
- const write=p=>{fs.mkdirSync(dir,{recursive:true});const tmp=file(p.id)+'.'+process.pid+'.tmp';fs.writeFileSync(tmp,JSON.stringify(p,null,1));fs.renameSync(tmp,file(p.id));};
+  return {...rest,drawnIn:lookOf(rest),account:accountOf(rest),publishHold:holdOf(rest),coverage:coverage(rest),flagStatus:rest.flags.map(f=>({id:f.id,status:rest.confirmations[f.id]?.verdict||(settled(f,read)?'in-transcript':'open'),inUse:used.has(f.lineId)})),asks:readAsks(p.id).asks,...(left.length?{placedLeftOut:left}:{})};};
+ const write=p=>{fs.mkdirSync(dir,{recursive:true});keepEarlier(file(p.id));durableReplace(file(p.id),JSON.stringify(p,null,1));};
  function begin(input,{create=false}={}){
   if(!input||typeof input!=='object'||Array.isArray(input))fail('Send a JSON object.');
   if(!UUID.test(input.operationId||''))fail('Every write needs a fresh operationId (a UUID).');
@@ -734,7 +741,7 @@ async function raiseNeeds(request,studio,plan){
  const v=await r.json().catch(()=>({}));
  const entry=r.ok?{askId:v.id||v.ask?.id||null,flags:fresh.map(f=>f.id),at:new Date().toISOString()}:{askId:null,flags:fresh.map(f=>f.id),at:new Date().toISOString(),error:v.error||('The Needs you list answered '+r.status)};
  const next={asked:r.ok?[...state.asked,...entry.flags]:state.asked,asks:[...state.asks,entry].slice(-50)};
- fs.writeFileSync(studio.asksFile(plan.id),JSON.stringify(next,null,1));
+ durableReplace(studio.asksFile(plan.id),JSON.stringify(next,null,1));
  return next.asks;
 }
 /**

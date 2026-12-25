@@ -67,6 +67,31 @@ export function atomicWrite(file, bytes, { exclusive = false, expectedHash = nul
     if(observed)writeObserver.getStore()?.({file,bytes,phase:'after',observed});
   } finally { if (fd !== undefined) fs.closeSync(fd); fs.rmSync(temporary, { force: true }); }
 }
+/** Replace a small private record whole: a spare file, forced to disk, then swapped in. A power cut leaves the old one
+ * or the new one, never an empty one. Unlike atomicWrite it is not part of a request's saved activity. */
+export function durableReplace(file, bytes) {
+  const temporary = `${file}.${randomUUID()}.tmp`;
+  try {
+    const fd = fs.openSync(temporary, 'wx', 0o600);
+    try { fs.writeFileSync(fd, bytes); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+    fs.renameSync(temporary, file);
+    const dir = fs.openSync(path.dirname(file), 'r'); try { fs.fsyncSync(dir); } finally { fs.closeSync(dir); }
+  } finally { fs.rmSync(temporary, { force: true }); }
+}
+/** Keep the version about to be replaced, in history/<name>/ beside the record; the newest `keep` stay. */
+export function keepEarlier(file, { keep = 40, now = Date.now } = {}) {
+  let bytes; try { bytes = fs.readFileSync(file); } catch (error) { if (error.code === 'ENOENT') return null; throw error; }
+  const dir = path.join(path.dirname(file), 'history', path.basename(file, '.json'));
+  fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+  const names = () => fs.readdirSync(dir).filter(name => /^\d{15}-[a-f0-9]{8}\.json$/.test(name)).sort();
+  const before = names(), mark = digest(bytes).slice(0, 8);
+  if (before.at(-1)?.endsWith(`-${mark}.json`)) return path.join(dir, before.at(-1));
+  // Always after the last one kept, also when two saves land in one millisecond or the clock steps back.
+  const at = Math.max(now(), Number(before.at(-1)?.slice(0, 15) || 0) + 1), kept = path.join(dir, `${String(at).padStart(15, '0')}-${mark}.json`);
+  durableReplace(kept, bytes);
+  for (const old of names().slice(0, -keep)) fs.rmSync(path.join(dir, old), { force: true });
+  return kept;
+}
 export function readJson(file, fallback) {
   if (!fs.existsSync(file)) return structuredClone(fallback);
   regular(file);

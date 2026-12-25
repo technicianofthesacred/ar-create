@@ -14,6 +14,7 @@ test('full collection application creates a project, edits two independent forma
  try{assert.equal(requests.size,0,'application HTTP requests drained before window cleanup');}finally{dom.window.close();dom=null;}};
  t.after(async()=>{try{await closeWindow();}finally{try{if(server?.listening){server.closeAllConnections?.();await new Promise(resolve=>server.close(resolve));}}finally{fs.rmSync(fixture.dir,{recursive:true,force:true});}}});
  server=await createServer({dataDir:config.dataDir,publicDir:path.resolve(import.meta.dirname,'../'),studyOriginalRoots:config.studyOriginalRoots,packageView:{syntheticFixtures:true},sharedArticles:true,researchEnabled:false});await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+ server.keepAliveTimeout=60000; // On a slow machine the default five seconds can close a connection just as the page reuses it.
  const origin='http://127.0.0.1:'+server.address().port,errors=[],console=new VirtualConsole();console.on('jsdomError',e=>{if(!/Could not parse CSS stylesheet|Not implemented: window/.test(e.message))errors.push(e.message+' | '+String(e.detail?.stack||e.detail||''))});
  const html=await (await request(origin+'/document-study/index.html')).text();
  // Use Node's pooled HTTP transport for every real static asset; jsdom's

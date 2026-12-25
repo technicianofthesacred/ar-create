@@ -14,6 +14,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import {recordingPurpose,recordingTitle,qualifiedWords,recordingContext,wordReason} from './recording-attention.mjs';
 import {StateError} from '../store.mjs';
+import {durableReplace} from './files.mjs';
 import {currentActor,isHuman} from './actor.mjs';
 import {CATEGORIES} from './word-prompt.mjs';
 import {findHits,findFixes,findDoubtful,findReplacements,mmss} from './word-recognise.mjs';
@@ -39,8 +40,8 @@ export function createSharedWords({dataDir,library,corrections,needsYou,now=()=>
  const readRecord=id=>{try{const v=JSON.parse(fs.readFileSync(recordFile(id),'utf8'));return v.schema===RECORD_SCHEMA?v:null;}catch(error){if(error.code==='ENOENT')return null;throw error;}};
  const writeRecord=rec=>{
   fs.mkdirSync(recordsDir,{recursive:true,mode:0o700});
-  const file=recordFile(rec.jobId),tmp=file+'.'+process.pid+'.'+crypto.randomUUID()+'.tmp';
-  fs.writeFileSync(tmp,JSON.stringify(rec,null,1),{mode:0o600});fs.renameSync(tmp,file);
+  const file=recordFile(rec.jobId);
+  durableReplace(file,JSON.stringify(rec,null,1));
  };
  const readJob=id=>{try{return JSON.parse(fs.readFileSync(path.join(jobsDir,id+'.json'),'utf8'));}catch{return null;}};
  const open=rec=>rec.items.filter(i=>i.status==='open').length;

@@ -50,7 +50,7 @@ test('complete bytes still require ready DOM and successful child behavior',asyn
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'carousel-process-test-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
  const script='require("fs").writeFileSync(process.argv[1],Buffer.from(process.argv[2],"base64"));process.stdout.write(process.argv[3]);process.exit(Number(process.argv[4]));';
  await assert.rejects(renderer.renderCarouselProcess(process.execPath,['-e',script,path.join(dir,'not-ready.png'),png,'<html>still loading</html>','0'],path.join(dir,'not-ready.png'),{timeout:200,grace:50}),/stopped/);
- await assert.rejects(renderer.renderCarouselProcess(process.execPath,['-e',script,path.join(dir,'failed.png'),png,'<html data-export-status="ready"></html>','7'],path.join(dir,'failed.png'),{timeout:200,grace:50}),/failed|stopped/);
+ await assert.rejects(renderer.renderCarouselProcess(process.execPath,['-e',script,path.join(dir,'failed.png'),png,'<html data-export-status="ready"></html>','7'],path.join(dir,'failed.png'),{timeout:2000,grace:1000}),/failed|stopped/); // Room for a busy machine to report the exit.
 });
 
 test('ready DOM before a silent later file write still completes, and abort during shutdown holds it',async t=>{

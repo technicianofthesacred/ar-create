@@ -150,6 +150,15 @@ test('release blocked while unanswered; Share asks comfort and accuracy; the fin
  assert.equal((await f.write('consent.share.release',{})).exitCode,5,'agent cannot give the final yes');
  const released=await f.write('consent.share.release',{},ADRIAN);
  assert.equal(released.exitCode,0,JSON.stringify(released.result));assert.equal(released.result.release.released.by,ADRIAN);assert.equal(released.result.release.released.current,true);
+ // That yes named no piece, so it covers every piece, as it always did. A yes that names a piece is for that piece alone,
+ // and a yes to a second piece does not make the first look old.
+ assert.equal(released.result.release.coversAll,true);assert.deepEqual(released.result.release.pieces,{});
+ assert.equal((await f.write('consent.share.release',{piece:'out:article-1'})).exitCode,5,'agent cannot give a piece its yes');
+ assert.equal((await f.write('consent.share.release',{piece:'not a piece'},ADRIAN)).exitCode,1);
+ const first=await f.write('consent.share.release',{piece:'out:article-1'},ADRIAN);assert.equal(first.exitCode,0,JSON.stringify(first.result));
+ assert.equal(first.result.release.coversAll,false);assert.deepEqual(Object.keys(first.result.release.pieces),['out:article-1']);
+ const second=await f.write('consent.share.release',{piece:'ig:plan-1'},ADRIAN);assert.equal(second.exitCode,0,JSON.stringify(second.result));
+ assert.deepEqual(Object.entries(second.result.release.pieces).map(([k,v])=>[k,v.current,v.by]),[['out:article-1',true,ADRIAN],['ig:plan-1',true,ADRIAN]]);
  // Someone who said yes to being named, now pictured as well, is open again and holds the release.
  await f.write('consent.people.record',{person:{personId:host.id,name:'Invented Host',appears:['named','pictured']}});
  desk=await f.read();assert.equal(desk.release.held,true);assert.match(desk.release.blockers[0].reason,/now pictured since answering/);assert.equal(desk.release.released.current,false);

@@ -119,7 +119,7 @@
  <section class="h3-desk" data-home-desk aria-labelledby="h3-desk-h" hidden></section>
  <section class="h3-file" data-home-file aria-labelledby="h3-file-h" hidden></section>
  <section class="h3-all" data-home-all aria-labelledby="h3-all-h"><div class="h3-sec-h"><h2 class="h3-title" id="h3-all-h">Everything</h2></div><p class="h3-quiet" data-home-loading>Reading your subjects…</p></section>
- <p class="h3-adv"><a class="h3-act" data-home-advanced href="${esc(v2.advanced({section:'home'}))}" title="The existing workspace">Advanced</a></p>
+ <p class="h3-adv"><a class="h3-act" href="#/looks">Looks</a><a class="h3-act" data-home-library href="${esc(v2.advanced({section:'library'}))}">Library</a><a class="h3-act" data-home-advanced href="${esc(v2.advanced({section:'home'}))}" title="The existing workspace">Advanced</a></p>
 </div>`,
   async mount(el,ctx){
    const root=el.querySelector('[data-home]');if(!root)return;
@@ -402,7 +402,7 @@ ${more>0?`<button type="button" class="${CQ} h3-q h3-more" data-file-more>Show $
     deskStops.forEach(f=>f());deskStops=[];
     if(!live().length){sec.hidden=true;sec.innerHTML='';return;}
     sec.hidden=false;
-    if(!items.length){sec.innerHTML=`<div class="h3-sec-h"><h2 class="h3-title" id="h3-desk-h">On your desk</h2></div><p class="h3-quiet">Nothing on your desk yet.</p>`;return;}
+    if(!items.length){sec.innerHTML=`<div class="h3-sec-h"><h2 class="h3-title" id="h3-desk-h">On your desk</h2></div><p class="h3-quiet">Nothing on your desk yet. The pin beside a subject puts it here.</p>`;return;}
     sec.innerHTML=`<div class="h3-sec-h"><h2 class="h3-title" id="h3-desk-h">On your desk</h2><span>${plural(items.length,'subject')} you are working on now</span></div><div class="h3-cards" data-home-cards>${items.map(card).join('')}</div>`;
     const box=sec.querySelector('[data-home-cards]');
     deskStops.push(v2.ui.reorder(box,{item:'.h3-card',label:el=>el.querySelector('b')?.textContent||'Subject',
@@ -455,7 +455,7 @@ ${all.length?`<div class="h3-tools">
   <div class="h3-seg" role="group" aria-label="View">${[['rows','Rows'],['covers','Covers']].map(([k,l])=>`<button type="button" class="h3-nav" data-view="${k}" aria-pressed="${ui.view===k}">${l}</button>`).join('')}</div>
 </div>`:''}
 ${empty}<div class="h3-groups" data-home-groups>${list}</div>
-${all.length&&ui.group==='folder'?`<div class="h3-foot"><button type="button" class="${CB} h3-btn" data-new-folder>${icon('plus')}New folder</button><span class="h3-quiet">Drag a folder to change the order, or a subject onto a folder to move it.</span></div>`:''}${archive}`;
+${all.length&&ui.group==='folder'?`<div class="h3-foot"><button type="button" class="${CB} h3-btn" data-new-folder>${icon('plus')}New folder</button><span class="h3-quiet h3-by-drag">Drag a folder to change the order, or a subject onto a folder to move it.</span><span class="h3-quiet h3-by-touch">A folder’s arrows change the order. A subject’s menu moves it to a folder.</span></div>`:''}${archive}`;
     if(!arrange)return;
     // Rows use the full drag surface and Alt+arrow. Covers and folders also show move buttons.
     // The new order is read from the screen at the moment of the move.

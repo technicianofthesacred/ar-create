@@ -38,6 +38,16 @@
   return `<div class="v2-notbuilt" data-v2-notbuilt><p><b>Not built yet.</b>${what?' '+esc(what):''}</p>${href?`<a class="v2-out" href="${esc(href)}">Open in Advanced${icon('out')}</a>`:''}</div>`;
  }
 
+ /** A page with nothing to show: what is the matter as its title, a quiet line or two, and the real way on. Every dead end
+     and empty page is this one. actions: [{href,label,kind,out}]; the first is where he most
+     likely wants to go. kind: primary | secondary | quiet; out: it leaves for the existing workspace. */
+ function none({title,lines=[],actions=[],cls='',attrs=''}){
+  return `<div class="v2-none${cls?' '+cls:''}"${attrs?' '+attrs:''}><h1 tabindex="-1">${esc(title)}</h1>${[].concat(lines).filter(Boolean).map(l=>`<p>${esc(l)}</p>`).join('')}<p class="v2-none-go">${actions.map(a=>`<a class="ar-${a.kind||'secondary'}" href="${esc(a.href)}">${esc(a.label)}${a.out?icon('out'):''}</a>`).join('')}</p></div>`;
+ }
+ /** The app answered that it has no such subject (and not that something else went wrong on the way). */
+ const subjectGone=error=>error?.status===404&&/subject/i.test(String(error.message||''));
+ const NO_SUBJECT=Object.freeze({title:'This subject could not be found',lines:['It may have been removed, or the link is old.']});
+
  // ---- the message area: one quiet line at a time, read out to screen readers ----
  let area=null,timer=null;
  const msgArea=()=>area||=doc.getElementById('v2-messages');
@@ -114,5 +124,5 @@
   }
   return box.outerHTML;
  }
- root.V2Parts=Object.freeze({esc,icon,ring,step,notBuilt,say,undo,sheet,reorder,storyProse});
+ root.V2Parts=Object.freeze({esc,icon,ring,step,notBuilt,none,subjectGone,NO_SUBJECT,say,undo,sheet,reorder,storyProse});
 })(window);

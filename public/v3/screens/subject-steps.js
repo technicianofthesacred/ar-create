@@ -15,7 +15,9 @@
   switch(step.id){
    case 'dish':case 'form':return true;
    case 'transcript':return step.state!=='flag'||o.hears>0;
-   case 'words':case 'check':return article;
+   // The first draft of a Magazine story is an assistant's to propose; nothing on this page starts one.
+   case 'words':return article&&!(o.magazine&&['todo','next'].includes(step.state));
+   case 'check':return article;
    case 'photos':return !o.magazine&&!!o.place;
    case 'slides':case 'posttext':return plan&&!!o.drawn;
    case 'yes':case 'publish':return !o.magazine;
@@ -41,7 +43,7 @@
    case 'photos':return {title,body:o.photos?'You have '+count(o.photos,'photograph')+', and none is placed yet.':'None is placed yet.',go:'Choose photographs'};
    case 'check':return {title,body:step.state==='unknown'?'A check is on file. Open it to see what it found.':step.state!=='flag'?'The words are written. Check compares what you quote with your sources.':n?count(n,'thing')+' to look at.':'The words should be checked again.',go:n&&step.state==='flag'?'See what Check found':'Open Check'};
    case 'slides':case 'posttext':return {title,body:step.id==='posttext'?'The slides are laid out. The words that go with them are not written yet.':end(note),go:step.id==='posttext'?'Write the post text':'Open the slides'};
-   case 'yes':return /^(Not answered yet|Your two answers)$/.test(note)?{title,body:'Two questions before it goes out: are you comfortable sharing it, and is it accurate?',go:'Answer the questions'}:{title,body:end(note),go:'Open the questions'};
+   case 'yes':return note==='Not given for this piece yet'?{title,body:'Your earlier yes was for another piece. This one waits for its own.',go:'Give your yes'}:/^(Not answered yet|Your two answers)$/.test(note)?{title,body:'Two questions before it goes out: are you comfortable sharing it, and is it accurate?',go:'Answer the questions'}:{title,body:end(note),go:'Open the questions'};
    case 'publish':return {title:'It is ready to go out',body:'Publish or post it yourself. Then say here where it went.',go:'Say it is out'};
   }
   return {title,body:end(note),go:'Open'};
@@ -78,7 +80,9 @@
   return {now,done:rest.filter(s=>s.state==='done'),later:rest.filter(s=>s.state!=='done'&&(here(s,form,o)||s.state==='wait'&&['story','slides','posttext'].includes(s.id)&&form?.kind==='instagram')),
    away:rest.filter(s=>s.state!=='done'&&!here(s,form,o)&&!(s.state==='wait'&&['story','slides','posttext'].includes(s.id)&&form?.kind==='instagram'))};
  }
- const api=Object.freeze({here,choose,card,result,phrase,label,title,about,weigh});
+ /** Is it out with words that changed after their check? Nothing is asked of him, but it is not said that everything is done. */
+ const behind=(steps=[],form=null)=>!!form?.out&&steps.some(s=>s.id==='check'&&s.state==='flag');
+ const api=Object.freeze({behind,here,choose,card,result,phrase,label,title,about,weigh});
  root.ArSubjectSteps=api;
  if(typeof module==='object'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

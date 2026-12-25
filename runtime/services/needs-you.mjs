@@ -14,6 +14,7 @@ import crypto from 'node:crypto';
 import {createRecordingAttention,recordingAsk} from './recording-attention.mjs';
 import {sharedWordLibrary} from './word-library.mjs';
 import {StateError} from '../store.mjs';
+import {durableReplace} from './files.mjs';
 import {currentActor,isHuman,requireWriteActor} from './actor.mjs';
 
 const SCHEMA='ar-create.needs-you.v1',PREFIX='/api/needs-you',MAX_BODY=64*1024;
@@ -47,8 +48,7 @@ export function createNeedsYou({dataDir,now=()=>Date.now(),onChange=()=>{},recor
  };
  const store=state=>{
   fs.mkdirSync(dir,{recursive:true,mode:0o700});
-  const tmp=file+'.'+process.pid+'.'+crypto.randomUUID()+'.tmp';
-  fs.writeFileSync(tmp,JSON.stringify(state,null,1),{mode:0o600});fs.renameSync(tmp,file);
+  durableReplace(file,JSON.stringify(state,null,1));
  };
  const iso=ms=>new Date(ms).toISOString();
 

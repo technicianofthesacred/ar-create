@@ -313,7 +313,7 @@
   screen,href,go,route:()=>active?{id:active.screen.id,params:{...active.ctx.params},query:{...active.ctx.query},path:active.ctx.path}:null,
   screens:()=>screens.map(s=>({id:s.id,route:s.route})),
   // commands and changes
-  call:(name,input,options)=>client.call(name,input,options),
+  call:(name,input,options)=>client.call(name,input,options),isAsset:u=>client.isAsset(u),asset:(u,options)=>client.asset(u,options),
   on:(filter,fn)=>live.on(filter,fn),
   expect:record=>({expectedRevision:record?.revision??0,...(typeof record?.hash==='string'?{expectedHash:record.hash}:{})}),
   actor:()=>client.actor(),isHuman:()=>client.isHuman(),actorName:C.actorName,Error:C.V2Error,
@@ -324,7 +324,7 @@
   // Helpers a screen offers the others: v2.shared.<screen id> = {...}. The only part of v2 a screen may write to.
   shared:{},
   // the shared pieces
-  ui:Object.freeze({ring:P.ring,step:P.step,notBuilt:P.notBuilt,sheet:P.sheet,say:P.say,undo:P.undo,reorder:P.reorder,icon:P.icon,esc:P.esc}),
+  ui:Object.freeze({ring:P.ring,step:P.step,notBuilt:P.notBuilt,none:P.none,subjectGone:P.subjectGone,NO_SUBJECT:P.NO_SUBJECT,sheet:P.sheet,say:P.say,undo:P.undo,reorder:P.reorder,icon:P.icon,esc:P.esc}),
  });
  root.v2=v2;
  if(doc.readyState==='loading')doc.addEventListener('DOMContentLoaded',start);else setTimeout(start,0);

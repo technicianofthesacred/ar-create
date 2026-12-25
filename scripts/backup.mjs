@@ -7,7 +7,8 @@
 //   node scripts/backup.mjs restore --to <folder> --into <new empty folder> [--snapshot <name>]
 //
 // What it copies: everything under <home>/data except what can be downloaded or rebuilt
-// (recordings/models, recordings/cache) and the marker of the running app, plus RELEASE.json so a copy names the release that wrote it.
+// (recordings/models, recordings/cache) and the marker of the running app, plus RELEASE.json so a copy names the release that wrote it,
+// plus the home's settings file, so a restored home knows its folders. The private relocation proof beside it is not copied.
 //
 // How it keeps them: each file's bytes are stored once under <folder>/objects/<first two>/<sha256>, and each
 // run writes one list, <folder>/snapshots/<time>.json, of every path and the hash of its bytes. A recording
@@ -27,6 +28,7 @@ import {fileURLToPath} from 'node:url';
 export const SNAPSHOT_SCHEMA='ar-create.backup-snapshot.v1';
 // article-owner.json marks the running app, not saved work; a copy that carried it could refuse to start.
 export const DEFAULT_SKIP=['recordings/models','recordings/cache','article-owner.json'];
+export const SETTINGS=['config/local.json'];
 const RETRIES=3;
 
 const fail=message=>{throw new Error(message);};
@@ -128,6 +130,10 @@ export async function save({home,to,keepCount=30,full=false,skip=DEFAULT_SKIP,no
   if(!result){counts.gone++;continue;} // removed while the copy ran
   out['data/'+rel]=result.entry;counts.files++;counts.bytes+=result.entry.size;
   if(result.stored){counts.newFiles++;counts.newBytes+=result.entry.size;}
+ }
+ for(const rel of SETTINGS){
+  const source=path.join(home,...rel.split('/'));if(!(await exists(source))?.isFile())continue;
+  const result=await keep(to,source,previous[rel],full);if(result)out[rel]=result.entry;
  }
  let release=null;
  const releaseFile=path.join(home,'RELEASE.json');

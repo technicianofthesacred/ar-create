@@ -21,6 +21,7 @@
 .v3-research.v3-rt .rs-read h2{margin:12px 0 -4px;font:600 var(--size-ui)/var(--lh-snug) var(--font-ui)}
 .v3-research.v3-rt .rs-lead{font:400 var(--size-ui)/var(--lh-page) var(--font-ui);margin-bottom:0}
 .v3-research.v3-rt .rs-crumbs{font:400 var(--size-detail)/var(--lh-ui) var(--font-ui)}
+.v3-research.v3-rt .rs-crumbs .rs-or{font:inherit}
 .v3-research.v3-rt .rs-crumbs a.rs-grp-link{color:var(--fg-main)}
 .v3-research.v3-rt .rs-say p{font:400 var(--size-ui)/var(--lh-ui) var(--font-ui)}
 .v3-research.v3-rt .rs-say span,.v3-research.v3-rt .rs-say small,.v3-research.v3-rt .rs-src small,.v3-research.v3-rt .rs-talk small{font:400 var(--size-detail)/var(--lh-ui) var(--font-ui)}
@@ -39,3 +40,7 @@
  .v3-research.v3-rt .rs-read{padding:24px 16px 120px}
 }
 .v3-research.v3-rt .rs-take h2{margin:0}
+/* on a phone each part of the line above a topic's name has its own line, so no dot is left hanging at an end */
+@media (max-width:850px){.v3-research.v3-rt .rs-crumbs>.rs-dot{display:none}.v3-research.v3-rt .rs-crumbs>.rs-dot+span{flex-basis:100%}}
+.v3-research.v3-rt .rs-crumbs a.rs-grp-link{position:relative}
+.v3-research.v3-rt .rs-crumbs a.rs-grp-link::after{content:"";position:absolute;inset:-12px 0}

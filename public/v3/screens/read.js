@@ -82,9 +82,12 @@
   const rowsOf=read=>st.story?write().storyRows(read):write().rowsOf(read);
   const watching=()=>st.story?st.story.storyId:st.bindingId;
 
-  function plain(text,{advanced=true}={}){
-   page.innerHTML=`<div class="rd3-none"><p role="status">${esc(text)}</p><p class="rd3-row"><a class="rd3-b" href="${esc(v2.href('subject/:id',{id}))}">${icon('back')}Back to the subject</a>${advanced?`<a class="rd3-b" href="${esc(adv('read'))}">Open in Advanced${icon('out')}</a>`:''}</p></div>`;
+  function plain(text,{advanced=true,title='This piece could not be opened'}={}){
+   page.innerHTML=v2.ui.none({title,lines:[text],cls:'rd3-none',actions:[{href:v2.href('subject/:id',{id}),label:'Back to the subject'},...(advanced?[{href:adv('read'),label:'Open in Advanced',kind:'quiet',out:true}]:[])]});
   }
+  /** The one real step for a piece with no words: Write, which starts the Article when the subject has none. */
+  const firstWords=()=>`<div class="rd3-row"><a class="rd3-b rd3-pri" data-rd-go="write" href="${esc(st.form?to('write'):v2.href('write/:id',{id},{start:st.forms?.length?'article':undefined}))}">Write the first words</a></div>`;
+  const magazine=()=>`<div class="rd3-row"><a class="rd3-b" href="${esc(v2.advanced({}))}">Open the Magazine in Advanced${icon('out')}</a></div>`;
   /** The bar and the page, before any words are on it (so a message can stand in the page's place). */
   /** The saved status in the bar: "Saved 14:06" when the draft says when, "Saved" when it does not. Nothing else stands there. */
   const savedText=()=>{const at=savedAtOf(st.base);return at&&write().savedLabel?write().savedLabel(at):'Saved';};
@@ -109,7 +112,7 @@
    if(un){un.hidden=!st.unsaved;un.innerHTML=st.unsaved?`<div class="rd3-hd"><h2>You have unsaved words in Write on this device</h2></div><p class="rd3-says">This page shows the saved version. Open Write to retry or review them.</p><div class="rd3-acts"><a class="rd3-b" href="${esc(to('write'))}">Open Write</a></div>`:'';}
    if(!st.rows.length){
     text.innerHTML=`<p class="rd3-empty" role="status">This piece has no saved words yet.</p>`;
-    $('[data-rd-foot]').innerHTML=`<div class="rd3-row"><a class="rd3-b rd3-pri" data-rd-go="write" href="${esc(to('write'))}">Write the first words</a></div>`;
+    $('[data-rd-foot]').innerHTML=firstWords();
    }else{
     text.innerHTML=st.rows.map(r=>st.story&&root.studyReadableMarkdown?`<div data-row="${esc(r.id)}">${root.V2Parts.storyProse(r)}</div>`:rowHTML(r)).join('');
     $('[data-rd-foot]').innerHTML=`<p class="rd3-quiet" data-rd-count role="status">${esc(endLine(words))}</p><div class="rd3-row"><a class="rd3-b rd3-pri" data-rd-go="check" href="${esc(to('check'))}">Check it</a><a class="rd3-b" data-rd-go="write" href="${esc(to('write'))}">Change the words</a></div>`;
@@ -153,14 +156,14 @@
     Object.assign(st,{standing:found.standing,forms:found.forms,form:found.form,piece:found.piece,bindingId:found.bindingId,story:found.story||null});
     ctx.setTitle(found.standing.title||'Read');if(found.standing.look)v2.brand(found.standing.look);
     ctx.setAdvanced({subject:id,piece:st.piece||undefined,section:'read'});
-    if(ctx.query.piece&&!found.form){plain('This piece is not one of this subject’s Articles, or it does not exist. Go back to the subject to choose one.',{advanced:false});return;}
-    if(!found.form){frame();$('[data-rd-text]').innerHTML='<p class="rd3-empty" role="status">This subject has no Article yet, so there is nothing to read here.</p>';return;}
+    if(ctx.query.piece&&!found.form){plain('It is not one of this subject’s Articles, or it does not exist.',{advanced:false,title:'This piece could not be found'});return;}
+    if(!found.form){frame();$('[data-rd-text]').innerHTML='<p class="rd3-empty" role="status">This subject has no Article yet, so there is nothing to read here.</p>';$('[data-rd-foot]').innerHTML=firstWords();return;}
     if(st.story){
      let read;
      const S=v2.shared.writeStory;
      if(S&&await S.storyHasNoDraft(st.story)){
       if(ctx.signal.aborted)return;
-      st.none=true;frame();$('[data-rd-text]').innerHTML='<p class="rd3-empty" role="status">This story has no draft yet, so there are no words to read. A draft is started in the Magazine.</p>';$('[data-rd-foot]').innerHTML='';return;
+      st.none=true;frame();$('[data-rd-text]').innerHTML='<p class="rd3-empty" role="status">This story has no draft yet, so there are no words to read. The first draft is written with an assistant, in the Magazine.</p>';$('[data-rd-foot]').innerHTML=magazine();return;
      }
      try{read=await readDraft();}
      catch(error){
@@ -174,7 +177,7 @@
     const read=await readDraft();if(ctx.signal.aborted)return;
     st.base=read;st.rows=rowsOf(read);
     frame();paint();
-   }catch(error){if(ctx.signal.aborted)return;plain(error.message||'This piece could not be opened.');}
+   }catch(error){if(ctx.signal.aborted)return;if(v2.ui.subjectGone(error)){write().noSubject(page);return;}plain(error.message||'This piece could not be opened.');}
   }
   function leave(){gone=true;clearTimeout(timer);root.removeEventListener('storage',onStorage);}
   return {ready:ready(),leave,state:st};

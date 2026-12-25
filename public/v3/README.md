@@ -14,7 +14,7 @@ area. One shell only is loaded: version two's `shell.js` and its top bar never a
 **The two bars keep one clean line** (step 4, 15 December 2026). On a phone (850 wide and under) the top bar holds three
 things that always fit: the mark, a Find field (`.v3-find`, drawn only there) and the theme switch. Needs you and Capture
 are in the phone bar, so they leave the top; "Version two" and "Advanced" stay on the computer bar, and Desk carries
-"Advanced" as one quiet link at its foot on a phone (`.h3-adv`). A subject on the desk with no cover picture shows its
+Looks, Library and "Advanced" as quiet links at its foot on a phone (`.h3-adv`), since the phone bar has no room for them. A subject on the desk with no cover picture shows its
 name only. The piece bar (`bar()` in `screens/write.js`, shared by Write, Read and Check) reads: the way back, which is
 an arrow and the subject's name ("Back to" is its label and title); the piece tabs; Write, Read, Check; the status in
 its one place on the right; then Write's tools by name (Undo, Versions, Sources, Focus; icons with the same names under
@@ -140,6 +140,14 @@ stopped for good (`key-slow`, which is not "no key"), the state answers within f
 interrupted goes on from its saved stages instead of being given up. Tests: `tests/phone-pickup-mac.test.mjs` (this Mac's
 real half with an invented phone site), `tests/v3-home-start.test.mjs`, and in a real browser
 `tests/v3-home-start.browser.mjs`.
+
+**One thing after another on a subject.** A step, the kept lines, the facts, the transcript and "Out in the world" each open
+over the subject's page with an address of their own (`step=` or `over=`), so the browser's Back closes what he opened and
+Forward opens it again; a screen says so by answering `ctx.address(query)` with true, and the frame then does not draw the page
+again. What he finishes closes itself and the page shows the next thing. The kept lines end in a way on ("Write the Article from
+these"), a new Article opens with those lines beside it, a clean Check leads to "Your yes", and that leads to "Say it is out".
+"Save the finished page as a file" opens the Article's own layout at its files (`step=photos&file=1`). A Magazine story with no
+draft says that the first one is written with an assistant; nothing here starts it. Test: `tests/v3-story-flow.browser.mjs`.
 
 **Needs you** (route `needs-you`) is version three's own: `screens/needs-you.js` and `needs-you.css`, listed in `index.html` before Home's files (it was drawn by Home's file until then). Every class is `n3-` and every rule in `needs-you.css` starts with `.v3-ny`. The page is one centred column; each question is a piece of paper: the question as the title, one quiet line (its subject as a link when the app says that subject exists, then who asked and when), then its answers as ordinary buttons under a hairline, with "Answer later" as the quiet one. The first one waiting has the accent border. A task that is not a yes or no (a link, with nothing to choose but "Done") shows its first sentence as the title, the rest as a plain line, and one main button that takes him there. Answering is `needs-you.answer`, as before; an answered question keeps its place with "Change it". "Answer later" sends nothing and answers nothing: it closes the question on this page until the page is opened again, and a quiet line offers it back ("Show it"). For an assistant every answer, "Change it" and "Answer later" is off with the reason. When nothing waits the page says "Nothing needs you." and offers "Back to Home". The file gives `v2.shared.needs` (the paper item and its answering, `askList`), which Home uses for the same item. Test: `tests/v3-needs-you.test.mjs`.
 
@@ -301,3 +309,8 @@ only look (they never write a key): their line "You have unsaved words in Write 
 key and at every version three slot of the same piece.
 
 Tests: `tests/v3-shell.test.mjs`, `tests/v3-home.test.mjs`, `tests/v3-needs-you.test.mjs`, `tests/v3-research.test.mjs`, `tests/v3-looks.test.mjs`, `tests/v3-write.test.mjs`, `tests/v3-write-start.test.mjs`, `tests/v3-read.test.mjs`, `tests/v3-check.test.mjs`, `tests/v3-slides.test.mjs`, `tests/v3-carousel.test.mjs`, and in a real browser `tests/v3-carousel.browser.mjs`, `tests/v3-write-words.browser.mjs`, `tests/v3-write-editing.browser.mjs`. Nothing scrolls sideways: `node scripts/review-sideways.mjs --v3` (or `--only=v3`).
+
+**A page with nothing to show** (25 December 2026) is one shared piece, `v2.ui.none({title, lines, actions})` in
+`public/v2/shell/parts.js` (`.v2-none`): a missing subject, topic, group or Carousel, and a subject with nothing to check yet.
+It has a title he can read, one quiet line and the real way on; the server's own sentence is shown only when something
+went wrong, never when a thing is simply not there (`v2.ui.subjectGone`).

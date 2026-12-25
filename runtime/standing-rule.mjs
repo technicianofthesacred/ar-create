@@ -25,7 +25,8 @@
 //   words:      {paragraphs, count}          (no saved writing place: {paragraphs:0, count:0})
 //   suggestions: number of suggestions on the words waiting for his decision
 //   check:      {status: null (never run)|running|checked|..., issues}
-//   consent:    {people:[{name,state,request}], released, overridden, ready, held}
+//   consent:    {people:[{name,state,request}], released, givenTo? (the form keys his yes was given to), givenToAll? (a yes
+//                 from before pieces were told apart), overridden, ready, held}
 //   pieces:     [{key, id, kind: article|post|product-listing|carousel|instagram, title, status?, placements, slides, words? (a
 //                 Carousel's own slide words), createdAt?, updatedAt?,
 //                 plan?: {format, stories, chosen, chosenTitle, frames, caption, ready, look}}]
@@ -101,6 +102,9 @@ export function outOf(form, facts = {}) {
  const list = facts.out || [], articles = (facts.pieces || []).filter(p => p.kind === 'article');
  return list.find(o => o.form === form.key) || form.kind === 'article' && articles.length === 1 && list.find(o => o.kind === 'article' && o.form.startsWith('draft:')) || null;
 }
+
+/** A yes given to an Article at its writing place stays when the same writing becomes a saved piece (as outOf does). */
+const yesFromDraft = (form, facts) => form.kind === 'article' && (facts.pieces || []).filter(p => p.kind === 'article').length === 1 && (facts.consent?.givenTo || []).some(k => k.startsWith('draft:'));
 
 /** The steps for one form (or for the subject alone, form null), each {id, group, name, state, note, section,
     sections, waits?, waitsFor?}. `waits` names the steps a waiting step waits for; `waitsFor` says it in plain words. */
@@ -188,8 +192,12 @@ export function stepsFor(form, facts = {}) {
   // Share: the consent desk, then the way out.
   const y = facts.consent, people = y?.people || [];
   const yesName = people.length === 1 ? people[0].name + '’s yes' : people.length > 1 ? 'Their yes' : 'Your yes';
+  // His yes is for one piece: a yes given to the Article does not stand for a Carousel made later. A yes given before
+  // pieces were told apart (givenToAll), or facts that do not say which pieces (an older reader), covers every form.
+  const given = !!y && (Array.isArray(y.givenTo) && form ? y.givenToAll || y.givenTo.includes(form.key) || yesFromDraft(form, facts) : y.released), another = !!y && y.released && !given;
   if (!y) add('yes', 'Share', yesName, 'unknown', 'Not known');
-  else if (y.released || y.overridden || y.ready && !y.held) add('yes', 'Share', yesName, 'done', y.overridden ? 'Overridden' : y.released ? 'Given' : 'Everyone said yes');
+  else if (given || y.overridden && !another || y.ready && !y.held && !another) add('yes', 'Share', yesName, 'done', given ? 'Given' : y.overridden ? 'Overridden' : 'Everyone said yes');
+  else if (another && y.ready && !y.held) add('yes', 'Share', yesName, 'todo', 'Not given for this piece yet');
   else {
    const no = people.find(x => x.state === 'no'), ask = people.find(x => x.state === 'not-asked' && !x.request), drafted = people.find(x => x.state === 'not-asked' && x.request), asked = people.find(x => x.state === 'asked');
    if (no) add('yes', 'Share', yesName, 'flag', no.name + ' said no');

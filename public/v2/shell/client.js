@@ -6,9 +6,9 @@
 (function(root){
  'use strict';
  // The same names the existing page accepts (public/document-study/review-mode.js); an unknown name blocks every request.
- const ACTORS=Object.freeze(['human:adrian','agent:claude-code','agent:codex','agent:claude-design','agent:hermes','agent:grok','agent:chatgpt']);
+ const ACTORS=Object.freeze(['human:adrian','agent:claude-code','agent:codex','agent:claude-design','agent:hermes','agent:grok','agent:chatgpt','agent:duet']);
  const ACTOR_KEY='ar-create-ui-actor';
- const NAMES={'agent:claude-code':'Claude','agent:claude-design':'Claude Design','agent:codex':'Codex','agent:hermes':'Hermes','agent:grok':'Grok','agent:chatgpt':'ChatGPT'};
+ const NAMES={'agent:claude-code':'Claude','agent:claude-design':'Claude Design','agent:codex':'Codex','agent:hermes':'Hermes','agent:grok':'Grok','agent:chatgpt':'ChatGPT','agent:duet':'Duet'};
  function actorName(actor){actor=String(actor||'');if(actor.startsWith('human:'))return 'You';if(NAMES[actor])return NAMES[actor];if(actor.startsWith('cron:'))return 'A scheduled job';if(actor.startsWith('import:'))return 'An import';if(actor.startsWith('agent:'))return actor.slice(6);return 'Someone';}
  // Commands that take no operationId: the server rejects any key outside their small list.
  const NO_OPERATION_ID=new Set(['presence.post','study-ai.reject','study-ai.prepare']);
@@ -119,6 +119,10 @@
    if(r.ok)return r.body;
    throw explain(r.status,r.body,{name:command.name,actor:who.actor});
   }
+  /** A file the page itself is drawn with (a style sheet, a letter form, a photograph), not a command: read as it is, for a
+      piece that is saved whole. Any other address is refused. */
+  const isAsset=u=>u instanceof URL&&u.origin===root.location.origin&&!u.username&&!u.password&&(u.pathname.startsWith('/assets/')||u.pathname==='/api/sources/blob'||/^\/ig-assets\/[\w-]+\.ttf$/.test(u.pathname));
+  const asset=(u,{signal}={})=>isAsset(u)?fetchImpl(base+u.pathname+u.search,{credentials:'same-origin',headers:headers(),signal}):Promise.reject(new V2Error('This is not a file of the page.',{kind:'refused'}));
   /** Call one command. A write gets a fresh operationId unless the input names one. On 409, with reread, the fresh
       record is read; with merge(fresh, error) returning a new input the write is tried once more, otherwise the error
       carries .fresh for the screen to show. timeoutMs (optional) is how long this one call may wait; the default is 20 seconds (a large upload asks for longer). */
@@ -162,7 +166,7 @@
    });
    return {done,stop:()=>xhr.abort()};
   }
-  return Object.freeze({call,upload,commands,find,request,actor:()=>who.actor,explicit:()=>who.explicit,isHuman:()=>String(who.actor||'').startsWith('human:'),actorName});
+  return Object.freeze({call,upload,isAsset,asset,commands,find,request,actor:()=>who.actor,explicit:()=>who.explicit,isHuman:()=>String(who.actor||'').startsWith('human:'),actorName});
  }
 
  /** The badge and Home consume the same pending asks. A change during a read queues one fresh read. */

@@ -108,13 +108,15 @@
   ctx.controller.abort();for(const off of ctx.offs.splice(0))try{off();}catch{}
   try{s.unmount?.(main(),ctx);}catch(error){console.error('Version three: the '+s.id+' screen could not close cleanly.',error);}
  }
+ const NOWHERE={id:'nowhere',route:'*',title:'Page not found',render:()=>P.none({title:'This page could not be found',lines:['The link may be old, or mistyped.'],actions:[{href:'#/',label:'Back to Ideas'}]})};
  async function route(){
   if(!screens.length)return;
   const {parts,query}=parse(),found=match(parts);
+  // The screen that is open may take a new address of its own without being drawn again (Back closing what it opened over itself).
+  if(found&&active?.screen===found.screen&&active.ctx.path===parts.join('/')&&typeof active.ctx.address==='function'&&safe(()=>active.ctx.address(query),false)){active.ctx.query=query;return;}
   if(found)return show(found.screen,found.params,query,parts);
-  // An unknown route goes to Ideas; replacing the address fires hashchange, which routes again.
-  if(root.location.hash!=='#/'){root.location.replace('#/');return;}
-  const home=match([]);if(home)return show(home.screen,home.params,query,[]);
+  // An address that leads nowhere says so and offers Ideas, so a mistyped or old link is never taken for the page he wanted.
+  return show(NOWHERE,{},query,parts);
  }
  async function show(s,params,query,parts){
   leave();
@@ -324,7 +326,7 @@
   version:1,
   screen,href,go,route:()=>active?{id:active.screen.id,params:{...active.ctx.params},query:{...active.ctx.query},path:active.ctx.path}:null,
   screens:()=>screens.map(s=>({id:s.id,route:s.route})),
-  call:(name,input,options)=>client.call(name,input,options),upload:(file,query,onProgress)=>client.upload(file,query,onProgress),
+  call:(name,input,options)=>client.call(name,input,options),isAsset:u=>client.isAsset(u),asset:(u,options)=>client.asset(u,options),upload:(file,query,onProgress)=>client.upload(file,query,onProgress),
   on:(filter,fn)=>live.on(filter,fn),
   expect:record=>({expectedRevision:record?.revision??0,...(typeof record?.hash==='string'?{expectedHash:record.hash}:{})}),
   actor:()=>client.actor(),isHuman:()=>client.isHuman(),actorName:C.actorName,Error:C.V2Error,
@@ -332,7 +334,7 @@
   desk:Object.freeze({refresh:refreshDesk,use:source=>{deskSource=typeof source==='function'?source:null;return refreshDesk();},list:()=>desk.map(d=>({...d}))}),
   needs:Object.freeze({refresh:refreshNeeds,count:()=>needs,subscribe:needsFeed.subscribe}),
   shared:{},
-  ui:Object.freeze({ring:P.ring,step:P.step,notBuilt:P.notBuilt,sheet:P.sheet,say:P.say,undo:P.undo,reorder:P.reorder,icon:P.icon,esc:P.esc}),
+  ui:Object.freeze({ring:P.ring,step:P.step,notBuilt:P.notBuilt,none:P.none,subjectGone:P.subjectGone,NO_SUBJECT:P.NO_SUBJECT,sheet:P.sheet,say:P.say,undo:P.undo,reorder:P.reorder,icon:P.icon,esc:P.esc}),
  });
  // Version three's own ways out, for its tests and the review scripts: where "Version two" leads from here.
  root.v3Frame=Object.freeze({versionTwo,front:'v3'});

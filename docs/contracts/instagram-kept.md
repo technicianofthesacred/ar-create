@@ -19,3 +19,5 @@ GET the same address returns `saved`: `files`, `count`, `folder`, `at`, whether 
 **Transcripts this app wrote.** The studio reads a transcript's own labels (the recording's id, the voice, the time) as labels and never as words. Plans made before this keep the lines they were saved with until their material is sent again.
 
 **Captions.** What Adrian types as a caption may hold quotation marks around any words of his. An assistant's caption is still held to what was said. A caption Adrian saves replaces the one he confirmed before.
+
+**Doubtful words he has already read.** The studio marks numbers and names it is unsure of. When the plan's transcript is, byte for byte, the one Adrian read through and put in use himself, those marks are settled: `flagStatus` says `in-transcript`, they are not asked again, and they do not hold the piece. It is worked out on each read and nothing is kept, so a changed transcript, one only an assistant reviewed, or a doubt an assistant added is still `open`.
