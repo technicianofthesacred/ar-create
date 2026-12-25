@@ -151,9 +151,9 @@ test('the decisions of a piece have plain titles that claim only what was compar
  const {w}=await page(),C=w.v2.shared.check,P=(code,evidence={},navigation={})=>plain(C.decisionPlain({code,evidence,navigation,message:'The system sentence.'}));
  assert.deepEqual(P('intent-unassessed',{record:{body:'A short piece.'}}),{title:'Your direction',quiet:'Not compared with the page yet',label:'What you said this piece is'});
  assert.equal(P('intent-unassessed',{record:{field:'authorThoughts',text:'x'}}).title,'Your direction');
- assert.equal(P('intent-unassessed',{record:{field:'adoptedDirection',text:'x'}}).title,'The direction you adopted');
+ assert.equal(P('intent-unassessed',{record:{field:'adoptedDirection',text:'x'}}).title,'What you said this is about');
  assert.deepEqual(P('intent-unassessed',{record:{body:null}}),{title:'Your direction',quiet:'Nothing to compare yet',says:'No direction for this piece was found to compare with the page.'},'no direction is not called a direction that was read');
- assert.deepEqual(P('source-support-unassessed',{record:{selectedSourceCount:0}}),{title:'Your sources',quiet:'Nothing to compare yet',says:'No passage from your sources is chosen for this piece, so no sentence can be compared with a source.'});
+ assert.deepEqual(P('source-support-unassessed',{record:{selectedSourceCount:0}}),{title:'Sentences that are not quotes',quiet:'Not compared with the page yet',says:'Check compares your quotes with your sources. No passage is chosen for the other sentences, so they are not compared.'},'the quotes are compared whether or not a passage is chosen, so it never says nothing can be');
  assert.deepEqual(P('source-support-unassessed',{record:{selectedSourceCount:3}}),{title:'Your sources',quiet:'3 passages chosen. Not compared with the page yet',says:'Whether each sentence rests on a source was not compared.'});
  assert.equal(P('source-support-unassessed',{record:{selectedSourceCount:1}}).quiet,'1 passage chosen. Not compared with the page yet');
  assert.equal(P('direction-unassessed',{},{decision:{kindOfChoice:'title'}}).title,'The title you chose');assert.equal(P('direction-unassessed',{},{decision:{kindOfChoice:'angle'}}).title,'The angle you chose');
@@ -224,18 +224,18 @@ test('the direction, the sources and the people each have their own paper in his
  const {doc}=await page({hash:'#/check/s1?piece=o1',answers:base({'/api/current-work/read':[200,packet],'/api/consent/desk':{claims:[],people:[],summary:{claims:0},release:{blockers:[]}}}),cover:()=>report});await ready(doc);
  await until(()=>doc.querySelectorAll('[data-finding]').length===2&&doc.querySelector('[data-ck-people]'));
  const papers=[...doc.querySelectorAll('.ck3-col .ck3-item')];
- assert.deepEqual(papers.map(x=>x.querySelector('h3').textContent),['Check this piece','Your direction','Your sources','People in this piece']);
- assert.deepEqual(papers.map(x=>x.querySelector('.ck3-hd .ck3-quiet').textContent),['Your saved words','Not compared with the page yet','Nothing to compare yet','No one is listed']);
+ assert.deepEqual(papers.map(x=>x.querySelector('h3').textContent),['Check this piece','Your direction','Sentences that are not quotes','People in this piece']);
+ assert.deepEqual(papers.map(x=>x.querySelector('.ck3-hd .ck3-quiet').textContent),['Your saved words','Not compared with the page yet','Not compared with the page yet','No one is listed']);
  assert.deepEqual(papers.map(x=>x.classList.contains('ck3-now')),[true,false,false,false],'only the one waiting for him has the accent edge');
  const [,direction,sources,people]=papers;
  assert.equal(direction.querySelector('.ck3-wd .ck3-quiet').textContent,'What you said this piece is');
  assert.equal(direction.querySelector('.ck3-words').textContent,'A short piece about <the gate>. Calm and exact.','his own sentence, as text');
  assert.equal(direction.querySelector('.ck3-acts'),null);
- assert.equal(sources.querySelector('.ck3-says').textContent,'No passage from your sources is chosen for this piece, so no sentence can be compared with a source.');
+ assert.equal(sources.querySelector('.ck3-says').textContent,'Check compares your quotes with your sources. No passage is chosen for the other sentences, so they are not compared.');
  assert.equal(sources.querySelector('.ck3-acts'),null,'no button to a place that may not exist');
  assert.equal(people.querySelector('.ck3-says').textContent,'If someone is named, pictured or quoted, list them, so their consent is asked before you share it.');
  const add=people.querySelectorAll('.ck3-acts a,.ck3-acts button');
- assert.equal(add.length,1);assert.equal(add[0].textContent,'Add a person');assert.match(add[0].getAttribute('href'),/document-study\/index\.html\?.*section=share/,'a real way to where a person can be added');
+ assert.equal(add.length,1);assert.equal(add[0].textContent,'Add a person');assert.match(add[0].getAttribute('href'),/^#\/subject\/[^?]+\?form=out%3A[^&]+&step=yes$/,'the questions on the subject’s own page, where a person can be added');
  for(const paper of papers)assert.ok(paper.querySelectorAll('.ck3-acts').length<=1&&paper.querySelectorAll('.ck3-acts a,.ck3-acts button').length<=1,'at most one button');
  assert.doesNotMatch(doc.querySelector('.ck3-col').textContent,/Unassessed|Personal intent|Source support|snapshot|Intent coverage|Source-version/);
  assert.equal(doc.querySelector('[data-ck="decisions"]'),null,'no Reload decisions while all is well');
@@ -363,7 +363,7 @@ test('claims he should look at each have their own paper; the rest are counted i
  const lines=[...people.querySelectorAll('.ck3-list li')];
  assert.equal(lines[0].querySelector('b').textContent,'Invented <Person>','a name is text');assert.match(lines[0].textContent,/Named/);assert.equal(lines[0].querySelector('p').textContent,'Asked, waiting');
  assert.equal(lines[1].querySelector('p').textContent,'No. said no');assert.ok(lines[1].querySelector('p').classList.contains('ck3-need'),'what holds the release is in the accent');
- assert.deepEqual([...people.querySelectorAll('.ck3-acts a')].map(a=>a.textContent),['Open Share']);
+ assert.deepEqual([...people.querySelectorAll('.ck3-acts a')].map(a=>a.textContent),['Open their answers']);
  assert.equal(t.querySelector('select,input,[data-cd-answer]'),null,'read only: no answer is offered here');
  assert.equal(t.querySelector('[class*="pill"]'),null,'no pills');
 });
@@ -377,6 +377,16 @@ test('a changed draft arriving from the stream is shown, and the saved check no 
  for(const s of sources)s.emit('change',{kind:'study-draft.save',cursor:9,bootId:'b',scope:{kind:'draft',id:'root1'},operationId:'elsewhere'});
  await until(()=>doc.querySelector('.ck3-p')?.textContent==='One, and now two.');
  assert.equal(doc.querySelector('[data-ck-state]').textContent,'The last check is out of date');
+});
+
+test('after a clean check Check leads on to his yes; once his yes is given, to saying where it went; never before',async()=>{
+ const desk=release=>[200,{claims:[],people:[],summary:{claims:0},release}],clean=[200,receipt({quote:{status:'checked-pass'},issues:[],status:'checked'})];
+ const on=async over=>{const {doc}=await page({hash:'#/check/s1?piece=o1',answers:base(over)});await ready(doc);await until(()=>doc.querySelector('[data-ck-people]'));return doc.querySelector('[data-ck-on]');};
+ let box=await on({'/api/study-draft/check':clean,'/api/consent/desk':desk({blockers:[]})});
+ assert.equal(box.hidden,false);assert.equal(box.querySelector('h3').textContent,'Next, your yes');assert.match(box.querySelector('a').getAttribute('href'),/^#\/subject\/s1\?form=out%3Ao1&step=yes$/);
+ box=await on({'/api/study-draft/check':clean,'/api/consent/desk':desk({blockers:[],released:{at:'2026-01-01T00:00:00.000Z',current:true}})});
+ assert.equal(box.querySelector('h3').textContent,'Next, put it out');assert.doesNotMatch(box.querySelector('a').getAttribute('href'),/step=/);
+ box=await on({'/api/consent/desk':desk({blockers:[]})});assert.equal(box.hidden,true,'not checked yet');
 });
 
 test('a missing piece, another subject\'s piece and words kept elsewhere are said plainly; no Article leads to Write',async()=>{
@@ -480,8 +490,8 @@ test('real server: Check shows the words, runs the check, points at the altered 
  // decisions in this piece, over current-work.read and the app's own coverage projection
  await until(()=>doc.querySelector('[data-finding]'),30000);
  assert.ok(calls.some(c=>c.path==='/api/current-work/read'&&c.status===200),'current-work.read');
- assert.deepEqual([...doc.querySelectorAll('[data-ck-dec] .ck3-item h3')].map(h=>h.textContent),['Your direction','Your sources'],'the real comparison, in his language');
- assert.equal(doc.querySelector('[data-finding^="source-support-unassessed"] .ck3-hd .ck3-quiet').textContent,'Nothing to compare yet');
+ assert.deepEqual([...doc.querySelectorAll('[data-ck-dec] .ck3-item h3')].map(h=>h.textContent),['Your direction','Sentences that are not quotes'],'the real comparison, in his language');
+ assert.equal(doc.querySelector('[data-finding^="source-support-unassessed"] .ck3-hd .ck3-quiet').textContent,'Not compared with the page yet');
  assert.doesNotMatch(doc.querySelector('.ck3-col').textContent,/Unassessed|Literal|snapshot|Source support|Personal intent/);
  await until(()=>doc.querySelector('[data-ck-truth] [data-ck-people]'));
  assert.equal(doc.querySelector('[data-ck-people] .ck3-hd .ck3-quiet').textContent,'No one is listed');

@@ -15,7 +15,9 @@
   switch(step.id){
    case 'dish':case 'form':return true;
    case 'transcript':return step.state!=='flag'||o.hears>0;
-   case 'words':case 'check':return article;
+   // The first draft of a Magazine story is an assistant's to propose; nothing on this page starts one.
+   case 'words':return article&&!(o.magazine&&['todo','next'].includes(step.state));
+   case 'check':return article;
    case 'photos':return !o.magazine&&!!o.place;
    case 'slides':case 'posttext':return plan&&!!o.drawn;
    case 'yes':case 'publish':return !o.magazine;
@@ -78,7 +80,9 @@
   return {now,done:rest.filter(s=>s.state==='done'),later:rest.filter(s=>s.state!=='done'&&(here(s,form,o)||s.state==='wait'&&['story','slides','posttext'].includes(s.id)&&form?.kind==='instagram')),
    away:rest.filter(s=>s.state!=='done'&&!here(s,form,o)&&!(s.state==='wait'&&['story','slides','posttext'].includes(s.id)&&form?.kind==='instagram'))};
  }
- const api=Object.freeze({here,choose,card,result,phrase,label,title,about,weigh});
+ /** Is it out with words that changed after their check? Nothing is asked of him, but it is not said that everything is done. */
+ const behind=(steps=[],form=null)=>!!form?.out&&steps.some(s=>s.id==='check'&&s.state==='flag');
+ const api=Object.freeze({behind,here,choose,card,result,phrase,label,title,about,weigh});
  root.ArSubjectSteps=api;
  if(typeof module==='object'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

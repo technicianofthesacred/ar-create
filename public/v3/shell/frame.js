@@ -111,6 +111,8 @@
  async function route(){
   if(!screens.length)return;
   const {parts,query}=parse(),found=match(parts);
+  // The screen that is open may take a new address of its own without being drawn again (Back closing what it opened over itself).
+  if(found&&active?.screen===found.screen&&active.ctx.path===parts.join('/')&&typeof active.ctx.address==='function'&&safe(()=>active.ctx.address(query),false)){active.ctx.query=query;return;}
   if(found)return show(found.screen,found.params,query,parts);
   // An unknown route goes to Ideas; replacing the address fires hashchange, which routes again.
   if(root.location.hash!=='#/'){root.location.replace('#/');return;}
@@ -324,7 +326,7 @@
   version:1,
   screen,href,go,route:()=>active?{id:active.screen.id,params:{...active.ctx.params},query:{...active.ctx.query},path:active.ctx.path}:null,
   screens:()=>screens.map(s=>({id:s.id,route:s.route})),
-  call:(name,input,options)=>client.call(name,input,options),upload:(file,query,onProgress)=>client.upload(file,query,onProgress),
+  call:(name,input,options)=>client.call(name,input,options),isAsset:u=>client.isAsset(u),asset:(u,options)=>client.asset(u,options),upload:(file,query,onProgress)=>client.upload(file,query,onProgress),
   on:(filter,fn)=>live.on(filter,fn),
   expect:record=>({expectedRevision:record?.revision??0,...(typeof record?.hash==='string'?{expectedHash:record.hash}:{})}),
   actor:()=>client.actor(),isHuman:()=>client.isHuman(),actorName:C.actorName,Error:C.V2Error,
