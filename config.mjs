@@ -95,6 +95,8 @@ export function loadConfig(env=process.env){
  if(config.sourceRoots!==undefined&&!Array.isArray(config.sourceRoots))throw Error('sourceRoots must be an array of explicitly configured roots.');
  if(config.originalReaderBaseUrl){const url=new URL(config.originalReaderBaseUrl);if(!['http:','https:'].includes(url.protocol)||url.username||url.password)throw Error('Original reader URL must not contain credentials.');}
  const editorialSkillsDir=optionalDirectory(config.editorialSkillsDir,'editorialSkillsDir');
+ // Private writing files (profiles, lessons) that must never be in Git: read before editorial/, one file at a time.
+ const privateEditorialDir=optionalDirectory(config.privateEditorialDir,'privateEditorialDir');if(privateEditorialDir&&insideCheckout(privateEditorialDir))throw Error('Private writing files must remain outside the package checkout.');
  const fixturesDir=optionalDirectory(config.fixturesDir,'fixturesDir');
  if(config.magazine!==undefined&&config.magazine!==null&&(typeof config.magazine!=='object'||Array.isArray(config.magazine)))throw Error('magazine must be an object.');
  // The magazine, from trusted configuration only: where it is, which folders feed it, and whether AR Create may write it.
@@ -105,5 +107,5 @@ export function loadConfig(env=process.env){
  const magazine=validateMagazineVaultConfig({...(config.magazine||{}),vaultRoot:magazineVaultRoot,filesRoot:magazineFilesRoot,magSendRepo:magazineSendRepo});
  let editorialSkills=Array.isArray(config.editorialSkills)?config.editorialSkills:[];
  if(!editorialSkills.length&&editorialSkillsDir)editorialSkills=['arcreate/SKILL.md','mag/SKILL.md'].map(name=>path.join(editorialSkillsDir,name)).filter(file=>fs.existsSync(file));
- return {execution:validateExecutionConfig(config.execution),home,dataDir,publicDir,port,localAtlasExportDir,magazineCheckReceipts,studyRelocation,transcriptLibrary,importedTranscriptOwner,retainedCarouselState,browserCarouselOrigins:[...browserCarouselOrigins],syntheticFixtures:config.syntheticFixtures===true,studyOriginalRoots,connections:config.sourceRoots||[],transcriptionRuntime:config.transcriptionRuntime?{...config.transcriptionRuntime,python}:null,originalReaderBaseUrl:config.originalReaderBaseUrl||null,editorialSkills,editorialSkillsDir,fixturesDir,magazine,allowScratchRoots:allowScratch,tools:{...tools,python}};
+ return {execution:validateExecutionConfig(config.execution),home,dataDir,publicDir,port,localAtlasExportDir,magazineCheckReceipts,studyRelocation,transcriptLibrary,importedTranscriptOwner,retainedCarouselState,browserCarouselOrigins:[...browserCarouselOrigins],syntheticFixtures:config.syntheticFixtures===true,studyOriginalRoots,connections:config.sourceRoots||[],transcriptionRuntime:config.transcriptionRuntime?{...config.transcriptionRuntime,python}:null,originalReaderBaseUrl:config.originalReaderBaseUrl||null,editorialSkills,editorialSkillsDir,privateEditorialDir,fixturesDir,magazine,allowScratchRoots:allowScratch,tools:{...tools,python}};
 }

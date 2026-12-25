@@ -23,6 +23,16 @@ const IN_REPO = [
 ];
 /** The host's override folder (config editorialSkillsDir, exported by serve.mjs), or null: use the repo's editorial/ files. */
 export const overrideRoot = () => process.env.AR_CREATE_EDITORIAL_SKILL_ROOT || null;
+/**
+ * The host's private writing folder (config privateEditorialDir, exported by serve.mjs), or null. Same layout as
+ * editorial/ (LESSONS.md, brands/<id>.md). A file there is used instead of the repo's; anything it lacks comes from the repo.
+ */
+export const privateRoot = () => process.env.AR_CREATE_PRIVATE_EDITORIAL_ROOT || null;
+/** Which root holds one editorial/ file: the private folder when it has it, else editorialRoot. Links are never followed. */
+export function editorialRootFor(rel, editorialRoot = EDITORIAL_ROOT) {
+  const root = privateRoot();
+  return root && fs.lstatSync(path.join(root, rel), {throwIfNoEntry: false})?.isFile() ? root : editorialRoot;
+}
 const magazineRoot = () => process.env.AR_CREATE_MAGAZINE_ROOT || null;
 
 /**
@@ -38,6 +48,6 @@ export function ruleLocation(name, {skillRoot = overrideRoot(), editorialRoot = 
     return {root: magazineRoot(), rel: path.basename(name)};
   }
   if (skillRoot && !REPO_ONLY.has(name)) return {root: skillRoot, rel: name};
-  for (const [pattern, to] of IN_REPO) { const m = name.match(pattern); if (m) return {root: editorialRoot, rel: to(m)}; }
+  for (const [pattern, to] of IN_REPO) { const m = name.match(pattern); if (m) return {root: REPO_ONLY.has(name) ? editorialRoot : editorialRootFor(to(m), editorialRoot), rel: to(m)}; }
   throw new StateError(`No editorial rule file is named ${name}.`, 500);
 }
