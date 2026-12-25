@@ -540,10 +540,10 @@ export async function createServer({ dataDir = path.join(root, 'data'), i64osDir
       if(await handleSubjectOut(request,response,{out:subjectOut,checkWrite:()=>checkWrite(request,server)}))return;
       if(await (await import('./services/subject-facts.mjs')).handleSubjectFacts(request,response,{dataDir,quotes:studyQuoteLinks,library,atlas:localAtlas,execution:nativeAIExecution??execution,events,checkWrite:()=>checkWrite(request,server)}))return;
       if(await (await import('./services/research-topics-http.mjs')).handleResearchTopics(request,response,{dataDir,...researchServices(),checkWrite:()=>checkWrite(request,server)}))return;
-      if(await (await import('./services/moments-http.mjs')).handleMoments(request,response,{dataDir,recordings,...researchServices(),checkWrite:()=>checkWrite(request,server)}))return;
       if(await (await import('./services/idea-board-http.mjs')).handleIdeaBoard(request,response,{dataDir,...researchServices(),checkWrite:()=>checkWrite(request,server)}))return;
       if(await (await import('./services/simmer-board.mjs')).handleSimmer(request,response,{dataDir,library,concepts:conceptWork,leases}))return;
       if(await (await import('./services/looks.mjs')).handleLooks(request,response,{dataDir,checkWrite:()=>checkWrite(request,server)}))return;
+      if(await (await import('./services/moments-http.mjs')).handleMoments(request,response,{dataDir,recordings,...researchServices(),checkWrite:()=>checkWrite(request,server)}))return;
       if(await (await import('./services/accounts.mjs')).handleAccounts(request,response,{dataDir,checkWrite:()=>checkWrite(request,server)}))return;
       if(await (await import('./services/templates.mjs')).handleTemplates(request,response,{dataDir,checkWrite:()=>checkWrite(request,server)}))return;
       if(await (await import('./services/instagram-studio.mjs')).handleInstagram(request,response,{dataDir,library,consentDesk,recordings,events,openFolder:materialHostActions?.openFolder}))return;
