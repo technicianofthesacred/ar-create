@@ -155,7 +155,7 @@ const BODY = {
   '/api/consent/people/remove': ['parentStudyId','pieceKey?','operationId','expectedRevision','expectedHash','personId','reason'],
   '/api/consent/share/answer': ['parentStudyId','pieceKey?','operationId','expectedRevision','expectedHash','question:comfort|accuracy','answer:yes|not-yet','note?'],
   '/api/consent/share/override': ['parentStudyId','pieceKey?','operationId','expectedRevision','expectedHash','reason'],
-  '/api/consent/share/release': ['parentStudyId','pieceKey?','operationId','expectedRevision','expectedHash'],
+  '/api/consent/share/release': ['parentStudyId','pieceKey?','operationId','expectedRevision','expectedHash','piece? (the form key this yes is for, such as out:<id> or ig:<id>; without it the yes covers every piece)'],
   '/api/presence': ['stage', 'scope:{kind,id}', 'dirty', 'sequence'],
   '/api/simmer/board': ['subject', 'operationId', 'expectedRevision', 'expectedHash', 'board'],
   '/api/simmer/intake': ['subject? (or title for a new subject)', 'title?', 'operationId', 'folder? (full path Adrian named)', 'photos? (file names in it)', 'words?:[{text,said?:typed|spoken}] (his exact words)', 'group?', 'collectionId?', 'expectedRevision?', 'expectedHash?', 'resume?:{expectedRevision,expectedHash} (identical interrupted operation only)'],

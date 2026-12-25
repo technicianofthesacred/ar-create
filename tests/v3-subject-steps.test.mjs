@@ -61,3 +61,8 @@ test('the first draft of a Magazine story cannot be started here; once there are
 test('a piece that is out with words changed since its check is behind; one that is not out, or still checked, is not', () => {
  const out = {...article, out: {where: 'x'}}; assert.equal(S.behind([step('check', 'flag')], out), true); assert.equal(S.behind([step('check', 'done')], out), false); assert.equal(S.behind([step('check', 'flag')], article), false); assert.equal(S.behind(), false);
 });
+
+test('a piece whose yes was given to another piece asks for its own, in one plain sentence', () => {
+ const c = S.card({id: 'yes', name: 'Your yes', state: 'todo', note: 'Not given for this piece yet'}, {kind: 'instagram', name: 'Carousel'});
+ assert.deepEqual([c.body, c.go], ['Your earlier yes was for another piece. This one waits for its own.', 'Give your yes']);
+});
