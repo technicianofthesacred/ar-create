@@ -363,7 +363,7 @@ Outputs carousels; retiring Advanced or version two; type outside the six sizes 
 
 Things a later director should know:
 
-- Adrian wants links and decisions, not running updates. His words: "Give me links don't tell me what to do" and "Don't just tell me all these things I need to know what it is I actually need to make a decision on".
+- Adrian wants links and decisions, not running updates.
 - "Ship all" (12 November) was taken to cover each reviewed piece of this plan as it is finished: a pull request to main, merged. The release to his installed app is run only on his Mac.
 - A tracked file whose path contains "before-" fails the package test. Name pictures accordingly.
 - The whole `npm test` on a cloud machine has one or two known failures: "real native HTTP photo inspect…" always, "installed home mode…" sometimes.

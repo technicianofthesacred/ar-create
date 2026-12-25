@@ -1,6 +1,6 @@
 # Wisdom bank: maps that already exist
 
-11 November 2026. A short research thread for [the concept](04-concept.md), section "The whole map: the big brain". Phone version with the same links: [05-map-precedents.html](05-map-precedents.html).
+11 November 2026. A short research thread for the wisdom bank concept. Phone version with the same links: [05-map-precedents.html](05-map-precedents.html).
 
 **How this was checked.** My page fetches were blocked by the network policy of this session, so I could not open any of the pages below. Every claim comes from search results and their summaries, not from reading the page. I mark the few places where that matters most. The links are the ones the search returned and need a look by eye.
 
