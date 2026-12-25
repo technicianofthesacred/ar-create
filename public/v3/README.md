@@ -7,7 +7,7 @@ its one link "Version three"; the existing workspace (Advanced) stays at `/docum
 `design/2026-11-write/` (NOTES.md binds).
 
 **The frame** (`shell/frame.js`, `shell/frame.css`): the band (the top bar, one solid surface with a clear edge under
-it: Ideas, Desk, Research, Looks, Library; the subjects on the desk; Find, Needs you, Capture, the theme switch, then two quiet
+it: Ideas, Recordings, Desk, Research, Looks, Library; the subjects on the desk; Find, Needs you, Capture, the theme switch, then two quiet
 links, "Version two" and "Advanced"), the phone bar (Ideas, Desk, Research, Capture, Needs you), the message area and the main
 area. One shell only is loaded: version two's `shell.js` and its top bar never are.
 
@@ -101,6 +101,10 @@ and with less than half the words in common nothing is shown beside his: no like
 transcript leaves out the app's own line markers, so a quote of two lines said in a row is found. Tests:
 `tests/v3-check-words.test.mjs` and `tests/v3-check-both.browser.mjs`.
 
+The people quoted come first on Check (`quoted` on the consent desk, from `runtime/services/quoted-voices.mjs`). A quote
+that no named or numbered speaker in a recording said is under "The app can't tell who said this quote", which holds
+nothing. Tests: `tests/quoted-voices.test.mjs` and `tests/v3-check-quoted.browser.mjs`.
+
 Check's plain titles never claim more than the app knows. Pressing "Check it now" compares quoted words with the sources
 kept for the piece, letter for letter, and looks for a quote split in two; the paper says exactly that. The decisions in
 the piece (`decisionPlain()` in `check.js`, one entry for each kind `/lib/decision-coverage.js` can produce, pinned by
@@ -121,6 +125,18 @@ group; where cards sit and the lines between them are `data/research-topics/boar
 (`runtime/services/idea-board.mjs`). Saying an idea goes through Capture, so the words are kept first. Opening the page asks
 Teajia quietly, at most every ten minutes, for ideas he told Claude ([TEAJIA-LINK](../../docs/TEAJIA-LINK.md)). Tests:
 `tests/idea-board.test.mjs`, `tests/v3-ideas.test.mjs`, and dragging in a real browser in `tests/v3-ideas.browser.mjs`.
+
+**Recordings and an idea's own page** (routes `recordings`, `recordings/:id` with `?moment=<id>` to arrive at one, and `idea/:id`):
+`screens/recordings.js`, `idea-page.js`, what they share in `moments.js`, and `moments.css`; every class is `m3-`, every rule under
+`.v3-moments`. He reads a recording as it was said, selects any words, hears exactly those, and adds them to an idea. That is a
+moment. It can be in several ideas, each with its own order, and an idea's page plays its moments in that order. The record is
+`data/moments/moments.json` through `/api/moments` (`runtime/services/moments.mjs`); only Adrian marks, places or lets go. The page
+counts words exactly as the record does, and `tests/v3-moments.test.mjs` holds the two together. On a phone the way in is the
+Recordings link on Ideas; the phone bar keeps its five. An idea's page opens with a box: what he writes there is saved as a
+Library note in his exact words and tied to the idea (`/api/ideas/put`); Talk records through the Capture sheet, and the recording is
+written out by itself and shows its words there. `/api/ideas/held` lists both, `/api/ideas/take` takes one out of the idea and leaves it
+in the Library. Words not saved yet stay in the box for that tab. "Recordings" and "Moments" are working names he has not chosen. Tests:
+`tests/moments.test.mjs`, `tests/v3-moments.test.mjs`, and selecting and hearing in a real browser in `tests/v3-moments.browser.mjs`.
 
 **Desk** (route `desk`; `#/home` still opens it; this was Home, the first screen, until 24 December 2026, and its files and
 tests keep that name) is version three's own too: `screens/home.js` and `home.css`, listed in `index.html` in place of version two's two Home files. It is a copy of version two's Home (the same commands through `v2.call`, the same sections, controls and wording, and the same `v2.shared.home`) in the approved look: every class is `h3-`, every rule in `home.css` starts with `.v3-home`, each desk card and each folder group are paper, navigation is plain text with a line under the chosen one, Move up and Move down are always drawn, and a desk card with no cover picture has no cover block. Home answers three things in order. Needs you leads, with the accent dot and how many wait: the first three questions in full, each on the Needs you page's own paper item (`v2.shared.needs`), so he can answer from Home with the same call and an assistant sees the same buttons off; one answered there keeps its place with "Change it" until he leaves; "See all N" opens the page when there are more than three. On your desk keeps its five cards; each card's next step names the action on one line that never wraps ("Check it", "Write the words", "Look at the facts", "Confirm 2 words" when the transcript has words to confirm; any other step keeps its own name, and the full text is the link's title). Everything has one quiet sentence ("29 subjects: 6 in Gather, 13 in Research, 10 in Create", only the stations that hold any) in place of the six station filters, and one control line: By folder, By tag, By station, Recent on the left; Find, then Rows or Covers on the right. A row shows a cover only when its subject has one, and its "Move or archive" button is out of sight until the row is pointed at or holds the keyboard (always drawn where there is no pointer to hover with). On a phone each desk subject is one line and each row is two. Home keeps one key of its own on the device, `ar-v3-home-covers`: a JSON list of the ids of the desk subjects that had a cover picture last time (ids only, every read and write in try/catch), so a desk card keeps its cover block from first paint and the page does not jump when the covers arrive; when the covers have been read the list is updated to match. It never reads or writes version two's keys (the grouping and view choice, `ar-create-v2-home`, is shared on purpose). Test: `tests/v3-home.test.mjs`.

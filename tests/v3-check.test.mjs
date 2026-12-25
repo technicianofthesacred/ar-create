@@ -46,7 +46,7 @@ const COVERAGE_URL=pathToFileURL(path.join(repo,'public/lib/decision-coverage.js
 
 const COMMANDS=[['needs-you','GET','/api/needs-you',true],['subject-places','GET','/api/subject-places',true],['study-draft.catalog','GET','/api/study-draft/catalog',true],['look','GET','/api/look',true],
  ['subject.standing','GET','/api/subject/standing',true],['study.outputs','GET','/api/study/outputs',true],['study-draft.read','GET','/api/study-draft/read',true],['study-draft.save','POST','/api/study-draft/save',false],
- ['study-draft.check.get','GET','/api/study-draft/check',true],['study-draft.check.post','POST','/api/study-draft/check',false],['current-work.read','POST','/api/current-work/read',true],['study-ai.read','GET','/api/study-ai/read',true],['presence.post','POST','/api/presence',false],['consent.desk','GET','/api/consent/desk',true],
+ ['study-draft.check.get','GET','/api/study-draft/check',true],['study-draft.check.post','POST','/api/study-draft/check',false],['current-work.read','POST','/api/current-work/read',true],['study-ai.read','GET','/api/study-ai/read',true],['presence.post','POST','/api/presence',false],['consent.desk','GET','/api/consent/desk',true],['consent.voices.answer','POST','/api/consent/voices/answer',false],
  ['study-draft.capture-sources.list','GET','/api/study-draft/capture-sources/list',true],['study-draft.capture-sources','POST','/api/study-draft/capture-sources',false],['study-draft.capture-sources.stop','POST','/api/study-draft/capture-sources/stop',false]]
  .map(([name,method,route,readOnly])=>({name,method,route,readOnly,schema:{},actors:['any']}));
 
@@ -389,6 +389,23 @@ test('after a clean check Check leads on to his yes; once his yes is given, to s
  box=await on({'/api/consent/desk':desk({blockers:[]})});assert.equal(box.hidden,true,'not checked yet');
 });
 
+test('someone quoted and not asked stands first, once, with their quotes; his yes waits; his answer is posted with what he read',async()=>{
+ const voice={key:'a'.repeat(64),name:'',label:'Speaker 1',quotes:['Exact words.','And more.']},rest={claims:[],summary:{claims:0},release:{blockers:[]},revision:4,hash:'h4'};
+ const asked={...rest,people:[{id:'x1',name:'Mrs Oda',appears:['quoted'],consent:{state:'not-asked'}}],quoted:{pending:[],settled:[{...voice,as:'person'}]}};
+ const answers=base({'/api/study-draft/check':[200,receipt({quote:{status:'checked-pass'},issues:[],status:'checked'})],'/api/consent/desk':{...rest,people:[],quoted:{pending:[voice],settled:[]}},'/api/consent/voices/answer':asked});
+ const {doc,calls}=await page({hash:'#/check/s1?piece=o1',answers});await until(()=>doc.querySelector('[data-ck-asking]'));
+ const box=doc.querySelector('[data-ck-asking]'),press=(act)=>doc.querySelector(`[data-ck="${act}"]`).click();
+ assert.equal(doc.querySelector('.ck3-item'),box,'the first paper of the column');assert.equal(box.querySelector('.ck3-hd .ck3-quiet').textContent,'1 person quoted, not asked yet');
+ assert.deepEqual([...box.querySelectorAll('.ck3-words')].map(x=>x.textContent),['“Exact words.”','“And more.”']);assert.deepEqual([...box.querySelectorAll('button')].map(b=>b.textContent),['Add them to ask','No need to ask','This is me']);
+ assert.equal(doc.querySelector('[data-ck-on] a'),null);assert.equal(doc.querySelector('[data-ck-on] button').disabled,true);assert.equal(doc.querySelector('[data-ck-people]'),null,'not also said to be nobody');
+ press('quoted-ask');press('quoted-save');assert.match(box.ownerDocument.querySelector('[data-ck-asking] [role=alert]').textContent,/Write their name first/);assert.ok(!calls.some(c=>c.path==='/api/consent/voices/answer'));
+ const field=doc.querySelector('[data-ck-field]');field.value='Mrs Oda';field.dispatchEvent(new doc.defaultView.Event('input',{bubbles:true}));press('quoted-save');await until(()=>!doc.querySelector('[data-ck-asking]'));
+ const {operationId,...sent}=calls.find(c=>c.path==='/api/consent/voices/answer').body;assert.ok(operationId);
+ assert.deepEqual(sent,{parentStudyId:'s1',pieceKey:'main',expectedRevision:4,expectedHash:'h4',voiceKey:voice.key,as:'person',name:'Mrs Oda'});
+ assert.ok(doc.querySelector('[data-ck-on] a'));assert.match(doc.querySelector('[data-ck-people]').textContent,/Mrs Oda/);
+ const helper=await page({hash:'#/check/s1?piece=o1',search:'?reviewActor=agent:claude-code',answers});await until(()=>helper.doc.querySelector('[data-ck-asking]'));assert.equal(helper.doc.querySelectorAll('[data-ck-asking] button').length,0,'an assistant only reads it');
+});
+
 test('a missing piece, another subject\'s piece and words kept elsewhere are said plainly; no Article leads to Write',async()=>{
  let pg=await page({hash:'#/check/s1?piece=nope',answers:base()});await ready(pg.doc);
  assert.match(pg.doc.querySelector('.ck3-none').textContent,/not one of this subject’s Articles/);
@@ -493,8 +510,9 @@ test('real server: Check shows the words, runs the check, points at the altered 
  assert.deepEqual([...doc.querySelectorAll('[data-ck-dec] .ck3-item h3')].map(h=>h.textContent),['Your direction','Sentences that are not quotes'],'the real comparison, in his language');
  assert.equal(doc.querySelector('[data-finding^="source-support-unassessed"] .ck3-hd .ck3-quiet').textContent,'Not compared with the page yet');
  assert.doesNotMatch(doc.querySelector('.ck3-col').textContent,/Unassessed|Literal|snapshot|Source support|Personal intent/);
- await until(()=>doc.querySelector('[data-ck-truth] [data-ck-people]'));
- assert.equal(doc.querySelector('[data-ck-people] .ck3-hd .ck3-quiet').textContent,'No one is listed');
+ // His source names no speaker, so the page says that it cannot tell who is quoted, and never that no one is.
+ await until(()=>doc.querySelector('[data-ck-unknown]'));
+ assert.match(doc.querySelector('[data-ck-unknown] h3').textContent,/^The app can’t tell who said /);assert.doesNotMatch(doc.querySelector('.ck3-col').textContent,/No one is listed/);
  assert.ok(calls.some(c=>c.path==='/api/consent/desk'&&c.status===200),'consent.desk is read');
  assert.equal(doc.querySelector('[data-ck-truth] [data-cd-answer],[data-ck-truth] select,[data-ck-truth] input'),null,'read only: no answer is offered');
  assert.ok(calls.every(c=>!(c.method==='POST'&&/study-draft\/save|study-ai\/(accept|reject|finish)/.test(c.path))),'only the check is ever written');

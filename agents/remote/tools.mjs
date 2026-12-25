@@ -29,7 +29,8 @@ export function remoteView(value){
 const media={delivery:'references-only',bytesAvailable:false,reason:'This connector does not transfer original media or exports. Open them in the local app; the Mac must be online.'};
 export function createScopedTools({ownerUrl,stateDir,principal,assertActive=()=>principal,fetchImpl=fetch}){
  if(!['agent:claude-code','agent:chatgpt'].includes(principal?.actor)||!Array.isArray(principal.projectIds)||!Array.isArray(principal.tools)||principal.tools.some(t=>!REMOTE_TOOLS.includes(t)))throw Error('Configure an explicit supported agent, projects and tool allowlist.');
- const client=createClient({url:ownerUrl,actor:principal.actor,client:'mcp',fetchImpl}),once=createReplay({stateDir});
+ // The online connector writes as 'remote', so the history never shows it as a tool running on this Mac.
+ const client=createClient({url:ownerUrl,actor:principal.actor,client:'remote',fetchImpl}),once=createReplay({stateDir});
  async function active(){const current=await assertActive();if(current.id!==principal.id||stable(current)!==stable(principal))fail('The connection grant changed. Authorize the new grant before continuing.',401,'invalid_token');}
  async function owner(method,route,input){
   await active();let response;

@@ -65,7 +65,7 @@
 
  function screen(el,ctx){
   const $=q=>el.querySelector(q),body=$('[data-i3-body]'),panel=$('[data-i3-panel]');
-  const S={open:ctx.query.idea||null,pushed:false,drag:null,fresh:null,gone:false,detail:null,linking:false,stale:false,problem:''};
+  const S={open:ctx.query.idea||null,held:null,pushed:false,drag:null,fresh:null,gone:false,detail:null,linking:false,stale:false,problem:''};
   let wide=wideNow(),chain=Promise.resolve(),waitingFor=0,places={};
   const ideas=()=>kept.data?.ideas||[],find=id=>ideas().find(i=>i.id===id);
   const visible=()=>shown(ideas(),{stream:kept.stream,form:kept.form});
@@ -145,7 +145,7 @@
   function paintFilters(){
    const tab=(kind,value,label,on)=>`<button type="button" class="ar-tab" data-i3-${kind}="${esc(value)}" aria-pressed="${on}">${esc(label)}</button>`;
    const streams=kept.data?.streams||['Tea','Art'];
-   $('[data-i3-filters]').innerHTML=`<div role="group" aria-label="Which ideas">${tab('stream','','All',!kept.stream)}${streams.map(s=>tab('stream',s,s,kept.stream===s)).join('')}</div><div role="group" aria-label="What they become">${tab('form','article','Articles',kept.form==='article')}${tab('form','post','Instagram',kept.form==='post')}</div>`;
+   $('[data-i3-filters]').innerHTML=`<div role="group" aria-label="Which ideas">${tab('stream','','All',!kept.stream)}${streams.map(s=>tab('stream',s,s,kept.stream===s)).join('')}</div><div role="group" aria-label="What they become">${tab('form','article','Articles',kept.form==='article')}${tab('form','post','Instagram',kept.form==='post')}</div><a class="ar-tab i3-recs" href="${esc(v2.href('recordings'))}">Recordings</a>`;
   }
   function paint(){
    if(S.drag){S.stale=true;return;}
@@ -263,7 +263,8 @@
    if(!S.open)return;const id=S.open;S.open=null;S.detail=null;if(S.pushed)root.history.back();else root.history.replaceState(null,'',hrefOf(null));
    S.pushed=false;panel.innerHTML='';panel.hidden=true;paint();el.querySelector(`[data-i3-body] [data-i3-idea="${id}"]`)?.focus({preventScroll:true});
   }
-  async function readDetail(id){try{const t=await v2.call('research-topics.read',{id});if(S.open===id&&!S.gone){S.detail=t;paintPanel();}}catch{/* the panel already shows what the board knows */}}
+  async function readHeld(id){try{const r=await v2.call('moments',{ideaId:id});if(S.open===id&&!S.gone){S.held={id,n:r.moments.length,seconds:r.moments.reduce((t,m)=>t+m.seconds,0)};paintPanel();}}catch{/* the page itself says what is wrong */}}
+  async function readDetail(id){void readHeld(id);try{const t=await v2.call('research-topics.read',{id});if(S.open===id&&!S.gone){S.detail=t;paintPanel();}}catch{/* the panel already shows what the board knows */}}
   const pressed=(on,attr,label)=>`<button type="button" class="ar-chip" ${attr} aria-pressed="${on}">${esc(label)}</button>`;
   function paintPanel(){
    const i=S.open&&find(S.open);
@@ -278,6 +279,7 @@
  <div class="i3-photos">${i.photos[0]?`<span class="i3-ph big"><img src="${esc(blob(i.photos[0]))}" alt="${esc('Photo for '+i.name)}"></span>`:''}
   ${i.photos.length>1?`<div class="i3-strip">${i.photos.slice(1).map(p=>`<button type="button" class="i3-thumb" data-i3-front="${esc(p)}" aria-label="Put this photo in front" title="Put this photo in front"><img src="${esc(blob(p))}" alt=""></button>`).join('')}</div>`:''}
   <div class="i3-acts"><label class="ar-secondary i3-file">${icon('photo')}${i.photos.length?'Add photos':'Add a photo'}<input type="file" accept="image/*" multiple data-i3-files></label>${i.photos.length?`<button type="button" class="ar-quiet" data-i3-unphoto="${esc(i.photos[0])}" data-i3-hold="unphoto">Take this one off</button>`:''}</div></div>
+ <a class="ar-primary i3-own" href="${esc(v2.href('idea/:id',{id:i.id}))}" data-i3-hold="own">Open this idea</a>${S.held?.id===i.id&&S.held.n?`<small class="i3-quiet i3-held">${S.held.n===1?'1 moment':S.held.n+' moments'}, ${v2.shared.moments.long(S.held.seconds)}</small>`:''}
  <label class="i3-f"><span>Idea</span><textarea rows="2" maxlength="200" data-i3-text="name">${esc(i.name)}</textarea></label>
  <label class="i3-f"><span>Angle</span><textarea rows="3" maxlength="280" data-i3-text="note" placeholder="What it is really about, in a line">${esc(i.note)}</textarea></label>
  ${sound.map(s=>`<audio controls preload="none" src="${esc(blob(s.id))}" aria-label="What you said"></audio>`).join('')}
@@ -326,6 +328,7 @@
    if('i3Tab' in d){kept.lane=d.i3Tab;return paint();}
    if('i3More' in d){kept.more.has(d.i3More)?kept.more.delete(d.i3More):kept.more.add(d.i3More);paint();return el.querySelector(`[data-i3-more="${d.i3More}"]`)?.focus({preventScroll:true});}
    if('i3Zoom' in d)return d.i3Zoom==='fit'?fit(.35):zoom(d.i3Zoom==='in'?1.2:1/1.2);
+   if(b.classList.contains('i3-own')||b.classList.contains('i3-recs'))return;
    if('i3Close' in d)return close();
    if('i3Front' in d){const i=find(id);return void saveIdea(id,{photos:[d.i3Front,...i.photos.filter(p=>p!==d.i3Front)]});}
    if('i3Unphoto' in d)return void saveIdea(id,{photos:find(id).photos.filter(p=>p!==d.i3Unphoto)});

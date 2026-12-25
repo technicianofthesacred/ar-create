@@ -162,6 +162,15 @@ export function createSubjectStanding({dataDir, teaRecordsFile = null, drafts, o
   return out;
  }
 
+ /** Each active story and the subject its words belong to: the subject it is the original of, else its own. For Find. */
+ async function stories() {
+  const drafts = (await sharedRead('catalog'))?.drafts || [];
+  return magazineStories().map(story => {
+   const own = drafts.find(d => typeof d?.parentStudyKey === 'string' && d.parentStudyKey && (() => {const o = originalStories([d]); return o.ids.has(story.storyId) || story.draftRels.some(rel => o.files.has(resolved(vaultRoot(), rel)));})());
+   return {storyId: story.storyId, name: story.name, draftRels: story.draftRels, subjectId: own?.parentStudyKey || story.storyId};
+  });
+ }
+
  // ---------- one subject's facts ----------
  /** Whether a writing place holds any piece, from the one index every piece is listed in, whatever made it (Outputs,
      Add a form, a generated or copied Carousel): the output owner's own records, in the article document its
@@ -597,7 +606,7 @@ export function createSubjectStanding({dataDir, teaRecordsFile = null, drafts, o
   running = work;
   try {return await work;} finally {if (running === work) running = null;}
  }
- return {one, all, onChange, stop, stats: () => ({...stats, cached: subjects.size, timing: standingTiming()})};
+ return {one, all, stories, onChange, stop, stats: () => ({...stats, cached: subjects.size, timing: standingTiming()})};
 }
 
 /** The two routes: GET /api/subject/standing?parentStudyId=… and GET /api/subjects/standing. Read-only, any actor. */

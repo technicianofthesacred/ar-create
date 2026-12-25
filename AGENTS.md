@@ -101,6 +101,10 @@ Every write names its author with `--actor` or `AR_CREATE_ACTOR` (`agent:claude-
 
 For step-by-step pickup, carousel collaboration, export checks and lessons learned, read [Working with Adrian](docs/AGENT-PLAYBOOK.md). Update that living guide as actual use teaches us; keep permissions here and current delivery status in CURRENT. Connector ideas in the guide are proposals, not activation authority.
 
+## The living playbook
+
+Adrian has a private playbook of AR Create: its purpose, a map of every part, and each journey step by step with real screens. It is kept with the project's private files, never in this repository. A change to a screen or step on a journey is finished only when the playbook knows about it: walk it again (`node tests/playbook-walk.browser.mjs --out <folder>`), replace the screens, sentences and map entry, and say so in your report. If the change alters the walk itself, update that file in the same commit. If you cannot reach the playbook, name the steps that need it. Journey names are lasting: `ar-create:journey:conversation-to-article`.
+
 ## Where intent and status live
 
 Before resuming work, read [CURRENT](docs/status/CURRENT.md) and [TODO](TODO.md). They separate installed behavior, measured proof, pending human review and remaining work. Recent release correspondence and private-proof locators are in [November releases](docs/status/RELEASES-2026-11.md). Re-read live owners before acting on a dated snapshot.

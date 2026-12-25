@@ -170,7 +170,7 @@
  function open(page,ctx){
   const id=ctx.params.id,human=v2.isHuman();
   const st={loc:null,story:null,mag:null,magAt:null,magRecord:null,none:false,read:null,rows:[],receipt:null,receiptNote:'',unconfirmed:false,busy:false,error:'',hit:null,mine:new Set(),
-   dec:{state:'idle',packet:null,report:null,note:'',busyOn:null},truth:{state:'idle',desk:null,note:''}};
+   dec:{state:'idle',packet:null,report:null,note:'',busyOn:null},truth:{state:'idle',desk:null,note:''},quoted:{key:'',open:'',text:'',note:'',busy:false}};
   let timer=null,gone=false,wanted=false,draftRead=0,receiptRead=0;
   const $=sel=>page.querySelector(sel);
   const W=()=>v2.shared.write||{};
@@ -314,6 +314,7 @@
     </div></article>
     <aside class="ck3-col" aria-label="The check">
      <div class="ck3-h" role="status"><h2 data-ck-state></h2></div>
+     <div class="ck3-group" data-ck-quoted hidden></div>
      <div class="ck3-group" data-ck-on hidden></div>
      <div class="ck3-group" data-ck-run></div>
      <div class="ck3-group" data-ck-dec></div>
@@ -323,11 +324,69 @@
    </div>`;
    paintRun();paintWords();paintDec();paintTruth();
   }
+  // ---------- the people he quotes and has not answered for (consent.desk, quoted) ----------
+  const waiting=()=>st.truth.desk?.quoted?.pending||[];
+  const quotedName=v=>v.name||'A voice with no name yet';
+  /** The top of the list: each person once, with their quotes, and his answer. One he is answering for has its field open. */
+  function quotedPaper(v,now){
+   const q=st.quoted,open=q.key===v.key?q.open:'',busy=q.busy?' disabled':'',k=`data-key="${esc(v.key)}"${busy}`,others=(st.truth.desk?.people||[]).filter(p=>p.id!==v.personId);
+   const btn=(act,label,main)=>`<button type="button" class="${main&&now?BP:B}" data-ck="${act}" ${k}>${esc(label)}</button>`;
+   const field=(label,name,value,hint)=>`<label class="ck3-field"><span>${esc(label)}</span><input type="text" data-ck-field="${name}" maxlength="${name==='name'?200:1000}" value="${esc(value)}" placeholder="${esc(hint)}"${busy}></label>`;
+   const more=open==='name'?field('Whose voice is this?','name',q.text,'Their name'):open==='reason'?field('Why is there no need to ask?','reason',q.text,'For example, she agreed when we recorded'):'';
+   const acts=!human?'':open==='name'?btn('quoted-save','Add them to ask',true)+btn('quoted-close','Back')
+    :open==='reason'?btn('quoted-save','Keep this answer',true)+btn('quoted-close','Back')
+    :btn('quoted-ask','Add them to ask',true)+btn('quoted-no','No need to ask')+btn('quoted-me','This is me');
+   const same=human&&!open&&others.length?`<div class="ck3-same"><p class="ck3-quiet">Already listed under another name?</p>${others.map(p=>`<button type="button" class="${BQ}" data-ck="quoted-same" data-person="${esc(p.id)}" ${k}>${esc(p.name)}</button>`).join('')}</div>`:'';
+   return `<li data-voice="${esc(v.key)}"><b>${esc(quotedName(v))}</b>${v.name?'':`<p class="ck3-quiet">${esc(v.label)} in the recording</p>`}${v.quotes.map(t=>`<p class="ck3-words">“${esc(t)}”</p>`).join('')}${human&&!open?'<p class="ck3-says">Have they agreed to be quoted?</p>':''}${more}${acts?`<div class="ck3-ask">${acts}</div>`:''}${same}</li>`;
+  }
+  function paintQuoted(){
+   const box=$('[data-ck-quoted]');if(!box)return;const list=waiting(),n=list.length,q=st.quoted,now=stateNow().kind==='ok'; // while a finding or the check itself waits, that one is the paper marked as now, with the filled button
+   const html=(!n?'':list[0].unread?item({title:'People in this piece',quiet:'The app could not see who is quoted just now',need:true,says:'Your yes waits until it can.',now,attrs:'data-ck-asking role="alert"',acts:`<button type="button" class="${B}" data-ck="truth">Look again</button>`})
+    :item({title:'People in this piece',quiet:n===1?'1 person quoted, not asked yet':n+' people quoted, not asked yet',need:true,now,attrs:'data-ck-asking',
+     more:`<ul class="ck3-list">${list.map(v=>quotedPaper(v,now)).join('')}</ul>${q.note?`<p class="ck3-says ck3-need" role="alert">${esc(q.note)}</p>`:''}${human?'':'<p class="ck3-says">Only Adrian answers for the people quoted.</p>'}`}))+unknownPaper();
+   box.hidden=!html;if(box._html===html)return;
+   const a=doc.activeElement,typing=a&&box.contains(a)&&a.matches('[data-ck-field]')?[a.selectionStart,a.selectionEnd]:null;
+   keepFocus(box,()=>{box._html=html;box.innerHTML=html;});
+   if(typing){const f=box.querySelector('[data-ck-field]');if(f){f.focus({preventScroll:true});f.setSelectionRange(...typing);}}
+  }
+  /** Quotes the app can put nobody to, said plainly: a page with none waiting would read as nobody quoted. It holds nothing. */
+  function unknownPaper(){
+   const q=st.truth.desk?.quoted,list=q?.unknown||[],n=list.length,add=`<a class="${B}" href="${esc(yesHref()||adv('share'))}">Add a person</a>`;
+   if(q?.looked===false)return st.rows.some(r=>/["“「『]/.test(r.words))?item({title:'Who is quoted here',quiet:'The app could not look for the people quoted in this piece',attrs:'data-ck-unknown',says:'If you quote someone, add them, so they are asked before you share it.',acts:add}):'';
+   if(!n)return '';
+   const line=t=>`<p class="ck3-words">“${esc(t)}”</p>`;
+   return item({title:n===1?'The app can’t tell who said this quote':'The app can’t tell who said '+n+' of your quotes',quiet:n===1?'It is not in a recording that names who is speaking':'They are not in a recording that names who is speaking',attrs:'data-ck-unknown',
+    more:list.slice(0,3).map(line).join('')+(n>3?`<details class="ck3-proof"><summary>Show ${n-3} more</summary>${list.slice(3).map(line).join('')}</details>`:''),
+    says:n===1?'If someone else said it, add that person, so they are asked before you share it.':'If someone else said them, add that person, so they are asked before you share it.',acts:add});
+  }
+  function openQuoted(key,open){st.quoted={key,open,text:'',note:'',busy:false};paintQuoted();($('[data-ck-field]')||$(`[data-ck="quoted-ask"][data-key="${CSS.escape(key)}"]`))?.focus({preventScroll:true});}
+  async function answerQuoted(voiceKey,answer){
+   const desk=st.truth.desk,q=st.quoted;if(!human||q.busy||!desk)return;
+   st.quoted={...q,key:voiceKey,busy:true,note:''};paintQuoted();
+   try{
+    const next=await v2.call('consent.voices.answer',{parentStudyId:id,pieceKey:'main',operationId:uuid(),expectedRevision:desk.revision,expectedHash:desk.hash,voiceKey,...answer});if(aborted())return;
+    st.quoted={key:'',open:'',text:'',note:'',busy:false};st.truth.token=(st.truth.token||0)+1;st.truth.desk=next;st.truth.state='ready';paintTruth();
+    const to=$('[data-ck-quoted] [data-ck]')||$('[data-ck-on] a')||$('[data-ck-people]');if(to){if(!to.matches('a,button'))to.tabIndex=-1;to.focus({preventScroll:true});}
+   }catch(error){if(aborted())return;st.quoted={...st.quoted,busy:false,note:error.message||'That answer was not saved.'};paintQuoted();if(error.status===409)void loadTruth();}
+  }
+  function quotedAct(act,b){
+   const key=b.dataset.key,v=waiting().find(x=>x.key===key),q=st.quoted;
+   if(act==='quoted-back')void answerQuoted(key,{as:'open'});
+   else if(!v)return;
+   else if(act==='quoted-ask')v.name?void answerQuoted(key,{as:'person'}):openQuoted(key,'name');
+   else if(act==='quoted-no')openQuoted(key,'reason');
+   else if(act==='quoted-close')openQuoted(key,'');
+   else if(act==='quoted-me')void answerQuoted(key,{as:'me'});
+   else if(act==='quoted-same')void answerQuoted(key,{as:'person',personId:b.dataset.person});
+   else if(act==='quoted-save'){const t=q.text.trim();if(!t){q.note=q.open==='name'?'Write their name first.':'Write a short reason first.';paintQuoted();$('[data-ck-field]')?.focus();return;}
+    void answerQuoted(key,q.open==='name'?{as:'person',name:t}:{as:'not-needed',reason:t});}
+  }
   function paintBar(){
+   paintQuoted();
    const s=stateNow(),h=$('[data-ck-state]'),on=$('[data-ck-on]');
    // Nothing is left to look at: what comes after Check is his yes.
-   if(on){const go=human&&s.kind==='ok'?yesHref():'',given=!!st.truth.desk?.release?.released?.current,html=!go||st.truth.state==='idle'||st.truth.state==='reading'&&!st.truth.desk?'':given?item({title:'Next, put it out',says:'Your yes is given. Publish or post it yourself, then say where it went.',acts:`<a class="${BP}" href="${esc(v2.href('subject/:id',{id},{form:st.loc.form.key}))}">Back to the subject</a>`}):item({title:'Next, your yes',says:'Two questions before it goes out: are you comfortable sharing it, and is it accurate?',acts:`<a class="${BP}" href="${esc(go)}">Answer the questions</a>`});on.hidden=!html;if(on._html!==html){on._html=html;on.innerHTML=html;}}
-   if(h){h.textContent=s.label;h.dataset.kind=s.kind;}
+   if(on){const go=human&&s.kind==='ok'?yesHref():'',given=!!st.truth.desk?.release?.released?.current,html=!go||st.truth.state==='idle'||st.truth.state==='reading'&&!st.truth.desk?'':waiting().length?item({title:'Next, your yes',says:waiting()[0].unread?'This waits until the app can see who is quoted.':waiting().length===1&&waiting()[0].name?'This waits until you have answered for '+waiting()[0].name+'.':'This waits until you have answered for everyone you quote.',acts:`<button type="button" class="${BP}" disabled>Answer the questions</button>`}):given?item({title:'Next, put it out',says:'Your yes is given. Publish or post it yourself, then say where it went.',acts:`<a class="${BP}" href="${esc(v2.href('subject/:id',{id},{form:st.loc.form.key}))}">Back to the subject</a>`}):item({title:'Next, your yes',says:'Two questions before it goes out: are you comfortable sharing it, and is it accurate?',acts:`<a class="${BP}" href="${esc(go)}">Answer the questions</a>`});on.hidden=!html;if(on._html!==html){on._html=html;on.innerHTML=html;}}
+   if(h){h.textContent=s.kind==='ok'&&waiting().length?(waiting().length===1?'One thing before your yes':'Before your yes'):s.label;h.dataset.kind=s.kind;}
    const t=savedText(),status=$('[data-ck-status]');
    if(status){status.hidden=!t;status.title=AGENT_NOTE||t;const a=$('[data-ck-bar]'),b=$('[data-ck-bar-s]');if(a)a.textContent=t;if(b)b.textContent=t;}
   }
@@ -625,10 +684,14 @@
      more:fine.length?`<details class="ck3-proof"><summary>The ${fine.length===1?'one':fine.length} with a source</summary><ul class="ck3-list">${fine.map(c=>`<li data-claim="sourced"><p class="ck3-words">${esc(c.text)}</p><p class="ck3-quiet">${esc(sourceWords(c.source))}</p></li>`).join('')}</ul></details>`:''}):'');
     // His yes and the people are asked on the subject's own page; a Magazine story's are kept in the Magazine.
     const here=yesHref(),shareLink=label=>here?`<a class="${B}" href="${esc(here)}">${esc(label)}</a>`:`<a class="${B}" href="${esc(adv('share'))}" title="Opens Share in Advanced">${esc(label)}${icon('out')}</a>`;
+    // Whoever he quoted and does not need to ask, with a way to change his mind. Someone to be asked is listed above.
+    const rest=(d.quoted?.settled||[]).filter(v=>(v.as==='not-needed'||v.as==='me')&&!v.elsewhere);
     const people=d.people.length
-     ?item({title:'People in this piece',quiet:d.people.length===1?'1 person listed':d.people.length+' people listed',attrs:'data-ck-people',more:`<ul class="ck3-list">${d.people.map(p=>personLine(p,d)).join('')}</ul>`,says:here?'Their answers are kept with your yes.':'Their answers are kept in Share.',acts:shareLink(here?'Open their answers':'Open Share')})
-     :item({title:'People in this piece',quiet:'No one is listed',attrs:'data-ck-people',says:'If someone is named, pictured or quoted, list them, so their consent is asked before you share it.',acts:shareLink('Add a person')});
-    box.innerHTML=claims+people;
+     ?item({title:waiting().length?'Already listed':'People in this piece',quiet:d.people.length===1?'1 person listed':d.people.length+' people listed',attrs:'data-ck-people',more:`<ul class="ck3-list">${d.people.map(p=>personLine(p,d)).join('')}</ul>`,says:here?'Their answers are kept with your yes.':'Their answers are kept in Share.',acts:shareLink(here?'Open their answers':'Open Share')})
+     :item({title:'People in this piece',quiet:rest.length?'No one is waiting to be asked':'No one is listed',attrs:'data-ck-people',says:'If someone is named, pictured or quoted, list them, so their consent is asked before you share it.',acts:shareLink('Add a person')});
+    const settled=rest.length?item({title:'Quoted, no need to ask',attrs:'data-ck-settled',more:`<ul class="ck3-list">${rest.map(v=>`<li><b>${esc(v.name||v.label)}</b><p class="ck3-quiet">${esc(v.as==='me'?'Your own voice':v.reason||'')}</p>${human?`<button type="button" class="${B}" data-ck="quoted-back" data-key="${esc(v.key)}"${st.quoted.busy?' disabled':''}>Change this</button>`:''}</li>`).join('')}</ul>`}):'';
+    // Someone quoted and waiting at the top, or a quote nobody could be put to, is said once, there.
+    box.innerHTML=claims+((waiting().length||!rest.length&&unknownPaper())&&!d.people.length?'':people)+settled;
    });
   }
   /** Review passage: the packet is read again, the recorded paragraph is found exactly, and only then shown. */
@@ -667,9 +730,14 @@
    else if(act==='hear'){const f=currentFindings().find(x=>x.n===Number(b.dataset.n)),both=f&&cw?.of(f);if(both)cw.hear(both);}
    else if(act==='decisions')void loadDecisions();
    else if(act==='truth')void loadTruth();
+   else if(act.startsWith('quoted-'))quotedAct(act,b);
    else if(act==='passage')void reviewPassage(b.dataset.n);
   }
   page.addEventListener('click',onClick);
+  const onField=e=>{if(e.target.matches?.('[data-ck-field]'))st.quoted.text=e.target.value;};
+  page.addEventListener('input',onField);
+  const onEnter=e=>{if(e.key==='Enter'&&!e.isComposing&&e.target.matches?.('[data-ck-field]')){e.preventDefault();$('[data-ck="quoted-save"]')?.click();}};
+  page.addEventListener('keydown',onEnter);
   const onStorage=e=>{if(e?.key&&(st.story?String(e.key).startsWith(v2.shared.writeStory?.STORY_KEY(st.story)||'\0'):v2.shared.read?.draftSlot?.(e.key,st.loc?.bindingId)))paintRun();};
   root.addEventListener('storage',onStorage);
   // capture sources: the Sources list inside the details is read and drawn once they are opened
@@ -716,7 +784,7 @@
    }catch(error){if(aborted())return;plain(error.message||'This piece could not be opened.');}
   }
   function leave(){
-    gone=true;clearTimeout(timer);cw?.leave();page.removeEventListener('click',onClick);page.removeEventListener('toggle',onToggle,true);root.removeEventListener('storage',onStorage);
+    gone=true;clearTimeout(timer);cw?.leave();page.removeEventListener('click',onClick);page.removeEventListener('input',onField);page.removeEventListener('keydown',onEnter);page.removeEventListener('toggle',onToggle,true);root.removeEventListener('storage',onStorage);
   }
   return {ready:ready(),leave,state:st};
  }

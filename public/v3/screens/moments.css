@@ -1,0 +1,151 @@
+/* Version three: recordings, an idea's own page, and choosing where a moment goes, in the look of the drawings Adrian
+   approved on 25 December 2026. Every rule starts with .v3-moments; buttons, tabs and fields take the app's master classes. */
+.v3-moments{color:var(--fg-main);font:400 var(--size-ui)/var(--lh-ui) var(--font-ui)}
+.v3-moments [hidden]{display:none!important}
+@layer ar-master{.v3-moments button:is(.ar-quiet,.ar-primary)[hidden]{display:none!important}}
+.v3-moments :is(h1,h2,p,ol){margin:0;padding:0}
+.v3-moments a{color:inherit;text-decoration:none}
+.v3-moments b{font-weight:600}
+.v3-moments time,.v3-moments .m3-long{font-variant-numeric:tabular-nums}
+.v3-moments :focus-visible{outline:2px solid var(--edge-ink);outline-offset:1px}
+.v3-moments .m3-quiet{color:var(--fg-muted);font-size:var(--size-detail)}
+.v3-moments .m3-grow{flex:1}
+.v3-moments .m3-pl{flex:none;width:16px;height:16px;fill:currentColor;stroke:none}
+.v3-moments .m3-pl .stop,.v3-moments .on>.m3-pl .go{display:none}
+.v3-moments .on>.m3-pl .stop{display:inline}
+.v3-moments.silent :is(.m3-play,[data-m3-hear]){visibility:hidden}
+
+/* ---------- recordings: the list, and the one he is reading ---------- */
+.v3-moments.m3-two{display:grid;grid-template-columns:320px minmax(0,1fr);min-height:calc(100dvh - var(--v3-top))}
+.v3-moments .m3-side{position:sticky;top:var(--v3-top);display:flex;flex-direction:column;box-sizing:border-box;height:calc(100dvh - var(--v3-top));border-right:1px solid var(--edge-strong);background:var(--surface-panel)}
+.v3-moments .m3-side header{padding:16px 20px 10px}
+.v3-moments .m3-side h1{font:600 var(--t-display)/var(--lh-tight) var(--font-ui)}
+.v3-moments .m3-side>input{flex:none;box-sizing:border-box;width:auto;margin:0 20px 12px}
+.v3-moments .m3-jobs{flex:1;min-height:0;overflow:auto;scrollbar-width:thin;border-top:1px solid var(--edge)}
+.v3-moments .m3-jobs>p{padding:16px 20px}
+.v3-moments .m3-job{display:flex;align-items:center;gap:12px;padding:12px 20px;border-bottom:1px solid var(--edge)}
+.v3-moments .m3-job>span{flex:1;min-width:0}
+.v3-moments .m3-job b,.v3-moments .m3-job small{display:block;overflow-wrap:anywhere}
+.v3-moments .m3-job small{margin-top:2px}
+.v3-moments :is(.m3-job small,.m3-job time){color:var(--fg-muted);font-size:var(--size-detail)}
+.v3-moments a.m3-job:hover{background:var(--grey-2)}
+.v3-moments .m3-job[aria-current]{background:var(--surface-chosen);box-shadow:inset 2px 0 0 var(--edge-ink)}
+.v3-moments .m3-job.off b{color:var(--fg-muted);font-weight:400}
+.v3-moments .m3-read{box-sizing:border-box;width:100%;max-width:912px;padding:24px 40px 96px}
+.v3-moments .m3-none{padding-top:8px}
+.v3-moments .m3-head h2{font:600 var(--size-page-title)/1.25 var(--font-ui);overflow-wrap:anywhere}
+.v3-moments .m3-head p{margin-top:4px}
+@layer ar-master{@media (min-width:851px){.v3-moments.m3-two .m3-read a.m3-back.ar-quiet{display:none!important}}}
+.v3-moments .m3-tabs{display:flex;gap:4px;margin:16px -10px 0;border-bottom:1px solid var(--edge-strong)}
+.v3-moments .m3-tabs small{margin-left:6px;color:var(--fg-muted);font-size:var(--size-caption);font-variant-numeric:tabular-nums}
+.v3-moments .m3-how:not(:empty){margin:14px 0 0}
+.v3-moments .m3-how:empty{display:none}
+.v3-moments [data-m3-body]{margin-top:8px}
+
+/* the transcript: the time and play in their own column, so the words never move */
+.v3-moments .m3-pass{display:grid;grid-template-columns:76px minmax(0,1fr) auto;column-gap:12px;padding:8px 0}
+.v3-moments .m3-who{grid-column:2/4;margin-top:12px;color:var(--fg-soft)}
+.v3-moments .m3-at{grid-column:1;display:flex;align-items:center;height:calc(var(--size-reading)*var(--lh-page));color:var(--fg-muted);font-size:var(--size-detail)}
+.v3-moments .m3-at .m3-play{margin-left:-10px}
+.v3-moments .m3-pass p{grid-column:2;font:400 var(--size-reading)/var(--lh-page) var(--font-words);overflow-wrap:anywhere}
+.v3-moments .m3-pass.on p{color:var(--fg-main)}
+.v3-moments .m3-pass.on{background:linear-gradient(var(--sel),var(--sel)) no-repeat 76px 0/calc(100% - 76px) 100%}
+.v3-moments .m3-pass ::selection{background:color-mix(in srgb,var(--warm) 38%,transparent)}
+.v3-moments .m3-add{align-self:start;margin-top:-3px;opacity:0}
+.v3-moments .m3-pass:hover .m3-add,.v3-moments .m3-add:focus-visible{opacity:1}
+@media (hover:none){.v3-moments .m3-add{opacity:1}}
+.v3-moments mark{padding:2px 0;border-bottom:1.5px solid var(--edge-ink);background:var(--fill-strong);color:inherit;cursor:pointer}
+.v3-moments mark:is(:hover,.on,.come){background:var(--grey-5)}
+.v3-moments .m3-bar{position:fixed;z-index:28;display:flex;gap:4px;padding:4px;border:1px solid var(--edge-strong);border-radius:var(--r-surface);background:var(--surface-card);box-shadow:var(--shadow-pop)}
+
+/* ---------- a moment: on its recording, and in an idea ---------- */
+.v3-moments .m3-moment{display:grid;grid-template-columns:32px minmax(0,1fr);column-gap:16px;padding:16px 0;border-bottom:1px solid var(--edge)}
+.v3-moments :is(.m3-moment,.m3-card) p{font:400 var(--size-reading)/var(--lh-ui) var(--font-words);overflow-wrap:anywhere}
+.v3-moments .m3-under{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:10px;color:var(--fg-muted);font-size:var(--size-detail)}
+.v3-moments .m3-card .m3-play{margin-left:-14px}
+.v3-moments .m3-under a:hover{color:var(--fg-main);text-decoration:underline}
+.v3-moments .m3-under .m3-gone{margin-left:auto}
+.v3-moments .m3-line{position:relative;width:120px;height:2px;border-radius:2px;background:var(--edge-strong);overflow:hidden}
+.v3-moments .m3-line i{position:absolute;inset:0;background:var(--surface-ink);transform-origin:0 0;transform:scaleX(var(--done,0))}
+.v3-moments .m3-note{display:block;margin-top:4px;color:var(--fg-muted);font-size:var(--size-detail)}
+
+/* ---------- an idea's own page ---------- */
+.v3-moments.m3-page{box-sizing:border-box;max-width:960px;margin:0 auto;padding:16px 32px 96px}
+.v3-moments .m3-back{margin:0 0 12px -10px}
+.v3-moments .m3-top{display:flex;align-items:center;gap:28px}
+.v3-moments .m3-top img{flex:none;width:236px;aspect-ratio:8/5;object-fit:cover;border-radius:var(--r-control)}
+.v3-moments .m3-top>div{min-width:0}
+.v3-moments .m3-top h1{font:600 var(--size-display)/1.2 var(--font-ui);overflow-wrap:anywhere}
+.v3-moments .m3-top p{margin-top:8px;overflow-wrap:anywhere}
+.v3-moments .m3-top p i{margin:0 6px;color:var(--edge-strong);font-style:normal}
+.v3-moments .m3-top .ar-secondary{margin-top:14px}
+.v3-moments .m3-order{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:32px 0 14px}
+.v3-moments .m3-order h2{font:600 var(--size-card-title)/var(--lh-tight) var(--font-ui)}
+.v3-moments .m3-cards{display:grid;gap:12px;list-style:none}
+.v3-moments .m3-card{position:relative;display:grid;grid-template-columns:20px minmax(0,1fr) auto auto;gap:0 14px;align-items:start;padding:16px 12px 16px 14px;border:1px solid var(--edge);border-radius:var(--r-surface);background:var(--surface-card)}
+.v3-moments .m3-card.on,.v3-moments .m3-card.v2-dragging{border-color:var(--edge-ink)}
+.v3-moments .m3-grip{padding-top:2px;color:var(--fg-muted);cursor:grab}
+.v3-moments .m3-card>.v2-move{order:3}
+.v3-moments .m3-card>.m3-gone{order:4;opacity:0}
+.v3-moments .m3-card:is(:hover,:focus-within)>.m3-gone{opacity:1}
+@media (hover:none){.v3-moments .m3-card>.m3-gone{opacity:1}}
+.v3-moments .m3-empty{padding:28px 0;border-top:1px solid var(--edge)}
+
+/* the box he writes or talks in, and what came of it */
+.v3-moments .m3-box{margin-top:28px;border:1px solid var(--edge-strong);border-radius:var(--r-surface);background:var(--surface-card);overflow:hidden}
+.v3-moments .m3-box:focus-within{border-color:var(--edge-ink)}
+@layer ar-master{.v3-moments .m3-box textarea{display:block!important;box-sizing:border-box!important;width:100%!important;min-height:92px!important;max-height:60dvh!important;margin:0!important;padding:18px 20px!important;border:0!important;border-radius:0!important;outline:0!important;background:none!important;box-shadow:none!important;color:var(--fg-main)!important;font:400 var(--size-reading)/var(--lh-ui) var(--font-words)!important;resize:none!important}}
+.v3-moments .m3-box textarea::placeholder{color:var(--fg-muted);opacity:1}
+.v3-moments .m3-box>div{display:flex;align-items:center;gap:8px;padding:8px;border-top:1px solid var(--edge)}
+.v3-moments .m3-kept h2{margin:32px 0 4px;font:600 var(--size-card-title)/var(--lh-tight) var(--font-ui)}
+.v3-moments .m3-kept ol{list-style:none}
+.v3-moments .m3-kept li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 14px;align-items:start;padding:14px 0;border-bottom:1px solid var(--edge)}
+.v3-moments .m3-kept p{font:400 var(--size-reading)/var(--lh-ui) var(--font-words);white-space:pre-line;overflow-wrap:anywhere}
+.v3-moments .m3-kept p.m3-wait{color:var(--fg-muted);font:400 var(--size-ui)/var(--lh-ui) var(--font-ui)}
+.v3-moments .m3-kept .m3-under{margin-top:4px;min-height:32px}
+.v3-moments .m3-kept .m3-play{margin-left:-10px}
+.v3-moments .m3-kept li>.m3-gone{opacity:0}
+.v3-moments .m3-kept li:is(:hover,:focus-within)>.m3-gone{opacity:1}
+@media (hover:none){.v3-moments .m3-kept li>.m3-gone{opacity:1}}
+
+/* ---------- where it goes ---------- */
+.v3-moments.m3-choose{display:flex;flex-direction:column;gap:12px;min-height:0}
+.v3-moments .m3-quote{max-height:9em;overflow:auto;font:400 var(--size-reading)/var(--lh-ui) var(--font-words)}
+.v3-moments.m3-choose>input{box-sizing:border-box;width:100%}
+.v3-moments .m3-ideas{display:grid;align-content:start;max-height:min(46dvh,420px);overflow:auto;scrollbar-width:thin}
+@layer v2-controls{.v3-moments .m3-ideas .m3-idea{display:flex!important;align-items:center!important;justify-content:flex-start!important;gap:12px!important;box-sizing:border-box!important;width:100%!important;height:auto!important;min-height:56px!important;padding:6px 8px!important;border:0!important;border-bottom:1px solid var(--edge)!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;color:var(--fg-main)!important;font:400 var(--size-ui)/var(--lh-snug) var(--font-ui)!important;text-align:left!important;white-space:normal!important}
+ .v3-moments .m3-ideas .m3-idea:is(:hover,[aria-pressed="true"]){background:var(--grey-2)!important}}
+.v3-moments .m3-idea>:is(img,i){flex:none;width:56px;height:40px;border-radius:var(--r-control);object-fit:cover;background:var(--surface-panel)}
+.v3-moments .m3-idea>span{flex:1;min-width:0}
+.v3-moments .m3-idea small{display:block;color:var(--fg-muted);font-size:var(--size-caption)}
+.v3-moments .m3-foot{display:flex}
+.v3-moments.busy{opacity:.6}
+
+@media (max-width:850px){
+ .v3-moments.m3-two{display:block;min-height:0;padding-bottom:calc(var(--v3-phone) + 32px)}
+ .v3-moments .m3-side{position:static;height:auto;border:0;background:none}
+ .v3-moments .m3-side header{padding:14px 16px 8px}
+ .v3-moments .m3-side>input{margin:0 16px 12px}
+ .v3-moments .m3-job{padding:12px 16px}
+ .v3-moments.m3-two.open .m3-side{display:none}
+ .v3-moments.m3-two:not(.open) .m3-read{display:none}
+ .v3-moments .m3-read{padding:8px 16px 32px}
+ .v3-moments .m3-pass{grid-template-columns:44px minmax(0,1fr);column-gap:4px}
+ .v3-moments .m3-at time{display:none}
+ .v3-moments .m3-pass.on{background-position:44px 0;background-size:calc(100% - 44px) 100%}
+ .v3-moments .m3-who{grid-column:2}
+ .v3-moments .m3-add{grid-column:2;justify-self:start;margin:0 0 0 -10px}
+ .v3-moments .m3-moment{grid-template-columns:44px minmax(0,1fr);column-gap:12px}
+ .v3-moments .m3-bar{left:16px!important;right:16px;top:auto!important;bottom:calc(var(--v3-phone) + env(safe-area-inset-bottom,0px) + 12px);justify-content:space-between}
+ .v3-moments.m3-page{padding:8px 16px calc(var(--v3-phone) + 32px)}
+ .v3-moments .m3-top{display:block}
+ .v3-moments .m3-top img{display:block;width:100%;aspect-ratio:2/1;margin-bottom:16px}
+ .v3-moments .m3-box{margin-top:20px}
+ .v3-moments .m3-order .m3-grow{flex:1 0 100%;height:0}
+ .v3-moments .m3-order h2+.m3-grow{display:none}
+ .v3-moments .m3-card{grid-template-columns:minmax(0,1fr) auto auto;padding:14px}
+ .v3-moments .m3-grip{display:none}
+ .v3-moments .m3-card>div{grid-column:1/4}
+ .v3-moments .m3-card>.v2-move{grid-column:2}
+ .v3-moments .m3-card>.m3-gone{grid-column:3}
+}

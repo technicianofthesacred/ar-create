@@ -510,69 +510,44 @@ async function checkFind({origin,url,devices}){
   const page=await context.newPage();
   await page.goto(url);
   await page.locator('[data-ed]').first().waitFor();
-  let release,releaseCurrent,arrived;
+  let release,arrived;
   const gate=new Promise(resolve=>{release=resolve;});
-  const currentGate=new Promise(resolve=>{releaseCurrent=resolve;});
   const pending=new Promise(resolve=>{arrived=resolve;});
-  const json=data=>({contentType:'application/json',body:JSON.stringify(data)});
-  await page.route('**/api/subjects/standing',route=>route.fulfill(json({subjects:[
-    {id:'sample-amber',title:'Amber notebook'},{id:'sample-bark',title:'Bark notebook'},
-  ]})));
-  await page.route('**/api/concept/sources/search',async route=>{
-    const query=route.request().postDataJSON().query;
+  const finds=u=>u.pathname==='/api/find',asked=u=>new URL(u).searchParams.get('query');
+  await page.route(finds,async route=>{
+    const query=asked(route.request().url());
     if(query==='amber'){arrived();await gate;}
-    if(query==='bark')await currentGate;
-    if(query==='missing')return route.fulfill({...json({error:'Invented Library outage.'}),status:503});
-    await route.fulfill(json({query,results:[{sourceId:query,title:query+' source',quote:'Invented '+query+' reference.'}]}));
+    if(query==='missing')return route.fulfill({status:503,json:{error:'Invented outage.'}});
+    await route.fulfill({json:{query,results:[{kind:'subject',id:'sample-'+query,title:query+' notebook'},{kind:'library',id:query,title:query+' source',quote:'Invented '+query+' reference.'}]}});
   });
-  const open=page.locator('.v3-band').getByRole('button',{name:'Find',exact:true});
-  await open.tap();
+  await page.locator('.v3-band').getByRole('button',{name:'Find',exact:true}).tap();
   const sheet=page.getByRole('dialog',{name:'Find'});
   const input=sheet.getByRole('searchbox');
   const submit=sheet.getByRole('button',{name:'Find',exact:true});
-  const amber=sheet.getByRole('link',{name:'Amber notebook',exact:true});
-  const amberSource=sheet.getByRole('link',{name:/amber source/});
   try{
     await input.fill('amber');
-    const subjectReply=page.waitForResponse('**/api/subjects/standing');
     await submit.tap();
-    await Promise.all([pending,subjectReply]);
-    if(process.env.AR_CREATE_EXPECT_BASELINE){
-      assert.equal(await amber.isVisible(),false,'Find waits for the slow Library before showing matching subjects');
-      await input.fill('bark');
-      release();
-      await amber.waitFor();
-      await amberSource.waitFor();
-      console.log('Reproduced: a delayed Library read blocked subjects and displayed amber results under a changed bark query.');
-      return;
-    }
-    await amber.waitFor();
+    await pending;
     await input.fill('bark');
-    assert.equal(await amber.count(),0,'editing the query retires old results');
     await submit.tap();
-    const subjectResult=sheet.getByRole('link',{name:'Bark notebook'});
-    await subjectResult.waitFor();
-    await subjectResult.focus();
-    releaseCurrent();
     const source=sheet.getByRole('link',{name:/bark source/});
     await source.waitFor();
-    assert.equal(await subjectResult.evaluate(el=>el===document.activeElement),true,'late results never replace a focused subject link');
     assert.equal(new URL(await source.getAttribute('href'),origin).searchParams.get('section'),'library');
-    const oldReply=page.waitForResponse(r=>r.url().endsWith('/api/concept/sources/search')&&r.request().postDataJSON().query==='amber');
+    const oldReply=page.waitForResponse(r=>finds(new URL(r.url()))&&asked(r.url())==='amber');
     release();
     await oldReply;
-    assert.equal(await amberSource.count(),0,'a prior query cannot populate the current results');
+    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+    assert.equal(await sheet.getByRole('link',{name:/amber/}).count(),0,'a prior query cannot populate the current results');
     await input.fill('missing');
+    assert.equal(await source.count(),0,'editing the query retires old results');
     await submit.tap();
-    await sheet.getByText(/could not search the Library/).waitFor();
-    assert.equal(await source.count(),0);
+    await sheet.getByText(/The search did not work/).waitFor();
     await page.keyboard.press('Escape');
     await sheet.waitFor({state:'hidden'});
     assert.equal(await page.locator('.wr-title').textContent(),'The first cup');
-    console.log('Touch Find shows independent results, keeps keyboard focus, drops an old query, handles a failed lookup and returns to writing.');
+    console.log('Touch Find drops an old query, handles a failed search and returns to writing.');
   }finally{
     release();
-    releaseCurrent();
     await context.close();
   }
 }
@@ -1162,16 +1137,16 @@ async function checkFindReturn({origin,url,read,devices}){
     const search=page.getByRole('dialog',{name:'Find'});
     const field=search.getByRole('searchbox');
     await field.waitFor();
-    const searchPath=url=>url.pathname==='/api/concept/sources/search';
+    const searchPath=url=>url.pathname==='/api/find',asked=url=>new URL(url).searchParams.get('query');
     let oldOpened;
     const received=new Promise(resolve=>{oldOpened=resolve;});
     const gate=new Promise(resolve=>{release=resolve;});
     const older='Synthetic earlier query',latest='The first cup';
     await page.route(searchPath,async route=>{
-      const query=route.request().postDataJSON().query;
+      const query=asked(route.request().url());
       if(query===older){oldOpened();await gate;}
       const then=query===older?'Earlier synthetic source':'Current synthetic source';
-      await route.fulfill({status:200,json:{results:[{sourceId:then,title:then,quote:'A synthetic found passage'}]}}).catch(()=>{});
+      await route.fulfill({status:200,json:{results:[{kind:'subject',id:'synthetic',title:query},{kind:'library',id:then,title:then,quote:'A synthetic found passage'}]}}).catch(()=>{});
     });
     const submit=async query=>{
       await field.fill(query);
@@ -1184,9 +1159,9 @@ async function checkFindReturn({origin,url,read,devices}){
     await submit(latest);
     const wanted=search.getByRole('link',{name:/Current synthetic source/});
     await wanted.waitFor();
-    await search.getByRole('link',{name:latest,exact:true}).waitFor();
+    await search.locator('a[data-kind="subject"]').filter({hasText:latest}).waitFor();
     if(!phone)await wanted.focus();
-    const oldReturned=page.waitForResponse(response=>searchPath(new URL(response.url()))&&response.request().postDataJSON().query===older);
+    const oldReturned=page.waitForResponse(response=>searchPath(new URL(response.url()))&&asked(response.url())===older);
     release();
     await oldReturned;
     await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
@@ -1209,7 +1184,7 @@ async function findWriting(page,origin,title,subject,piece){
   const search=page.getByRole('dialog',{name:'Find'});
   await search.getByRole('searchbox').fill(title);
   await search.getByRole('button',{name:'Find',exact:true}).click();
-  await search.getByRole('link',{name:title,exact:true}).click();
+  await search.locator('a[data-kind="subject"]').filter({hasText:title}).first().click();
   await page.waitForURL('**#/subject/'+subject+'**');
   const entry=page.locator('a[data-subj-handoff="write"][href*="/write/'+subject+'"]:visible').first();
   await entry.click();
