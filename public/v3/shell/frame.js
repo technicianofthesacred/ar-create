@@ -108,13 +108,13 @@
   ctx.controller.abort();for(const off of ctx.offs.splice(0))try{off();}catch{}
   try{s.unmount?.(main(),ctx);}catch(error){console.error('Version three: the '+s.id+' screen could not close cleanly.',error);}
  }
+ const NOWHERE={id:'nowhere',route:'*',title:'Page not found',render:()=>P.none({title:'This page could not be found',lines:['The link may be old, or mistyped.'],actions:[{href:'#/',label:'Back to Ideas'}]})};
  async function route(){
   if(!screens.length)return;
   const {parts,query}=parse(),found=match(parts);
   if(found)return show(found.screen,found.params,query,parts);
-  // An unknown route goes to Ideas; replacing the address fires hashchange, which routes again.
-  if(root.location.hash!=='#/'){root.location.replace('#/');return;}
-  const home=match([]);if(home)return show(home.screen,home.params,query,[]);
+  // An address that leads nowhere says so and offers Ideas, so a mistyped or old link is never taken for the page he wanted.
+  return show(NOWHERE,{},query,parts);
  }
  async function show(s,params,query,parts){
   leave();

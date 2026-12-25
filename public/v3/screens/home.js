@@ -402,7 +402,7 @@ ${more>0?`<button type="button" class="${CQ} h3-q h3-more" data-file-more>Show $
     deskStops.forEach(f=>f());deskStops=[];
     if(!live().length){sec.hidden=true;sec.innerHTML='';return;}
     sec.hidden=false;
-    if(!items.length){sec.innerHTML=`<div class="h3-sec-h"><h2 class="h3-title" id="h3-desk-h">On your desk</h2></div><p class="h3-quiet">Nothing on your desk yet.</p>`;return;}
+    if(!items.length){sec.innerHTML=`<div class="h3-sec-h"><h2 class="h3-title" id="h3-desk-h">On your desk</h2></div><p class="h3-quiet">Nothing on your desk yet. The pin beside a subject puts it here.</p>`;return;}
     sec.innerHTML=`<div class="h3-sec-h"><h2 class="h3-title" id="h3-desk-h">On your desk</h2><span>${plural(items.length,'subject')} you are working on now</span></div><div class="h3-cards" data-home-cards>${items.map(card).join('')}</div>`;
     const box=sec.querySelector('[data-home-cards]');
     deskStops.push(v2.ui.reorder(box,{item:'.h3-card',label:el=>el.querySelector('b')?.textContent||'Subject',

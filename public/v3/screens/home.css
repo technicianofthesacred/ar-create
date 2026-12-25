@@ -232,7 +232,9 @@
  .v3-home .h3-find{order:-1;flex-basis:100%;width:100%;height:var(--h-touch);margin-bottom:4px}
  .v3-home .h3-tools .h3-nav{padding:0 8px!important}
  .v3-home .h3-seg{margin-left:-8px;flex-wrap:wrap;height:auto}
- .v3-home .h3-seg~.h3-seg{margin:0 -8px 0 0}
+ .v3-home .h3-seg~.h3-seg{margin:0 0 0 -8px}
+ .v3-home .h3-tools>.h3-grow{display:none}
+ .v3-home .h3-archived>button{margin-left:-10px}
  /* a row is two lines: its name, then its next step */
  .v3-home .h3-row-open{min-height:var(--h-touch);grid-template-columns:auto minmax(0,1fr);gap:0 8px;padding:6px 0 6px 4px}
  .v3-home .h3-row-open>.h3-row-pic{grid-row:1/3}
