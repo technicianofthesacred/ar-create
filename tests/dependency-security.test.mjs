@@ -8,3 +8,10 @@ test('every installed Tiptap core and ProseMirror view is past the advisory rang
  }
 });
 test('Tiptap packages keep their exact matching peer family',()=>{const versions=new Set(Object.entries(lock.packages).filter(([name])=>/node_modules\/@tiptap\/[^/]+$/.test(name)).map(([,entry])=>entry.version));assert.equal(versions.size,1,'Mixed Tiptap families risk schema/peer incompatibility');});
+test('page reading, live connections and process launching are past their December 2026 advisories',()=>{
+ const study=JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname,'../mcp/study/package-lock.json'),'utf8')),seen=new Set();
+ // A crafted web page could freeze parse5 (GHSA-wp8c-jm64-5g84), a crafted connection could exhaust memory in ws
+ // (GHSA-37g9-w4hg-h9qr), and cross-spawn could be made to run extra commands on Windows (GHSA-ghv9-86vm-4v8m).
+ for(const packages of [lock.packages,study.packages])for(const [name,entry] of Object.entries(packages))for(const [dependency,minimum] of [['parse5','8.1.1'],['ws','8.23.4'],['cross-spawn','7.1.2']])if(name.endsWith('node_modules/'+dependency)){seen.add(dependency);assert.ok(atLeast(entry.version,minimum),`${name} ${entry.version} is older than ${minimum}`);}
+ assert.deepEqual([...seen].sort(),['cross-spawn','parse5','ws']);
+});
