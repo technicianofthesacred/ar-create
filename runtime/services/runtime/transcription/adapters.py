@@ -1,4 +1,6 @@
 """Model library adapters; importing this module never loads model weights."""
+from __future__ import annotations
+
 from pathlib import Path
 from typing import Callable, Protocol
 import os
