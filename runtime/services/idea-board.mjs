@@ -168,12 +168,14 @@ export function createIdeaBoard({dataDir,topics,saveNote,sources=async()=>[],sou
  const theIdea=async id=>{const {topics:rows}=await topics.ideas();if(typeof id!=='string'||!rows.some(t=>t.id===id))fail('There is no such idea on the board.',404);return topics.read({id});};
  const setSources=(t,operationId,sourceIds)=>topics.save({id:t.id,operationId:derivedId(operationId+':sources'),expectedRevision:t.revision,expectedHash:t.hash,sourceIds});
  /** What an idea holds besides its photos: his notes in his exact words, and the recordings, newest first. The words it
-     was made from are left out while its name and its line already say them. */
+     was made from are left out while its name and its line already say them, and so is a note several ideas came from: a
+     list he once said is not something he wrote in each of them. */
  async function held(input={}){
-  only(input,['id']);const t=await theIdea(input.id),photos=new Set(t.photos||[]),flat=v=>String(v||'').replace(/\s+/g,' ').trim(),out=[];
+  only(input,['id']);const t=await theIdea(input.id),others=new Set((await topics.ideas()).topics.filter(x=>x.id!==t.id).flatMap(x=>x.sourceIds)),photos=new Set(t.photos||[]),flat=v=>String(v||'').replace(/\s+/g,' ').trim(),out=[];
   for(const s of t.sources||[]){
    if(photos.has(s.id))continue;
    const more=s.missing?null:await source(s.id),kind=more?.kind==='audio'?'recording':typeof more?.text==='string'?'words':'file';
+   if(kind==='words'&&others.has(s.id))continue;
    if(kind==='words'&&s.id===t.origin?.ref?.id&&[flat(t.name),flat(t.name+' '+(t.note||'')),flat(t.note)].includes(flat(more.text)))continue;
    out.push({sourceId:s.id,kind,title:s.title,at:more?.at||null,missing:!!s.missing,...(kind==='words'?{words:more.text}:{})});
   }

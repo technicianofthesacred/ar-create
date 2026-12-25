@@ -301,7 +301,7 @@ export function createResearchTopics({dataDir,owners={}}={}){
   object(input);only(input,[]);
   return direct(async()=>{
    const w=await world(),groups=w.groups.filter(g=>g.folder[0]==='Ideas'),byId=new Map(groups.map(g=>[g.id,g]));
-   const topics=[...w.stored.values()].filter(t=>byId.has(t.groupId)&&t.status!=='let-go').map(t=>({...summary(w,t),hash:topicHash(t),stream:byId.get(t.groupId).folder[1]||byId.get(t.groupId).name}));
+   const topics=[...w.stored.values()].filter(t=>byId.has(t.groupId)&&t.status!=='let-go').map(t=>({...summary(w,t),sourceIds:sourceIdsOf(w,t),hash:topicHash(t),stream:byId.get(t.groupId).folder[1]||byId.get(t.groupId).name}));
    return {groups:groups.map(g=>({id:g.id,name:g.name,stream:g.folder[1]||g.name})),topics};
   });
  }

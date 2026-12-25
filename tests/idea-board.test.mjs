@@ -128,3 +128,11 @@ test('what he says and writes in an idea: his exact words once, a recording from
  for(const [bad,status] of [[{id,words:'  '},400],[{id,words:'a',sourceId:sound},400],[{id,sourceId:'nothing'},404],[{id:'nobody',words:'a'},404]])assert.equal((await f.page('/api/ideas/put',{operationId:randomUUID(),...bad})).status,status,JSON.stringify(bad));
  assert.notEqual((await f.cli('ideas.put',{operationId:randomUUID(),id,words:'An assistant\'s words.'})).exitCode,0);assert.equal((await f.cli('ideas.held',{id})).result.held.length,2);
 });
+
+test('a list several ideas came from is not shown as written in each of them, and stays tied to them all',async t=>{
+ const f=await setup(t),one=(await f.add('Water',{stream:'Tea'})).id,two=(await f.add('The cup',{stream:'Tea'})).id,held=async id=>(await f.page('/api/ideas/held?id='+id)).body.held;
+ const list=(await f.page('/api/ideas/put',{operationId:randomUUID(),id:one,words:'My list: water, and the cup.'})).body.sourceId;assert.equal((await held(one)).length,1);
+ await f.page('/api/ideas/put',{operationId:randomUUID(),id:two,sourceId:list});assert.deepEqual([await held(one),await held(two)],[[],[]]);
+ await f.page('/api/ideas/put',{operationId:randomUUID(),id:two,words:'Thin walls.'});assert.deepEqual((await held(two)).map(h=>h.words),['Thin walls.']);
+ assert.deepEqual((await f.board()).ideas.map(i=>i.sourceCount).sort(),[2,3]);
+});
