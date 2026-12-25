@@ -15,7 +15,7 @@
 | `npm run setup:ui` | `npm ci --prefix ui-kit` |
 | `npm run build:ui` | `npm run build --prefix ui-kit` |
 | `npm run start` | `node serve.mjs` |
-| `npm run test` | `node --test tests/*.test.mjs` |
+| `npm run test` | `node --test tests/*.test.mjs public/document-study/*.test.mjs runtime/*.test.mjs runtime/services/*.test.mjs runtime/src/*/*.test.mjs runtime/src/donors/*/*.test.mjs` |
 | `npm run test:changed` | `node scripts/test-changed.mjs` |
 | `npm run verify:package` | `node scripts/check-package.mjs` |
 | `npm run demo` | `node scripts/demo-magazine.mjs` |

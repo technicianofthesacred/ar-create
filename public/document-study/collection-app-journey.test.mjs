@@ -4,7 +4,9 @@ const require=createRequire(new URL('../../runtime/package.json',import.meta.url
 const wait=async fn=>{const end=Date.now()+15000;while(Date.now()<end){if(await fn())return;await new Promise(r=>setTimeout(r,25));}throw Error('Timed out waiting for integrated application state')};
 test('full collection application creates a project, edits two independent formats, and reopens saved native words',{timeout:45000},async t=>{
  const fixture=syntheticHome(),config=JSON.parse(fs.readFileSync(fixture.config,'utf8'));let dom,server;const observers=[],requests=new Set();
- const request=(url,options)=>{const promise=fetch(url,{...options,signal:options?.signal?AbortSignal.any([options.signal,AbortSignal.timeout(10000)]):AbortSignal.timeout(10000)});requests.add(promise);promise.then(()=>requests.delete(promise),()=>requests.delete(promise));return promise;};
+ const request=(url,options)=>{const promise=fetch(url,{...options,signal:options?.signal?AbortSignal.any([options.signal,AbortSignal.timeout(10000)]):AbortSignal.timeout(10000)});requests.add(promise);const done=()=>requests.delete(promise);
+ // Reading the body is part of the request: the page paints only after it. A live stream never ends, so stop waiting after two seconds.
+ promise.then(response=>Promise.race([response.clone().arrayBuffer(),new Promise(resolve=>setTimeout(resolve,2000).unref())])).then(done,done);return promise;};
  const closeWindow=async()=>{if(!dom)return;dom.window.dispatchEvent(new dom.window.Event('pagehide'));observers.splice(0).forEach(observer=>observer.disconnect());
  // Owners may finish a pending HTTP read by painting. Keep the document alive
  // until those requests and their completion callbacks have drained.

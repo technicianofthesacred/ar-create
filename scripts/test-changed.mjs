@@ -37,7 +37,8 @@ const changed = [...new Set([
 
 if (!changed.length) { console.log('Nothing changed from ' + baseRef + '; no tests to run.'); process.exit(0); }
 
-const allTests = fs.readdirSync('tests').filter(f => f.endsWith('.test.mjs')).map(f => 'tests/' + f).sort();
+// The suite is tests/ plus the test files that sit beside the code they test.
+const allTests = git('ls-files', '--cached', '--others', '--exclude-standard', '--', '*.test.mjs').filter(f => fs.existsSync(f)).sort();
 
 // A dependency or install change can reach anything, so it gets the whole suite. A package.json
 // edit that leaves its dependency lists alone (a new npm script, say) does not.
