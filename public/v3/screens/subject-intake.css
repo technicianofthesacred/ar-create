@@ -238,9 +238,14 @@ dialog.v2-sheet.subj-optsdlg{width:min(520px,calc(100% - 24px))}
  .subj-in-row .acts:has(.subj-in-open:only-child){position:absolute;inset:0;margin:0}
  .subj-in-row .subj-in-open:only-child{--ctl-h:100%;width:100%;opacity:0}
  .subj-in-row .subj-in-open:only-child:focus-visible{opacity:1}
+ /* the same for a step whose one button is "Open" and that holds nothing else to press */
+ .subj-in-did:has(>:is(a,button)[aria-label^="Open"]):not(:has(>div :is(a,button,summary,audio,video))){position:relative}
+ @layer ar-master{.subj-in-did:not(:has(>div :is(a,button,summary,audio,video)))>:is(a,button)[aria-label^="Open"]{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;margin:0!important;opacity:0}
+  .subj-in-did:not(:has(>div :is(a,button,summary,audio,video)))>:is(a,button)[aria-label^="Open"]:focus-visible{opacity:1}}
  /* and a mark at its end says so */
  .subj-in-row:has(.subj-in-open:only-child){grid-template-columns:40px minmax(0,1fr) 16px}
- .subj-in-row:has(.subj-in-open:only-child)::after{content:"";grid-column:3;grid-row:1;justify-self:center;width:7px;height:7px;border:solid var(--fg-muted);border-width:1.6px 1.6px 0 0;transform:rotate(45deg)}
+ .subj-in-did:has(>:is(a,button)[aria-label^="Open"])::after{margin-right:5px}
+ .subj-in-row:has(.subj-in-open:only-child)::after,.subj-in-did:has(>:is(a,button)[aria-label^="Open"]):not(:has(>div :is(a,button,summary,audio,video)))::after{content:"";grid-column:3;grid-row:1;justify-self:center;width:7px;height:7px;border:solid var(--fg-muted);border-width:1.6px 1.6px 0 0;transform:rotate(45deg)}
 }
 @media (prefers-reduced-motion:reduce){.subj-in-row .bar i{transition:none}.subj-in-row .bar.some i{width:100%;animation:none;opacity:.5}}
 .subj .subj-in p{text-wrap:pretty}

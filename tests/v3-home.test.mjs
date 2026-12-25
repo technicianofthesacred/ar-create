@@ -88,6 +88,8 @@ test('the style sheet keeps to the system: sizes 13 and 14, weights 400 and 600,
    assert.ok(['400','600'].includes(parts[0]),'weight 400 or 600 in "font:'+m[1]+'" ('+selector+')');
    assert.match(parts[1],/^(1[34]px|var\(--size-(ui|nav|detail|button|table)\))(\/|$)/,'size 13 or 14 in "font:'+m[1]+'" ('+selector+')');
   }
+  // Only the page's own title is larger: the style file's page title, the size every main page shares with Ideas.
+  if(selector==='.v3-home>header h1.h3-title'){assert.equal(body.match(/font-size:\s*([^;]+)/)?.[1].trim(),'var(--size-page-title)');continue;}
   for(const m of body.matchAll(/font-size:\s*([^;]+)/g))assert.match(m[1].trim(),/^(1[34]px|var\(--size-(ui|nav|detail|button|table)\))/,'font-size '+m[1]);
   for(const m of body.matchAll(/font-weight:\s*([^;!]+)/g))assert.match(m[1].trim(),/^(400|600)$/,'font-weight '+m[1]);
   for(const m of body.matchAll(/border-radius:\s*([^;]+)/g))assert.match(m[1].replace(/!important/,'').trim(),/^(0|6px|8px|50%)$/,'radius '+m[1]+' ('+selector+')');
@@ -95,7 +97,7 @@ test('the style sheet keeps to the system: sizes 13 and 14, weights 400 and 600,
  assert.doesNotMatch(css,/\u2014/,'no em dash');assert.doesNotMatch(read('public/v3/screens/home.js'),/\u2014/);
  assert.doesNotMatch(css,/font-style:\s*italic/);
  for(const token of css.match(/var\(--[\w-]+/g)||[]){
-  assert.ok(/^var\(--(ink|dim|warm|paper|bg|line|ar-ui|p|h3-dot|v3-fill2?|v3-edge|size-(ui|nav|detail|button|table)|lh-[a-z]+|fg-[a-z-]+|surface-[a-z-]+|edge(-[a-z]+)?|h-control|h-touch|font-ui|dur(-fast)?)$/.test(token),'only the app\'s tokens: '+token);
+  assert.ok(/^var\(--(ink|dim|warm|paper|bg|line|ar-ui|p|h3-dot|v3-fill2?|v3-edge|size-(ui|nav|detail|button|table|page-title)|lh-[a-z]+|fg-[a-z-]+|surface-[a-z-]+|edge(-[a-z]+)?|h-control|h-touch|font-ui|dur(-fast)?)$/.test(token),'only the app\'s tokens: '+token);
  }
 });
 

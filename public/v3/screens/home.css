@@ -17,6 +17,8 @@
 .v3-home .h3-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .v3-home :focus-visible{outline:2px solid var(--edge-ink);outline-offset:-2px;border-radius:6px}
 .v3-home .h3-title{margin:0;font:600 var(--size-ui)/var(--lh-snug) var(--font-ui);letter-spacing:0;color:var(--fg-main);overflow-wrap:anywhere}
+/* the page's own title is the size Ideas gives its title (Adrian's pick, 25 December 2026) */
+.v3-home>header h1.h3-title{font-size:var(--size-page-title);line-height:var(--lh-tight)}
 .v3-home .h3-quiet{margin:0;font:400 var(--size-detail)/var(--lh-ui) var(--font-ui);color:var(--fg-muted);overflow-wrap:anywhere}
 .v3-home>header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 16px}
 .v3-home>header .h3-quiet{margin-top:2px}
@@ -232,7 +234,9 @@
  .v3-home .h3-find{order:-1;flex-basis:100%;width:100%;height:var(--h-touch);margin-bottom:4px}
  .v3-home .h3-tools .h3-nav{padding:0 8px!important}
  .v3-home .h3-seg{margin-left:-8px;flex-wrap:wrap;height:auto}
- .v3-home .h3-seg~.h3-seg{margin:0 -8px 0 0}
+ .v3-home .h3-seg~.h3-seg{margin:0 0 0 -8px}
+ .v3-home .h3-tools>.h3-grow{display:none}
+ .v3-home .h3-archived>button{margin-left:-10px}
  /* a row is two lines: its name, then its next step */
  .v3-home .h3-row-open{min-height:var(--h-touch);grid-template-columns:auto minmax(0,1fr);gap:0 8px;padding:6px 0 6px 4px}
  .v3-home .h3-row-open>.h3-row-pic{grid-row:1/3}
