@@ -35,7 +35,7 @@ Direction and design conversations for AR Create that produced decisions, reject
 4. Take in a second, very different source with the full rules and the index, and look at the links that appear.
 5. Decide the interface base against those real units.
 
-**What this entry exists to prevent:** Future Claude: do not re-propose labelled reading sections, compressed AI-style distillations, digesting at taking in, free tags, or mixing interpretation into a source's levels without addressing the reasons above. The rules live in docs/research/wisdom-bank/WISDOM-BANK.md.
+**What this entry exists to prevent:** Future Claude: do not re-propose labelled reading sections, compressed AI-style distillations, digesting at taking in, free tags, or mixing interpretation into a source's levels without addressing the reasons above. The rules live in the author's own notes, kept outside Git.
 
 ---
 

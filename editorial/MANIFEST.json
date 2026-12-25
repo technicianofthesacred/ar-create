@@ -42,7 +42,9 @@
   {
    "path": "stages/mag/preview.md",
    "source": "~/.claude/skills/mag/stages/preview.md",
-   "sha256": "765cc33c064600276f3925b2fd764f475bd3ae795e57516979c31c8ecef7e8dc"
+   "sha256": "765cc33c064600276f3925b2fd764f475bd3ae795e57516979c31c8ecef7e8dc",
+   "editedSha256": "0147811ab3bea227061328f9999f5cc892194a7766db0e6534daaaecb9ff6e49",
+   "editedBecause": "2026-12-25: general wording in the repo"
   },
   {
    "path": "stages/mag/publish.md",
