@@ -5,6 +5,7 @@ import {sharedInstagramStudio} from './services/instagram-studio.mjs';
 import {sharedNeedsYou} from './services/needs-you.mjs';
 import {createSubjectOut,handleSubjectOut} from './services/subject-out.mjs';
 import {createSubjectStanding,handleStanding} from './services/subject-standing.mjs';
+import {handleAgentGuide} from './services/agent-guide-http.mjs';
 import {sharedSubjectPlaces} from './services/subject-places.mjs';
 import {createConversationCapture} from './services/conversation-capture.mjs';
 import {createCurrentWork} from './services/current-work.mjs';
@@ -532,6 +533,7 @@ export async function createServer({ dataDir = path.join(root, 'data'), i64osDir
       if(await (await import('./services/teajia-link-http.mjs')).handleTeajiaLink(request,response,{dataDir,events,library,checkWrite:()=>checkWrite(request,server),options:teajiaLink||{},
         ideas:async(kept,words)=>(await import('./services/idea-board-http.mjs')).sharedIdeaBoard({dataDir,services:researchServices()}).pickUp({kept,words})}))return;
       if(await handleStanding(request,response,subjectStanding))return;
+      if(await handleAgentGuide(request,response,subjectStanding))return;
       if(await (await import('./services/subject-places.mjs')).handleSubjectPlaces(request,response,{dataDir,checkWrite:()=>checkWrite(request,server)}))return;
       if(await (await import('./services/subject-lines.mjs')).handleSubjectLines(request,response,{dataDir,recordings,events,checkWrite:()=>checkWrite(request,server)}))return;
       if(await (await import('./services/story-page.mjs')).handleStoryPage(request,response,{dataDir,recordings,events,checkWrite:()=>checkWrite(request,server)}))return;
