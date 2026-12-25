@@ -117,3 +117,12 @@ test('the command line saves, lists, verifies and restores',async t=>{
  assert.match((await run(process.execPath,[script,'restore','--to',to,'--into',path.join(root,'out')])).stdout,/Nothing in the app's home was touched/);
  await assert.rejects(run(process.execPath,[script,'restore','--to',to,'--into',path.join(root,'out')]),/only fills a new, empty folder/);
 });
+
+test("a copy carries the home's settings, and leaves out the proof that is private to this Mac",async t=>{
+ const {root,home,to}=await place(t);await mkdir(path.join(home,'config'));
+ await writeFile(path.join(home,'config','local.json'),'{"port":8841}');await writeFile(path.join(home,'config','local-owned-relocation.json'),'{"private":true}');
+ await save({home,to,now:at(1)});assert.deepEqual((await verify({to})).bad,[]);
+ const into=path.join(root,'restored');await restore({to,into});
+ assert.equal(await readFile(path.join(into,'config','local.json'),'utf8'),'{"port":8841}');
+ assert.deepEqual(await readdir(path.join(into,'config')),['local.json']);
+});

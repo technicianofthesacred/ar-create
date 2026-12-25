@@ -402,7 +402,7 @@
 | `pieces.post` | `POST /api/pieces` | any | write |
 | `pieces.switch` | `POST /api/pieces/switch` | any | write |
 | `state.get` | `GET /api/state` | any | read |
-| `state.put` | `PUT /api/state` | any | write |
+| `state.put` | `PUT /api/state` | human | write |
 
 ### research (65)
 

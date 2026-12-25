@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import {StateError} from '../store.mjs';
+import {durableReplace,keepEarlier} from './files.mjs';
 import {currentActor,isHuman,requireWriteActor} from './actor.mjs';
 import {simmerOperations} from './simmer-operations.mjs';
 
@@ -128,7 +129,7 @@ export function createSimmerBoards({dataDir,library}={}){
    const latest=withHash(load(subject));if(latest.revision!==current.revision||latest.hash!==current.hash)fail('This board changed during source verification. Reload it; nothing was overwritten.',409);
    const receipt=typeof extra==='function'?extra(next):extra;
    const board={schema:SCHEMA,subject,title:next.title||before.title,revision:before.revision+1,groups:next.groups,links:next.links,forming:next.forming,...(next.collectionId||before.collectionId?{collectionId:next.collectionId||before.collectionId}:{}),updatedAt:new Date().toISOString(),updatedBy:actor,operations:[{operationId:input.operationId,revision:before.revision+1,actor,...(receipt?{extra:receipt}:{})},...(before.operations||[])].slice(0,50)};
-   fs.mkdirSync(dir,{recursive:true});const tmp=file(subject)+'.'+process.pid+'.tmp';fs.writeFileSync(tmp,JSON.stringify(board,null,1));fs.renameSync(tmp,file(subject));
+   fs.mkdirSync(dir,{recursive:true});keepEarlier(file(subject));durableReplace(file(subject),JSON.stringify(board,null,1));
    return {...view(board),...(receipt?{receipt}:{})};
   });
  }
