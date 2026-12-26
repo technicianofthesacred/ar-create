@@ -101,9 +101,18 @@ test('an emptied passage becomes a delete, except the one under his caret; it is
 
 const standing={title:'Invented piece',look:null,forms:[{key:'out:o1',kind:'article',name:'Article',id:'o1',title:'Invented piece'},{key:'ig:p1',kind:'instagram',name:'Carousel',id:'p1',title:'Slides'}],facts:{bindingId:'b1'}};
 const draft=(words,hash='h1')=>({binding:{id:'b1',parentStudyId:'s1'},projection:words.map((x,i)=>row('r'+i,x)),expected:{workflow:{draft:hash}},history:[{operationId:'o',state:'committed',modifiedAt:'2026-11-11T10:00:00Z',canUndo:false}]});
+const deviceSlots=(w,binding)=>{
+ const base='ar-v3-write:'+binding;
+ return Object.keys(w.localStorage).filter(key=>key===base||key.startsWith(base+':')&&/^\d+$/.test(key.slice(base.length+1)));
+};
+const ownDeviceDraft=(w,binding='b1')=>{
+ const tab=w.sessionStorage.getItem('ar-v3-write-tab');
+ return deviceSlots(w,binding).map(key=>JSON.parse(w.localStorage.getItem(key))).find(record=>record?.tab===tab)||null;
+};
 
 test('Write opens the real draft of the piece, with the forms of the subject as tabs and Advanced beside it',async()=>{
- const answers={'/api/subject/standing':standing,'/api/study/outputs':{outputBindings:[{outputId:'o1',wordOwner:{kind:'native',bindingId:'b1'}}]},'/api/study-draft/read':draft(['First <b>words</b>.','Second words.']),
+ const teaRecordId='eacee7fc-b2b6-4a30-ab05-4ca53963ce67';
+ const answers={'/api/subject/standing':{...standing,teaRecordId},'/api/study/outputs':{outputBindings:[{outputId:'o1',wordOwner:{kind:'native',bindingId:'b1'}}]},'/api/study-draft/read':draft(['First <b>words</b>.','Second words.']),
   '/api/study-ai/requests':{items:[]},'/api/subject-lines':{revision:0,lines:[]},'/api/study-ai/read':{sourceCatalog:[{id:'author-page:b1',title:'Your page'},{id:'n1',title:'My <i>notes</i>',kind:'note'}]}};
  const {w,doc,calls}=await page({hash:'#/write/s1?piece=o1',answers});await settle(150);
  assert.equal(w.v2.route().id,'write');
@@ -111,6 +120,10 @@ test('Write opens the real draft of the piece, with the forms of the subject as 
  assert.deepEqual([...doc.querySelectorAll('.wr-ed')].map(t=>t.value).filter(Boolean),['First <b>words</b>.','Second words.'],'his words are put in as text, never as markup');
  assert.equal(doc.querySelector('.wr-ed:not(:empty)')?.innerHTML.includes('<b>'),false);
  assert.match(doc.querySelector('.wr-title').textContent,/Invented piece/);
+ const tea=doc.querySelector('.wr-paper a[target="_blank"]');
+ assert.equal(tea.textContent,'Open tea record');
+ assert.equal(tea.href,'https://www.teajia.com/admin/compass?tab=library&entry='+teaRecordId);
+ assert.equal(tea.rel,'noopener noreferrer');
  assert.equal(doc.querySelector('.wr-tabs a[aria-current]').textContent,'Article');
  assert.match(doc.querySelector('.wr-tabs').innerHTML,/#\/subject\/s1\?form=ig%3Ap1/,'a Carousel opens on the subject, where its own steps are');
  const advanced=doc.querySelector('[data-v2-advanced]').getAttribute('href');
@@ -154,25 +167,27 @@ test('typing saves through study-draft.save with the revision he read; a stale s
  assert.match(doc.querySelector('[data-wr-conflict]').textContent,/One paragraph, written in two places/);
  assert.ok(two.querySelector('[data-act="keep"][data-v="theirs"]')&&two.querySelector('[data-act="keep"][data-v="mine"]')&&two.querySelector('[data-act="keep"][data-v="both"]'),'he chooses');
  assert.equal(calls.filter(c=>c.path==='/api/study-draft/save').length,1,'nothing is sent again until he chooses');
- assert.equal(JSON.parse(w.localStorage.getItem('ar-v3-write:b1')).edits[0][1],'First words, edited.','his words wait on the device meanwhile');
+ assert.equal(ownDeviceDraft(w).edits[0][1],'First words, edited.','his words wait on the device meanwhile');
  // he keeps the saved version: his words are set aside on the app first
  two.querySelector('[data-act="keep"][data-v="theirs"]').click();await settle(80);
  const aside=calls.find(c=>c.path==='/api/study-draft/set-aside');
  assert.deepEqual(plain(aside?.body.paragraphs),[{id:'r0',words:'First words, edited.'}]);assert.equal(aside.body.reason,'conflict');
  assert.equal(doc.querySelector('[data-ed="r0"]').value,'First words changed elsewhere.');assert.equal(doc.querySelector('.wr-two'),null);
- assert.equal(w.localStorage.getItem('ar-v3-write:b1'),null,'nothing unsaved is left once he chose the saved words, and his are on the app');
+ assert.equal(ownDeviceDraft(w),null,'nothing unsaved is left once he chose the saved words, and his are on the app');
 });
 
 test('unsaved words are kept on this device and come back after a reload',async()=>{
  const answers={'/api/subject/standing':standing,'/api/study/outputs':{outputBindings:[{outputId:'o1',wordOwner:{kind:'native',bindingId:'b1'}}]},'/api/study-draft/read':draft(['First words.']),'/api/study-ai/requests':{items:[]},'/api/study-ai/read':{sourceCatalog:[]},'/api/study-draft/save':[500,{error:'down'}]};
  const first=await page({hash:'#/write/s1?piece=o1',answers});await settle(150);
  const t=first.doc.querySelector('[data-ed="r0"]');t.value='First words, kept safe.';t.dispatchEvent(new first.w.Event('input',{bubbles:true}));
- const kept=JSON.parse(first.w.localStorage.getItem('ar-v3-write:b1'));
+ const kept=ownDeviceDraft(first.w);
  assert.deepEqual(plain(kept.edits),[['r0','First words, kept safe.','First words.']]);assert.equal(kept.draft,'h1');
  // a new page (a reload) with that copy on this device
- const second=await page({hash:'#/write/s1?piece=o1',answers});
- second.w.localStorage.setItem('ar-v3-write:b1',JSON.stringify(kept));
- second.w.v2.go('write/:id',{id:'s1'},{piece:'o1'});await settle(30);second.w.location.hash='#/';await settle(30);second.w.v2.go('write/:id',{id:'s1'},{piece:'o1'});await settle(200);
+ const second=await page({hash:'#/',answers});
+ second.w.name=first.w.name;
+ for(const [key,value] of Object.entries(first.w.sessionStorage))second.w.sessionStorage.setItem(key,value);
+ for(const [key,value] of Object.entries(first.w.localStorage))second.w.localStorage.setItem(key,value);
+ second.w.v2.go('write/:id',{id:'s1'},{piece:'o1'});await settle(200);
  assert.equal(second.doc.querySelector('[data-ed="r0"]').value,'First words, kept safe.');
 });
 
@@ -188,7 +203,7 @@ test('after a reload, words typed into a paragraph removed elsewhere, or one tha
  const values=[...pg.doc.querySelectorAll('.wr-ed[data-ed]')].map(t=>t.value);
  assert.ok(values.includes('Second words, mine.'),'words typed into a paragraph removed elsewhere are on the page: '+JSON.stringify(values));
  assert.ok(values.includes('Third words, mine.'),'words typed into a paragraph that now holds formatting are on the page');
- const stored=JSON.parse(pg.w.localStorage.getItem('ar-v3-write:b1'));
+ const stored=ownDeviceDraft(pg.w);
  assert.deepEqual(plain(stored.added.map(a=>[a.afterId,a.text])),[['r0','Second words, mine.'],['r2','Third words, mine.']],'and kept on the device, each after the paragraph it followed');
 });
 
@@ -197,22 +212,23 @@ test('a paragraph that now holds formatting never swallows his words: a newer ve
  const formatted=()=>{const d={...draft(['First words.']),expected:{workflow:{draft:'h2'}}};d.projection.push(row('r1','Second **words**.',{safe:false}));return d;};
  // A newer version arrives while he has typed into the paragraph that it gave formatting.
  const answers={...base(),'/api/study-draft/read':draft(['First words.','Second words.'])};
- const {w,doc}=await page({hash:'#/write/s1?piece=o1',answers});await settle(150);
+ const {w,doc}=await page({hash:'#/write/s1?piece=o1',answers});await until(()=>doc.querySelector('[data-ed="r1"]'));
  const t=doc.querySelector('[data-ed="r1"]');t.value='Second words, mine.';t.dispatchEvent(new w.Event('input',{bubbles:true}));
  answers['/api/study-draft/save']=[409,{error:'stale'}];answers['/api/study-draft/read']=formatted();
- await settle(1800);
+ await until(()=>ownDeviceDraft(w)?.added.some(a=>a.afterId==='r1'&&a.text==='Second words, mine.'));
  assert.ok([...doc.querySelectorAll('.wr-ed[data-ed]')].some(e=>e.value==='Second words, mine.'),'his words stand on the page as a new paragraph');
- assert.deepEqual(plain(JSON.parse(w.localStorage.getItem('ar-v3-write:b1')).added.map(a=>[a.afterId,a.text])),[['r1','Second words, mine.']],'after the paragraph they were typed into');
+ assert.deepEqual(plain(ownDeviceDraft(w).added.map(a=>[a.afterId,a.text])),[['r1','Second words, mine.']],'after the paragraph they were typed into');
  // A tab that closed with words typed into that paragraph: they are offered, not removed.
  const held=new Set(),locks={request(name,opts,cb){if(typeof opts==='function')cb=opts;if(held.has(name))return Promise.resolve().then(()=>cb(null));held.add(name);return Promise.resolve().then(()=>cb({name})).finally(()=>held.delete(name));}};
  const kept={v:2,at:Date.now(),tab:'a-closed-tab',draft:'h1',edits:[['r1','Second words, from the closed tab.','Second words.']],added:[],sent:[],base:[['r0','First words.'],['r1','Second words.']]};
  const pg=await page({hash:'#/',answers:{...base(),'/api/study-draft/read':formatted()}});
  Object.defineProperty(pg.w.navigator,'locks',{configurable:true,get:()=>locks});
  pg.w.localStorage.setItem('ar-v3-write:b1',JSON.stringify(kept));
- pg.w.v2.go('write/:id',{id:'s1'},{piece:'o1'});await settle(300);
+ pg.w.v2.go('write/:id',{id:'s1'},{piece:'o1'});await until(()=>pg.doc.querySelector('.wr-rec'));
  assert.deepEqual([...pg.doc.querySelectorAll('.wr-rec')].map(e=>e.textContent),['Second words, from the closed tab.'],'offered in place');
  assert.ok(pg.w.localStorage.getItem('ar-v3-write:b1'),'and still on the device until he chooses');
- pg.doc.querySelector('[data-act="rec"][data-v="back"]').click();await settle(100);
+ pg.doc.querySelector('[data-act="rec"][data-v="back"]').click();
+ await until(()=>[...pg.doc.querySelectorAll('.wr-ed[data-ed]')].some(e=>e.value==='Second words, from the closed tab.'));
  assert.ok([...pg.doc.querySelectorAll('.wr-ed[data-ed]')].some(e=>e.value==='Second words, from the closed tab.'),'Put them back: a new paragraph after it');
 });
 
@@ -228,7 +244,7 @@ test('an assistant opens the page: the paragraphs are read only, nothing is kept
  assert.equal(doc.querySelector('#v2-messages').textContent.includes('Only Adrian can decide this. Claude can propose it, not do it.'),true);
  for(const t of doc.querySelectorAll('.wr-ed'))assert.ok(t.readOnly,'every paragraph is read only for an assistant');
  const t=doc.querySelector('[data-ed="r0"]');t.value='Typed by an assistant.';t.dispatchEvent(new w.Event('input',{bubbles:true}));await settle(1800);
- assert.equal(w.localStorage.getItem('ar-v3-write:b1'),null,'an assistant\'s words are not kept on the device');
+ assert.deepEqual(deviceSlots(w,'b1'),[],'an assistant\'s words are not kept on the device');
  assert.equal(calls.filter(c=>c.path==='/api/study-draft/save'||c.path==='/api/presence').length,0,'no save and no presence from an assistant');
 });
 
@@ -358,30 +374,44 @@ test('a read-through of several paragraphs: Not me under one leaves only it out;
 });
 
 // ---- corrections after review: the real server, a real page ----
-let world=null;
+let world=null,closeWorld=null;
 async function theWorld(){
- if(world)return world;
- const fixture=syntheticHome(),config=JSON.parse(fs.readFileSync(fixture.config,'utf8'));
- const s=await createServer({dataDir:config.dataDir,publicDir:path.join(repo,'public'),studyOriginalRoots:config.studyOriginalRoots,sharedArticles:true,researchEnabled:false,packageView:{syntheticFixtures:true}});
- await new Promise(r=>s.listen(0,'127.0.0.1',r));
- const base='http://127.0.0.1:'+s.address().port;
- await fillDemo(base,{only:['straw-over-the-rows','the-first-cup','studio-after-rain','circle-of-twelve','ink-on-warm-paper','shade-and-patience','small-paintings-of-doors']});
- world={base,close:async()=>{await new Promise(r=>s.close(r));fs.rmSync(fixture.dir,{recursive:true,force:true});}};
+ if(!world)world=(async()=>{
+  const fixture=syntheticHome(),config=JSON.parse(fs.readFileSync(fixture.config,'utf8'));
+  let s;
+  closeWorld=async()=>{
+   if(s?.listening){const closed=new Promise(r=>s.close(r));s.closeAllConnections();await closed;}
+   fs.rmSync(fixture.dir,{recursive:true,force:true});
+  };
+  try{
+   s=await createServer({dataDir:config.dataDir,publicDir:path.join(repo,'public'),studyOriginalRoots:config.studyOriginalRoots,sharedArticles:true,researchEnabled:false,packageView:{syntheticFixtures:true}});
+   await new Promise((resolve,reject)=>{s.once('error',reject);s.listen(0,'127.0.0.1',resolve);});
+   return {base:'http://127.0.0.1:'+s.address().port};
+  }catch(error){await closeWorld();throw error;}
+ })();
  return world;
 }
-after(async()=>{if(world)await world.close();});
+after(async()=>{if(world)await world.catch(()=>{});await closeWorld?.();});
 const until=async(check,ms=20000)=>{const end=Date.now()+ms;for(;;){const v=await check();if(v)return v;if(Date.now()>end)throw new Error("timed out");await settle(25);}};
 const getJSON=async(base,p)=>(await fetch(base+p)).json();
-const subjectOf=async(base,slug)=>{const st=await getJSON(base,'/api/subject/standing?parentStudyId=demo-'+slug);return {id:'demo-'+slug,binding:st.facts.bindingId,piece:st.forms.find(f=>f.kind==='article').id,title:st.title};};
+const demoSubjects=new Map();
+async function subjectOf(base,slug){
+ if(!demoSubjects.has(slug))demoSubjects.set(slug,fillDemo(base,{only:[slug]}));
+ await demoSubjects.get(slug);
+ const st=await getJSON(base,'/api/subject/standing?parentStudyId=demo-'+slug);
+ return {id:'demo-'+slug,binding:st.facts.bindingId,piece:st.forms.find(f=>f.kind==='article').id,title:st.title};
+}
 const draftOf=(base,sub)=>getJSON(base,`/api/study-draft/read?bindingId=${sub.binding}&parentStudyId=${sub.id}`);
 const wordsOf=d=>d.projection.filter(r=>r.safe!==false||r.words).map(r=>r.words);
 
 /** The real page on the real server. slowSave holds the save's answer back so he can keep typing while it is in flight. */
-async function livePage(base,sub,{search='',slowSave=0,lateSave=0,delay=null,seed=null}={}){
+async function livePage(base,sub,{search='',slowSave=0,lateSave=0,delay=null,seed=null,session=null,tabName=''}={}){
  const html=read('public/v3/index.html');
  const dom=new JSDOM(html.replace(/<script[^>]*><\/script>/g,''),{url:base+'/v3/index.html'+search+'#/write/'+sub.id+'?piece='+sub.piece,runScripts:'outside-only',pretendToBeVisual:true});
  const w=dom.window,calls=[],sources=[];windows.push(w);
+ w.name=tabName;
  if(seed)for(const [k,v] of Object.entries(seed))w.localStorage.setItem(k,v);
+ if(session)for(const [k,v] of Object.entries(session))w.sessionStorage.setItem(k,v);
  w.EventSource=class{constructor(u){this.l={};sources.push(this);}addEventListener(t,f){(this.l[t]||=[]).push(f);}close(){}emit(t,data){for(const f of this.l[t]||[])f({data:JSON.stringify(data)});}};
  w.CSS={escape:v=>String(v).replace(/["\\]/g,'\\$&')};
  w.HTMLDialogElement.prototype.showModal||=function(){this.setAttribute('open','');};w.HTMLDialogElement.prototype.close||=function(){this.removeAttribute('open');};
@@ -394,7 +424,7 @@ async function livePage(base,sub,{search='',slowSave=0,lateSave=0,delay=null,see
   let text=await r.text();entry.status=r.status;
   // __nocan: the app says the latest saved change can no longer be undone while every older one still can ('all' on every answer, 'reads' only on a fresh read)
   if(w.__nocan&&r.ok&&(w.__nocan==='all'?/study-draft\/(read|save)$/:/study-draft\/read$/).test(u.pathname)){const j=JSON.parse(text),h=(j.history||[]).filter(x=>x.state==='committed');if(h.length){for(const x of h)x.canUndo=true;h.at(-1).canUndo=false;text=JSON.stringify(j);}}
-  if(slowSave&&isSave)await settle(slowSave);// the server has it; the answer is held back
+  if(slowSave&&isSave)await (typeof slowSave==='function'?slowSave(entry):settle(slowSave));// the server has it; the answer is held back
   const extra=delay?delay(u.pathname,method):0;if(extra)await settle(extra);
   entry.answered=Date.now();
   return {ok:r.ok,status:r.status,text:async()=>text};
@@ -410,8 +440,10 @@ const savedSaying=doc=>doc.querySelector('.wr-bar [data-wr-saved]').textContent;
 const quiet=doc=>until(()=>/^Saved/.test(savedSaying(doc)));
 /** What a reload does to a page: only what is kept on the device stays. The old page's save is still on its way. */
 async function reload(old,base,sub,opts={}){
- const seed={};for(let i=0;i<old.w.localStorage.length;i++){const k=old.w.localStorage.key(i);seed[k]=old.w.localStorage.getItem(k);}
- old.w.close();return livePage(base,sub,{...opts,seed});
+ const entries=storage=>Object.fromEntries(Object.keys(storage).map(key=>[key,storage.getItem(key)]));
+ old.w.dispatchEvent(new old.w.PageTransitionEvent('pagehide',{persisted:false}));
+ const seed=entries(old.w.localStorage),session=entries(old.w.sessionStorage),tabName=old.w.name;
+ old.w.close();return livePage(base,sub,{...opts,seed,session,tabName});
 }
 const edsOf=doc=>[...doc.querySelectorAll('.wr-ed')].map(t=>t.value).filter(Boolean);
 /** After a reload: wait out the five-second retry, then the page, the server and the device must agree, with no complaint. */
@@ -425,10 +457,10 @@ async function agree(pg,base,sub,wait=6500){
  assert.doesNotMatch(savedSaying(pg.doc),/Could not|Not saved/);
  const server=wordsOf(await draftOf(base,sub));
  assert.deepEqual(edsOf(pg.doc),server,'the page is what the server holds');
- assert.equal(pg.w.localStorage.getItem('ar-v3-write:'+sub.binding),null,'nothing is left waiting on the device');
+ assert.deepEqual(deviceSlots(pg.w,sub.binding),[],'nothing is left waiting on the device');
  return server;
 }
-const key=(w,binding)=>JSON.parse(w.localStorage.getItem('ar-v3-write:'+binding)||'null');
+const key=ownDeviceDraft;
 
 test('real server: words typed into a new paragraph, and into a saved one, while a save is in flight are never lost',{timeout:120000},async()=>{
  const {base}=await theWorld(),sub=await subjectOf(base,'straw-over-the-rows');
@@ -447,21 +479,24 @@ test('real server: words typed into a new paragraph, and into a saved one, while
  assert.ok(server.includes(typed),'every character he typed into the new paragraph is on the server: '+JSON.stringify(server.at(-1)));
  assert.equal(server[0],keep+' (edited while saving)','and into the saved paragraph');
  assert.ok([...doc.querySelectorAll('.wr-ed')].some(t=>t.value===typed),'and still on the page');
- assert.equal(w.localStorage.getItem('ar-v3-write:'+sub.binding),null,'nothing waits on the device once it is all saved');
+ assert.deepEqual(deviceSlots(w,sub.binding),[],'nothing waits on the device once it is all saved');
 });
 
-test('real server: a change from the stream that arrives while a save is running is shown after the save',{timeout:60000},async()=>{
+test('real server: a change from the stream that arrives while a save is running is shown after the save',{timeout:60000},async t=>{
  const {base}=await theWorld(),sub=await subjectOf(base,'the-first-cup');
- const {w,doc,sources}=await livePage(base,sub,{slowSave:600});
+ const held=Promise.withResolvers(),arrived=Promise.withResolvers();
+ t.after(()=>held.resolve());
+ const {w,doc,sources}=await livePage(base,sub,{slowSave:entry=>{arrived.resolve(entry.status);return held.promise;}});
  const tail=[...doc.querySelectorAll('.wr-ed')].at(-1);
  type(w,tail,'Closing words from the screen.');blur(w,tail);
- await settle(100);
+ assert.equal(await arrived.promise,200);
  // another window of his saves paragraph 2 while the first save's answer is still on its way
  const adrian=clientModule().createClient({base,storage:null,fetchImpl:(u,o)=>fetch(u,{...o,headers:{...o.headers,...(o.method!=='GET'?{Origin:base}:{})}})});
  const mid=await adrian.call('study-draft.read',{bindingId:sub.binding,parentStudyId:sub.id});
  const target=mid.projection.find(r=>r.safe!==false&&r.words);
  await adrian.call('study-draft.save',{bindingId:sub.binding,parentStudyId:sub.id,expected:mid.expected,operations:[{kind:'text',id:target.id,from:0,to:0,insert:'Elsewhere: ',seenBlockHash:target.blockHash}]});
  for(const s of sources)s.emit('change',{kind:'study-draft.save',cursor:5000,bootId:'b',scope:{kind:'draft',id:sub.binding},operationId:'elsewhere-1'});
+ held.resolve();
  await until(()=>doc.querySelector(`[data-ed="${target.id}"]`)?.value.startsWith('Elsewhere: '),20000);
 });
 
@@ -471,11 +506,12 @@ test('real server: presence tells an assistant he has unsaved words, and only wh
  const seen=()=>getJSON(base,`/api/presence?kind=draft&id=${sub.binding}`).then(r=>r.presence.map(p=>[p.actor,p.dirty,p.stage]));
  assert.deepEqual(await seen(),[],'nothing to say before he has typed');
  const t=doc.querySelector('.wr-ed');type(w,t,t.value+' more');
- await until(async()=>calls.some(c=>c.path==='/api/presence'));await settle(200);
- assert.deepEqual(await seen(),[['human:adrian',true,'Write']],'Adrian has unsaved words open');
+ const writing=await until(async()=>{const rows=await seen();return rows.some(row=>row[1]===true)&&rows;});
+ assert.deepEqual(writing,[['human:adrian',true,'Write']],'Adrian has unsaved words open');
  assert.equal(calls.filter(c=>c.path==='/api/presence').every(c=>!('operationId' in c.body)),true);
- blur(w,t);await quiet(doc);await settle(300);
- assert.deepEqual(await seen(),[['human:adrian',false,'Write']],'saved, so no longer unsaved');
+ blur(w,t);await quiet(doc);
+ const saved=await until(async()=>{const rows=await seen();return rows.some(row=>row[1]===false)&&rows;});
+ assert.deepEqual(saved,[['human:adrian',false,'Write']],'saved, so no longer unsaved');
 });
 
 test('real server: an assistant\'s page never types, saves, keeps or restores words as his',{timeout:60000},async()=>{
@@ -613,7 +649,7 @@ test('real server: typing while a split or a join is being saved carries onto th
  let server=wordsOf(await draftOf(base,sub));
  assert.equal(server.filter(x=>x.includes('TYPED')).length,1,'typed once');
  assert.ok(server.includes(L),'the left half is as it was');assert.ok(server.includes('TYPED '+R),'what he typed at the caret goes with the new paragraph');
- assert.deepEqual(edsOf(a.doc),server);assert.equal(a.w.localStorage.getItem('ar-v3-write:'+sub.binding),null);
+ assert.deepEqual(edsOf(a.doc),server);assert.deepEqual(deviceSlots(a.w,sub.binding),[]);
  // typing at the start of the left half while the next split is saved
  const t2=longRows(a.doc).find(x=>x.value!==L&&x.value!=='TYPED '+R&&x.value.length>30);
  if(t2){
@@ -838,7 +874,7 @@ test('a save the app does not answer: the bar says since when with Try again on 
  assert.match(bar.querySelector('[data-wr-saved]').textContent,/^Not saved since 10:00$|^Not saved since \d\d:\d\d$/);
  assert.equal(bar.querySelector('[data-wr="retry"]').hidden,false,'Try again stands on the same line');
  const panel=doc.querySelector('[data-wr-fail]');assert.equal(panel.hidden,false);assert.match(panel.textContent,/are not saved yet/);assert.match(panel.textContent,/kept on this device/);
- assert.equal(JSON.parse(w.localStorage.getItem('ar-v3-write:b1')).edits[0][1],'First words, not saved.','kept on the device meanwhile');
+ assert.equal(ownDeviceDraft(w).edits[0][1],'First words, not saved.','kept on the device meanwhile');
  let copied=null;Object.defineProperty(w.navigator,'clipboard',{configurable:true,value:{writeText:async t=>{copied=t;}}});
  panel.querySelector('[data-wr="copy"]').click();await settle(30);
  assert.equal(copied,'Invented piece\n\nFirst words, not saved.\n\nSecond words.','every word on the page, the unsaved ones as he typed them');
@@ -902,15 +938,16 @@ test('version three\'s Write keeps his unsaved words under its own key and never
  const t=seeded.doc.querySelector('[data-ed="r0"]');
  assert.equal(t.value,'First words.','version two\'s kept words are not adopted onto version three\'s page');
  t.value='First words, typed in version three.';t.dispatchEvent(new seeded.w.Event('input',{bubbles:true}));
- assert.deepEqual(plain(JSON.parse(seeded.w.localStorage.getItem('ar-v3-write:b1')).edits),[['r0','First words, typed in version three.','First words.']]);
+ assert.deepEqual(plain(ownDeviceDraft(seeded.w).edits),[['r0','First words, typed in version three.','First words.']]);
  assert.equal(seeded.w.localStorage.getItem('ar-v2-write:b1'),old,'version two\'s key is exactly as it was');
  await settle(1800);
  // the page is left with the save failing: his words stay on the device under version three's key; leaving never touches version two's
  seeded.w.location.hash='#/';await settle(100);
  assert.equal(seeded.w.localStorage.getItem('ar-v2-write:b1'),old);
- assert.ok(seeded.w.localStorage.getItem('ar-v3-write:b1'),'his unsaved words are still kept');
+ assert.ok(ownDeviceDraft(seeded.w),'his unsaved words are still kept');
  const keys=[...Array(seeded.w.localStorage.length)].map((_,i)=>seeded.w.localStorage.key(i)).filter(k=>/^ar-v[23]-write/.test(k)).sort();
- assert.deepEqual(keys,['ar-v2-write:b1','ar-v3-write:b1']);
+ assert.equal(deviceSlots(seeded.w,'b1').length,1);
+ assert.deepEqual(keys,['ar-v2-write:b1',...deviceSlots(seeded.w,'b1')]);
  for(const f of ['write.js','write-page.js','write-margin.js','write-versions.js'])assert.doesNotMatch(read('public/v3/screens/'+f).replace(/^\/\*[\s\S]*?\*\//,''),/ar-v2-write/,f+' never names version two\'s key');
 });
 
