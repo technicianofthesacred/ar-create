@@ -1,6 +1,6 @@
 # Research: check and deepen what was said
 
-Adrian, 2026-10-04: "the goal is also to deeper educate people", and "before the whole story is written all these new things are considered." Research runs once the clean record exists and before anything is written from it. For a Teajia magazine story it is the first half of step 3, before the map.
+Research runs once the clean record exists and before anything is written from it. For a Teajia magazine story it is the first half of step 3, before the map.
 
 Write the research file where the brand's profile says (Teajia: `MAG/Workflow/3-Develop/RESEARCH - [Title].md`), as a readable learning document for Adrian and agents using the same underlying record. Worked example of the thinking: the Hong Kong day 1 debrief, where checking turned "Hong Kong storage has a bad reputation" into "Hong Kong storage is a place, not a flavor" and surfaced the 88 Qing story.
 
@@ -70,7 +70,7 @@ Rules:
 
 - Never change words inside a quote. Making someone sound better by editing their quote is still misquoting.
 - One action per line, and record it: **keep with context** (accurate, but a line around it keeps it fair), **correct in narration** (don't quote the slip), **trim the quote** to the part that holds (only cutting whole phrases, never rewording), **cut**, or **ask them to restate** it in their own words.
-- The default is mine and never publishes the slip, but **Adrian decides every flagged line, his own and everyone else's**: he is the editor (Adrian, 2026-10-04: "I can decide for others as well, I'm the editor"). Never decide silently and leave him nothing to adjust ("where are the check marks for adjustment").
+- The default is mine and never publishes the slip, but **Adrian decides every flagged line, his own and everyone else's**: he is the editor (Adrian, 2026-10-04). Never decide silently and leave him nothing to adjust.
 - **Every flagged line goes in the ledger.** For Teajia that is the story's ASK file on the magazine page, one question per line in the ledger shape (`who`, `at`, `said`, `suggested`, `why`, `telling: yes` when the suggestion is his narration, then Suggested (recommended) / As said / Cut / My words); the format is at the top of `~/builds/mag-ask.mjs`. The page shows them together as one ledger, set in Newsreader: the said words struck where they change, the chosen version's new words in bronze, so he decides on the words themselves. Next to it, one question on the line the story stands on, and one per fact only he can settle (which tea it was). Worked example: `ASK - Hong Kong Day 1.md`.
 - A speaker never has to approve a line before it runs. If Adrian wants a guest to restate something in their own words, write a short note to them in their language, which he sends himself (Teajia: `6-Feedback/BEFORE - [Title] - [Name].md`), and nothing waits on it.
 - A critical passage about a shop or person: never name or show them identifiably.

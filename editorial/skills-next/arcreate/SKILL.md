@@ -7,7 +7,7 @@ when_to_use: Also when Adrian says "make a reel/post/carousel about X" and X was
 
 # /arcreate
 
-Anything Adrian says out loud becomes content that teaches, and the people who spoke learn from it too. Adrian, 2026-10-04: "once someone who speaks learns about the fact, like myself, I will start sharing that fact, so the key is to help educate the audience and speakers."
+Anything Adrian says out loud becomes content that teaches, and the people who spoke learn from it too. 
 
 The plan this skill was built from: https://claude.ai/artifact/FYMcaVbVUVFcyQYz8EgqeJ
 

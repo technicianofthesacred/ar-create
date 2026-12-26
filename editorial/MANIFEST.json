@@ -7,15 +7,15 @@
    "path": "LESSONS.md",
    "source": "~/.claude/skills/mag/LESSONS.md",
    "sha256": "132101c0f718e49eca96f888cc39dab526fe1b96a34a8f8731aeb369ecf7741c",
-   "editedSha256": "f61332f98d63ea1483ca2ef64f3a6209da5f587aa35f2aca04a257f452353c00",
-   "editedBecause": "lessons added in the repo on 2026-10-24 (484afb2: the map entry and \"Research and documents are for people and agents\"); the installed copy is the 6 Oct original"
+   "editedSha256": "108a5f778f514a0d6ecf5ff91fc372b2569ba5a37c4ac6f3654bc0062af5901f",
+   "editedBecause": "lessons added in the repo on 2026-10-24 (484afb2: the map entry and \"Research and documents are for people and agents\"); the installed copy is the 6 Oct original; 2026-12-25: general wording in the repo; a host keeps its own version in privateEditorialDir"
   },
   {
    "path": "stages/mag/ask.md",
    "source": "~/.claude/skills/mag/stages/ask.md",
    "sha256": "8ceb87ebaebf95ea4c0df376dbe0907f65fba1b4c9b1b5a4f325da6469790029",
-   "editedSha256": "53ff3355ff601f5cbb99d17074bfcd295d9a86f6e2105b8769e0ae7067a66051",
-   "editedBecause": "example names replaced with invented ones (private-content rule)"
+   "editedSha256": "afdb199ad062afa7090499d3b65333ee38a5e5be9b3306d432f0adf3b4962d46",
+   "editedBecause": "example names replaced with invented ones (private-content rule); 2026-12-25: general wording in the repo; a host keeps its own version in privateEditorialDir"
   },
   {
    "path": "stages/mag/develop.md",
@@ -30,7 +30,9 @@
   {
    "path": "stages/mag/map.md",
    "source": "~/.claude/skills/mag/stages/map.md",
-   "sha256": "ed17a43f10db5dc7985c516301d1d39b36bd20e109dffaebca4bfc3f65c4fedb"
+   "sha256": "ed17a43f10db5dc7985c516301d1d39b36bd20e109dffaebca4bfc3f65c4fedb",
+   "editedSha256": "c6128e01f3310c84f4db833b7811bb354f4796214e86660537b930cd62edc72d",
+   "editedBecause": "2026-12-25: general wording in the repo; a host keeps its own version in privateEditorialDir"
   },
   {
    "path": "stages/mag/photos.md",
@@ -40,7 +42,9 @@
   {
    "path": "stages/mag/preview.md",
    "source": "~/.claude/skills/mag/stages/preview.md",
-   "sha256": "765cc33c064600276f3925b2fd764f475bd3ae795e57516979c31c8ecef7e8dc"
+   "sha256": "765cc33c064600276f3925b2fd764f475bd3ae795e57516979c31c8ecef7e8dc",
+   "editedSha256": "0147811ab3bea227061328f9999f5cc892194a7766db0e6534daaaecb9ff6e49",
+   "editedBecause": "2026-12-25: general wording in the repo"
   },
   {
    "path": "stages/mag/publish.md",
@@ -88,8 +92,8 @@
    "path": "stages/arcreate/make.md",
    "source": "~/.claude/skills/arcreate/stages/make.md",
    "sha256": "f954fefce0892173dbd2d476b0795bffcc9991cd203d5735db61927ea472ac6d",
-   "editedSha256": "78e66933613b185717035391a30ddb90ddcefc44dcaf6b9fd92893c462fe378a",
-   "editedBecause": "carousel guide adopted by Adrian on 2026-11-27: Shapes points to carousel-guide.md, and \"hold the payoff back\" became \"keep the cover's promise early\""
+   "editedSha256": "0ecf77df5b20a9e165534372af338b24d588f5e16b5a1b305da9f8d56d3a8e04",
+   "editedBecause": "carousel guide adopted by Adrian on 2026-11-27: Shapes points to carousel-guide.md, and \"hold the payoff back\" became \"keep the cover's promise early\"; 2026-12-25: general wording in the repo; a host keeps its own version in privateEditorialDir"
   },
   {
    "path": "stages/arcreate/carousel-guide.md",
@@ -99,7 +103,9 @@
   {
    "path": "stages/arcreate/research.md",
    "source": "~/.claude/skills/arcreate/stages/research.md",
-   "sha256": "460e189a3c5cb9548b551f63485a5050eb1b4b88fe2ea1f9404a432153f6f163"
+   "sha256": "460e189a3c5cb9548b551f63485a5050eb1b4b88fe2ea1f9404a432153f6f163",
+   "editedSha256": "e953d900d56e3dfa86bbe59a3831e840883463033c5cb49ad33560f99434dcb6",
+   "editedBecause": "2026-12-25: general wording in the repo; a host keeps its own version in privateEditorialDir"
   },
   {
    "path": "brands/teajia.md",
@@ -124,7 +130,9 @@
   {
    "path": "brands/personal.md",
    "source": "i64os:todo/plans/door-notes/personal.md",
-   "sha256": "3b628bd1bed3307a6c97119f62ae41b69cb069a7fde907f42f3c5ca16c8a667c"
+   "sha256": "3b628bd1bed3307a6c97119f62ae41b69cb069a7fde907f42f3c5ca16c8a667c",
+   "editedSha256": "ce873450d7e1bffa8dd4c686e02e6d46f588e2304c8852cbcad490a29bb14f0e",
+   "editedBecause": "2026-12-25: general wording in the repo; a host keeps its own version in privateEditorialDir"
   }
  ],
  "entries": [
