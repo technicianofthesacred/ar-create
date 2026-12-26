@@ -84,7 +84,7 @@ test('the board opens an idea on its own page and says what it holds; an idea th
 test('every rule in moments.css stays on these screens, colours come from the tokens, and no long dash in his words',()=>{
  const css=fs.readFileSync(path.join(v3dir,'screens/moments.css'),'utf8').replace(/\/\*[\s\S]*?\*\//g,'');
  for(const m of css.matchAll(/(?:^|[{}])\s*([^{}@]+)\{/g))assert.match(m[1].trim(),/^\.v3-moments/,m[1].trim());
- assert.doesNotMatch(css,/#[0-9a-f]{3,8}\b|rgba?\(/i);for(const f of ['moments','recordings','idea-page'])assert.doesNotMatch(fs.readFileSync(path.join(v3dir,`screens/${f}.js`),'utf8'),/\u2014/);
+ assert.doesNotMatch(css,/#[0-9a-f]{3,8}\b|rgba?\(/i);for(const f of ['moments','recordings','idea-page','groups'])assert.doesNotMatch(fs.readFileSync(path.join(v3dir,`screens/${f}.js`),'utf8'),/\u2014/);
 });
 
 test('an idea opens with a box: words typed there are kept exactly, survive a repaint, and Undo takes them out',async t=>{
