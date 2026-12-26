@@ -133,10 +133,11 @@
 .v3-moments .m3-web rect{fill:var(--surface-page)}
 .v3-moments .m3-web text{fill:var(--fg-muted);font:400 var(--size-detail) var(--font-ui);text-anchor:middle;dominant-baseline:central}
 .v3-moments .m3-ring{position:relative;display:flex;justify-content:space-evenly;align-items:center;gap:20px;min-height:74px}
-.v3-moments .m3-node{display:flex;flex:0 1 224px;min-width:0;min-height:74px;border:1px solid var(--edge);border-radius:var(--r-surface);background:var(--surface-card);overflow:hidden}
+.v3-moments .m3-node{position:relative;display:flex;flex:0 1 224px;min-width:0;min-height:74px;border:1px solid var(--edge);border-radius:var(--r-surface);background:var(--surface-card);overflow:hidden}
 .v3-moments .m3-node:hover{border-color:var(--edge-ink)}
 .v3-moments .m3-node.maybe{border-style:dashed;border-color:var(--edge-strong)}
-.v3-moments .m3-node img{flex:none;width:72px;height:0;min-height:100%;object-fit:cover}
+.v3-moments .m3-node img{position:absolute;inset:0 auto 0 0;width:72px;height:100%;object-fit:cover}
+.v3-moments .m3-node img+span{margin-left:72px}
 .v3-moments .m3-node>span{min-width:0;padding:10px 12px}
 .v3-moments .m3-node small{display:block;color:var(--fg-muted);font-size:var(--size-detail)}
 .v3-moments .m3-node q{font:400 var(--size-ui)/var(--lh-ui) var(--font-words)}

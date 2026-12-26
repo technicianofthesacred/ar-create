@@ -52,11 +52,14 @@ await check('in the idea they play one after another in his order, and moving on
 });
 await check('in a group every line runs from the moment to what it touches, nothing overlaps, and it plays; on a phone it is a list', async () => {
   const [a, b] = await held(), g = (await post('/api/moments/group', {name: 'Winter', momentId: a.id})).id; await post('/api/moments/link', {momentId: a.id, otherId: b.id});
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64'), photo = (await (await fetch(base + '/api/sources/upload?name=pot.png', {method: 'POST', headers: {...headers, 'Content-Type': 'application/octet-stream'}, body: png})).json()).source.id;
+  const idea = (await (await fetch(base + '/api/ideas', {headers})).json()).ideas.find(i => i.id === pot); await post('/api/research-topics/save', {id: pot, expectedRevision: idea.revision, expectedHash: idea.hash, photos: [photo]});
   for (const width of [1400, 1000, 390]) {
     const {p, ctx, errors} = await open('#/groups/' + g, '.m3-mid', {width}); assert.equal(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, 'sideways at ' + width);
     if (width < 500) assert.equal(await p.locator('.m3-node').first().isVisible(), false);
     else {
       const seen = await p.evaluate(() => {const box = n => {const b = n.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom];}, w = document.querySelector('.m3-web'), o = w.getBoundingClientRect(); return {nodes: [...w.querySelectorAll('.m3-node,.m3-mid')].map(box), ends: [...w.querySelectorAll('line')].map(l => [l.x1.baseVal.value + o.left, l.y1.baseVal.value + o.top])};});
+      const face = await p.locator('.m3-node img').boundingBox(); assert.ok(face.width > 60 && face.height > 60, 'the photo shows at ' + width);
       assert.equal(seen.ends.length, 3); for (const [x, y] of seen.ends) assert.ok(seen.nodes.some(([l, t, r, b]) => x > l && x < r && (Math.abs(y - t) < 2 || Math.abs(y - b) < 2)), 'a line that ends nowhere at ' + width);
       seen.nodes.forEach((m, i) => seen.nodes.slice(i + 1).forEach(n => assert.ok(m[2] <= n[0] || n[2] <= m[0] || m[3] <= n[1] || n[3] <= m[1], 'overlap at ' + width)));
     }
