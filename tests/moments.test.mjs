@@ -100,3 +100,31 @@ test('a record that cannot be read is left as it is', async t => {
   const file = path.join(dir, 'moments/moments.json'); fs.writeFileSync(file, '{"schema":"something else"}');
   await assert.rejects(moments.read(), /left as it is/); assert.equal(fs.readFileSync(file, 'utf8'), '{"schema":"something else"}');
 });
+
+test('groups are his, with his own names; a moment is in many; one let go comes back whole, and an older record still reads', async t => {
+  const f = await setup(t), a = (await f.act('mark', {jobId: f.rec.id, ...HURRY})).momentId, b = (await f.act('mark', {jobId: f.rec.id, from: [2, 0], to: [2, 1], words: 'Thank you'})).momentId;
+  const old = JSON.parse(fs.readFileSync(f.file, 'utf8')); assert.equal(old.groups, undefined); assert.deepEqual((await f.read()).groups, []);
+  const wet = (await f.act('group', {name: '  Slowing   down ', momentId: a})).id, end = (await f.act('group', {name: 'Endings'})).id; await f.act('group-put', {groupId: wet, momentId: b, before: a}); await f.act('group-put', {groupId: end, momentId: b});
+  const now = async () => Object.fromEntries((await f.read()).groups.map(g => [g.name, g.moments])); assert.deepEqual(await now(), {'Slowing down': [b, a], Endings: [b]});
+  assert.equal((await f.page('POST', '/api/moments/group', {operationId: randomUUID(), name: 'endings'})).status, 409); await f.act('group', {groupId: end, name: 'Last words'});
+  await f.act('let-go', {momentId: b}); assert.deepEqual(await now(), {'Slowing down': [a], 'Last words': []}); await f.act('let-go', {momentId: b, again: true}); assert.deepEqual((await now())['Slowing down'], [b, a]);
+  await f.act('group-let-go', {groupId: wet}); assert.deepEqual(Object.keys(await now()), ['Last words']); assert.equal((await f.read()).moments.length, 2, 'its moments stay'); await f.act('group-let-go', {groupId: wet, again: true}); await f.act('group-take', {groupId: wet, momentId: b}); assert.deepEqual((await now())['Slowing down'], [a]);
+});
+
+test('two moments are linked once, whichever way round, with his reason; a link taken away comes back', async t => {
+  const f = await setup(t), a = (await f.act('mark', {jobId: f.rec.id, ...HURRY})).momentId, b = (await f.act('mark', {jobId: f.rec.id, from: [2, 0], to: [2, 1], words: 'Thank you'})).momentId;
+  const id = (await f.act('link', {momentId: a, otherId: b})).id; assert.equal((await f.act('link', {momentId: b, otherId: a, why: 'Both are about waiting.'})).id, id); assert.deepEqual((await f.read()).links, [{id, a, b, why: 'Both are about waiting.'}]);
+  await f.act('unlink', {linkId: id}); assert.deepEqual((await f.read()).links, []); await f.act('unlink', {linkId: id, again: true}); assert.equal((await f.read()).links.length, 1);
+  assert.equal((await f.page('POST', '/api/moments/link', {operationId: randomUUID(), momentId: a, otherId: a})).status, 400);
+});
+
+test('an assistant suggests with a reason and changes nothing; he keeps it or not, and a no is not asked again', async t => {
+  const f = await setup(t), pot = await f.idea('The pot'), a = (await f.act('mark', {jobId: f.rec.id, ...HURRY})).momentId, b = (await f.act('mark', {jobId: f.rec.id, from: [2, 0], to: [2, 1], words: 'Thank you'})).momentId;
+  const suggest = body => f.agent('POST', '/api/moments/suggest', {operationId: randomUUID(), ...body}), answer = (suggestionId, keep) => f.act('answer', {suggestionId, keep});
+  assert.equal((await suggest({kind: 'link', momentId: a, otherId: b})).status, 400, 'no reason'); assert.equal((await f.agent('POST', '/api/moments/group', {operationId: randomUUID(), name: 'Mine'})).status, 403);
+  const link = await suggest({kind: 'link', momentId: a, otherId: b, why: 'Both wait.'}); assert.equal(link.status, 200, JSON.stringify(link.body)); assert.deepEqual([link.body.links, link.body.suggestions.length, link.body.suggestions[0].by], [[], 1, 'agent:codex']); assert.equal((await suggest({kind: 'link', momentId: b, otherId: a, why: 'Again.'})).status, 409);
+  await answer(link.body.id, false); assert.deepEqual([(await f.read()).links, (await f.read()).suggestions], [[], []]); assert.equal((await suggest({kind: 'link', momentId: a, otherId: b, why: 'Please.'})).status, 409, 'he said no');
+  const group = (await suggest({kind: 'group', name: 'Patience', momentIds: [a, b], why: 'Both wait.'})).body.id, idea = (await suggest({kind: 'idea', momentId: a, ideaId: pot, why: 'It is about the leaf in the pot.'})).body.id; assert.equal((await f.agent('POST', '/api/moments/answer', {operationId: randomUUID(), suggestionId: group, keep: true})).status, 403);
+  await answer(group, true); const r = await answer(idea, true); assert.deepEqual([r.groups.map(g => [g.name, g.moments]), r.moments.find(m => m.id === a).ideas, r.suggestions], [[['Patience', [a, b]]], [pot], []]);
+  await f.act('answer', {suggestionId: link.body.id, again: true}); assert.equal((await f.read()).suggestions.length, 1);
+});
