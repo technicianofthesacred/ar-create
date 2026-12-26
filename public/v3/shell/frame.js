@@ -28,7 +28,7 @@
  /** The same place in version two: both fronts share the routes, so the subject, the piece and the section (write, read,
      check, slides...) carry as they are. Version two has no Ideas and no Recordings, and the Desk is its Home with its Needs you list on it; the slides of a Carousel
      page (carousel/:id, which is only here) in its slide studio. */
- function versionTwo(){const here=String(root.location.hash||'').replace(/^#\/carousel\//,'#/slides/');return VERSION_TWO+actorQuery()+(here&&here!=='#'&&!(active&&['','desk','needs-you','idea/:id','recordings','recordings/:id'].includes(active.screen.route))?here:'');}
+ function versionTwo(){const here=String(root.location.hash||'').replace(/^#\/carousel\//,'#/slides/');return VERSION_TWO+actorQuery()+(here&&here!=='#'&&!(active&&['','desk','needs-you','idea/:id','recordings','recordings/:id','groups','groups/:id'].includes(active.screen.route))?here:'');}
 
  // Every hand-off to the existing workspace names the address he is leaving, so its way back returns there (the
  // workspace reads ?v2from=; both fronts share the routes). Added as the link is followed, never to advanced(). The
@@ -174,7 +174,7 @@
 </nav>`;
  }
  function paintTheme(){const b=doc.querySelector('[data-v2-theme]');if(!b)return;const dark=doc.documentElement.dataset.theme==='dark';b.innerHTML=icon(dark?'sun':'moon');b.setAttribute('aria-label',dark?'Switch to light theme':'Switch to dark theme');b.title=dark?'Light theme':'Dark theme';}
- function placeOf(){if(!active)return '';const r=active.screen.route;if(r===''||r==='idea/:id')return 'ideas';if(r==='recordings'||r.startsWith('recordings/'))return 'recordings';if(r==='desk')return 'desk';if(r==='research'||r.startsWith('research/'))return 'research';if(r==='looks')return 'looks';return '';}
+ function placeOf(){if(!active)return '';const r=active.screen.route;if(r===''||r==='idea/:id')return 'ideas';if(r==='recordings'||r.startsWith('recordings/')||r==='groups'||r.startsWith('groups/'))return 'recordings';if(r==='desk')return 'desk';if(r==='research'||r.startsWith('research/'))return 'research';if(r==='looks')return 'looks';return '';}
  function paintPlace(){
   const place=placeOf();
   for(const a of doc.querySelectorAll('[data-v3-place]')){if(a.dataset.v3Place===place)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');}

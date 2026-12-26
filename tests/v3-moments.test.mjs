@@ -106,3 +106,25 @@ test('what he said in an idea shows its words once it is written out, and opens 
  p.w.location.hash='#/idea/'+id;await until(()=>p.q('.m3-wait')?.textContent==='Being written out','on its way');assert.ok(p.q('.m3-kept [data-m3-play]'));
  state='done';const said=await until(()=>p.q('.m3-kept li p:not(.m3-wait)'),'its words');assert.equal(said.textContent,'The rows want straw before the frost. A lamp in the shed is enough.');assert.equal(p.q('.m3-kept a').getAttribute('href'),'#/recordings/'+f.rec.id);assert.deepEqual(p.errors,[]);
 });
+
+test('groups: one is made, filled from the list, and walked moment by moment; one in two groups says so',async t=>{
+ const f=await world(t);await f.mark([0,0],[0,2],'The rows want');await f.mark([1,0],[1,1],'A lamp');const p=await page({url:f.url,hash:'#/groups',ready:'[data-m3-newgroup]'}),seen=()=>f.get('/api/moments');
+ assert.equal(p.q('[data-v3-place="recordings"]').getAttribute('aria-current'),'page');assert.match(p.q('.m3-map').textContent,/No groups yet/);
+ p.click(p.q('[data-m3-newgroup]'));const name=await until(()=>p.q('dialog input[name="name"]'),'the name');name.value='Winter';name.closest('form').dispatchEvent(new p.w.Event('submit',{cancelable:true}));
+ p.click(await until(()=>p.q('.m3-groups.open [data-m3-fill]'),'Add moments'));await until(()=>p.all('dialog .m3-idea').length===2,'both moments');
+ for(const word of ['A lamp','The rows']){p.click(p.all('dialog .m3-idea').find(b=>b.textContent.startsWith(word)));await until(()=>p.all('dialog .m3-idea[aria-pressed="true"]').some(b=>b.textContent.startsWith(word)),word);}
+ assert.deepEqual((await seen()).groups.map(g=>[g.name,g.moments.length]),[['Winter',2]]);assert.equal(p.q('.m3-mid p').textContent,'A lamp');assert.match(p.q('.m3-mhead nav').textContent,/Moment 1 of 2/);
+ p.w.location.hash=p.q('[aria-label="The next moment"]').getAttribute('href');await until(()=>p.q('.m3-mid p')?.textContent==='The rows want','the next one');assert.deepEqual(p.text('.m3-node'),['RecordingThe rows in winter']);
+ p.click(p.q('[data-m3-into]'));const find=await until(()=>p.all('dialog input').at(-1),'the groups');find.value='Straw';find.dispatchEvent(new p.w.Event('input'));p.click(await until(()=>p.q('dialog [data-make]'),'a new one'));await until(()=>p.text('.m3-chips .ar-chip').join()==='Winter,Straw','in both');assert.deepEqual(p.errors,[]);
+});
+
+test('links: he links a moment to another and to an idea; a suggestion waits for his answer, and Undo brings each back',async t=>{
+ const f=await world(t),pot=await f.idea('The pot'),shed=await f.idea('The shed'),a=(await f.mark([0,0],[0,2],'The rows want')).momentId,b=(await f.mark([1,0],[1,1],'A lamp')).momentId,seen=()=>f.get('/api/moments');
+ const g=(await f.post('/api/moments/group',{name:'Winter',momentId:a})).id;await f.post('/api/moments/suggest',{kind:'idea',momentId:a,ideaId:shed,why:'Both are about the cold.'});await f.post('/api/moments/suggest',{kind:'group',name:'Light',momentIds:[a,b],why:'Both wait for the morning.'});
+ const p=await page({url:f.url,hash:'#/groups/'+g,ready:'.m3-mid'}),tie=async start=>{p.click(p.q('[data-m3-tie]'));p.click(await until(()=>p.all('dialog .m3-idea').find(n=>n.textContent.startsWith(start)),start));};
+ await tie('A lamp');await until(()=>p.text('.m3-node').some(x=>x.includes('A lamp')),'the link');await tie('The pot');await until(async()=>(await seen()).moments.find(m=>m.id===a).ideas.includes(pot),'the idea');
+ assert.deepEqual(p.all('.m3-node').map(n=>n.dataset.says),['in the idea','came from','same thought','might fit']);assert.equal(p.all('.m3-web svg line').length,4);assert.match(p.q('.m3-about .m3-maybe').textContent,/The shedBoth are about the cold/);
+ p.click(p.q('[data-m3-unlink]'));await until(async()=>!(await seen()).links.length,'the link taken away');
+ p.click(p.q('.m3-about [data-m3-no]'));await until(()=>!p.q('.m3-about .m3-maybe'),'put away');p.click(p.all('button').filter(n=>n.textContent==='Undo').at(-1));p.click(await until(()=>p.q('.m3-about [data-m3-yes]'),'asked again'));await until(async()=>(await seen()).moments.find(m=>m.id===a).ideas.includes(shed),'in the idea');
+ p.click(p.q('.m3-side [data-m3-yes]'));await until(()=>p.text('.m3-side .m3-job b').join()==='Winter,Light','kept as a group');assert.deepEqual(p.errors,[]);
+});

@@ -28,6 +28,7 @@ The Ideas board is AR Create's first screen, and the old Home is Desk. Adrian ap
 
 - [ ] After the release reaches the Mac: give the ten ideas already there their series, what they become, photos and places, add Just Leaf and Water (made) and Porcelain and Tea (posted), and retire the separate ideas document.
 - [ ] An idea's own page and Recordings (mark part of a recording, put it in any idea, write or talk in the idea itself; Adrian's yes to build and install, 25 December 2026) are built. Still to see: a first real recording marked and spoken into an idea by Adrian. "Recordings", "Moments" and "Written and said" are working names.
+- [ ] Groups of moments and links between them (from the drawing Adrian liked, 25 December 2026) are built. Still to do: Adrian's yes to install, and a first group of his own. Lines to a place or a piece of teaware, as drawn, wait for one shared index of names. "Groups" is a working name.
 - [ ] On an idea's own page: talk, write and record conversations there, with videos, conversations and photos he already has that fit found beside it, each with Add or Not this, or dropping in by themselves when he turns that on (his ask, 24 December 2026). He approved the pictures on 25 December; each later piece needs his word before it is built.
 - [ ] Show what feeds each idea on the canvas (voice notes, transcripts, clips and pieces), then the zoomed-in view and Journey. Each needs Adrian's visual approval.
 - [ ] The read-only Atelier trial in the handoff, before any knowledge folder.

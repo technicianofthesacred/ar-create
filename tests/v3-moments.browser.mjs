@@ -50,6 +50,19 @@ await check('in the idea they play one after another in his order, and moving on
   await p.locator('[data-m3-all]').click(); await until(async () => (await p.locator('[data-m3-all]').textContent()).includes('Play') && (await heard(p)).filter(([k]) => k === 'from').length >= 2, 'both played');
   const starts = (await heard(p)).filter(([k]) => k === 'from').map(([, t]) => t); assert.ok(starts[0] > 7.8 && starts[0] < 8.5 && starts.at(-1) > 2 && starts.at(-1) < 2.5, JSON.stringify(starts)); assert.deepEqual(errors, []); await ctx.close();
 });
+await check('in a group every line runs from the moment to what it touches, nothing overlaps, and it plays; on a phone it is a list', async () => {
+  const [a, b] = await held(), g = (await post('/api/moments/group', {name: 'Winter', momentId: a.id})).id; await post('/api/moments/link', {momentId: a.id, otherId: b.id});
+  for (const width of [1400, 1000, 390]) {
+    const {p, ctx, errors} = await open('#/groups/' + g, '.m3-mid', {width}); assert.equal(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, 'sideways at ' + width);
+    if (width < 500) assert.equal(await p.locator('.m3-node').first().isVisible(), false);
+    else {
+      const seen = await p.evaluate(() => {const box = n => {const b = n.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom];}, w = document.querySelector('.m3-web'), o = w.getBoundingClientRect(); return {nodes: [...w.querySelectorAll('.m3-node,.m3-mid')].map(box), ends: [...w.querySelectorAll('line')].map(l => [l.x1.baseVal.value + o.left, l.y1.baseVal.value + o.top])};});
+      assert.equal(seen.ends.length, 3); for (const [x, y] of seen.ends) assert.ok(seen.nodes.some(([l, t, r, b]) => x > l && x < r && (Math.abs(y - t) < 2 || Math.abs(y - b) < 2)), 'a line that ends nowhere at ' + width);
+      seen.nodes.forEach((m, i) => seen.nodes.slice(i + 1).forEach(n => assert.ok(m[2] <= n[0] || n[2] <= m[0] || m[3] <= n[1] || n[3] <= m[1], 'overlap at ' + width)));
+    }
+    if (width === 1400) {await p.locator('[data-m3-play]').click(); await until(async () => (await heard(p)).some(([k]) => k === 'to'), 'played');} assert.deepEqual(errors, []); await ctx.close();
+  }
+});
 await check('from an idea he arrives at the words in the recording, and Escape puts a choice away', async () => {
   const {p, ctx} = await open('#/idea/' + pot, '.m3-card'); await p.locator('.m3-under a').first().click(); await p.locator('mark.come').waitFor(); assert.equal((await p.locator('mark.come').textContent()).trim(), 'A lamp');
   await select(p, 'enough', 'night'); await p.locator('[data-m3-bar]').waitFor(); await p.keyboard.press('Escape'); await p.locator('[data-m3-bar]').waitFor({state: 'hidden'}); await ctx.close();
