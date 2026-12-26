@@ -26,7 +26,7 @@ export async function handleMoments(request,response,{dataDir,recordings,events,
  if(url.pathname!==PREFIX&&!url.pathname.startsWith(PREFIX+'/'))return false;
  const send=(status,body)=>{response.arResult=body;response.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});response.end(JSON.stringify(body));};
  try{
-  const moments=momentsFor({dataDir,recordings,events,services:{...services,events}}),route=url.pathname.slice(PREFIX.length),writes={'/mark':moments.mark,'/put':moments.put,'/take':moments.take,'/let-go':moments.letGo};
+  const moments=momentsFor({dataDir,recordings,events,services:{...services,events}}),route=url.pathname.slice(PREFIX.length),writes={'/mark':moments.mark,'/put':moments.put,'/take':moments.take,'/let-go':moments.letGo,...Object.fromEntries(['group','group-put','group-take','group-let-go','link','unlink','suggest','answer'].map(a=>['/'+a,moments[a]]))};
   if(route===''){
    if(request.method!=='GET'){response.setHeader('Allow','GET');fail('Use GET.',405);}
    const query=Object.fromEntries(url.searchParams);if([...url.searchParams.keys()].length!==Object.keys(query).length)fail('Name each field once.');
@@ -40,7 +40,7 @@ export async function handleMoments(request,response,{dataDir,recordings,events,
   let input;try{input=JSON.parse(Buffer.concat(chunks).toString('utf8'));}catch{fail('Send the request as JSON.');}
   const i=input&&typeof input==='object'&&!Array.isArray(input)?input:{};
   // The journal names the change; the words stay in the record.
-  request.arInput={operationId:i.operationId,scope:{kind:'moments',id:[i.ideaId,i.momentId,i.jobId].find(v=>typeof v==='string')||'moments'}};
+  request.arInput={operationId:i.operationId,scope:{kind:'moments',id:[i.groupId,i.ideaId,i.momentId,i.jobId].find(v=>typeof v==='string')||'moments'}};
   send(200,await writes[route](input));
  }catch(error){send(Number.isInteger(error.status)&&error.status>=400&&error.status<600?error.status:500,{error:error.status?error.message:'The moments could not be read or saved. Nothing was changed.'});if(!error.status)console.error(error);}
  return true;

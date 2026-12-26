@@ -12,7 +12,7 @@
  const nameOf=j=>String(j.story||'').trim()||'Untitled recording';
  const hrefOf=(id,query=null)=>v2.href('recordings/:id',{id},query);
 
- const render=()=>`<div class="v3-moments m3-two" data-m3-recordings><aside class="m3-side" aria-label="Recordings"><header><h1>Recordings</h1></header><input class="ar-field" type="search" data-m3-find autocomplete="off" maxlength="80" aria-label="Find a recording" placeholder="Find a recording"><div class="m3-jobs" data-m3-jobs></div></aside><section class="m3-read" data-m3-read></section></div>`;
+ const render=()=>`<div class="v3-moments m3-two" data-m3-recordings><aside class="m3-side" aria-label="Recordings"><header><h1>Recordings</h1><a class="ar-quiet" href="${v2.href('groups')}">Groups</a></header><input class="ar-field" type="search" data-m3-find autocomplete="off" maxlength="80" aria-label="Find a recording" placeholder="Find a recording"><div class="m3-jobs" data-m3-jobs></div></aside><section class="m3-read" data-m3-read></section></div>`;
  const mount=(el,ctx)=>{const s=screen(el.querySelector('[data-m3-recordings]'),ctx);ctx.leaveRecordings=s.leave;return s.ready;},unmount=(el,ctx)=>ctx.leaveRecordings?.();
  v2.screen({id:'recordings',title:'Recordings',route:'recordings',render,mount,unmount});
  v2.screen({id:'recording',title:'Recording',route:'recordings/:id',render,mount,unmount});

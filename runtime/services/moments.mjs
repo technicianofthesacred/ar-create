@@ -15,6 +15,7 @@ import {StateError} from '../store.mjs';
 import {atomicWrite,digest,ensurePrivateDirectory,readJson,regular} from './files.mjs';
 import {currentActor,requireHuman} from './actor.mjs';
 import {stableJson} from './library-folders.mjs';
+import {GROUP_CHANGES,SUGGEST_FIELDS,groupsNow,groupsOk,suggest} from './moment-groups.mjs';
 
 const RECORD='ar-create.moments.v1',VIEW='ar-create.moments-view.v1';
 const UUID=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i,JOB=/^[a-f0-9-]{36}$/;
@@ -106,7 +107,7 @@ export function createMoments({dataDir,transcript,title=()=>'',ideas}={}){
  function load(){
   const f=file();if(!fs.existsSync(f))return {schema:RECORD,revision:0,moments:[],ideas:{},operations:[]};
   regular(f);let v=null;try{v=readJson(f,null);}catch{}
-  if(v?.schema!==RECORD||!Number.isSafeInteger(v.revision)||!Array.isArray(v.operations)||!Array.isArray(v.moments)||!v.moments.every(momentOk)||!v.ideas||typeof v.ideas!=='object'||!Object.values(v.ideas).every(Array.isArray))fail('The moments cannot be read. The file was left as it is.',409);
+  if(v?.schema!==RECORD||!Number.isSafeInteger(v.revision)||!Array.isArray(v.operations)||!Array.isArray(v.moments)||!v.moments.every(momentOk)||!v.ideas||typeof v.ideas!=='object'||!Object.values(v.ideas).every(Array.isArray)||!groupsOk(v))fail('The moments cannot be read. The file was left as it is.',409);
   return v;
  }
  const safe=(fn,fallback)=>{try{return fn();}catch{return fallback;}};
@@ -120,20 +121,20 @@ export function createMoments({dataDir,transcript,title=()=>'',ideas}={}){
   const counts={},seconds={};
   for(const [idea,ids] of Object.entries(record.ideas)){const here=ids.filter(id=>live.has(id));if(here.length){counts[idea]=here.length;seconds[idea]=round(here.reduce((n,id)=>n+live.get(id).end-live.get(id).start,0));}}
   const recordings={};for(const m of live.values())recordings[m.jobId]=(recordings[m.jobId]||0)+1;
-  return {schema:VIEW,revision:record.revision,moments:list.map(m=>{const at=look(m.jobId);return {...momentNow(m,at.view),recording:at.title,ideas:held.get(m.id)||[]};}),counts,seconds,recordings};
+  return {schema:VIEW,revision:record.revision,moments:list.map(m=>{const at=look(m.jobId);return {...momentNow(m,at.view),recording:at.title,ideas:held.get(m.id)||[]};}),counts,seconds,recordings,...groupsNow(record)};
  }
  const known=async id=>{const all=await ideas();if(typeof id!=='string'||!all.some(i=>i.id===id))fail('There is no such idea on the board.',404);};
- function change(input,fields,what,work){
+ function change(input,fields,what,work,{his=true}={}){
   only(input,['operationId',...fields]);
-  // His own press on the page, so the record can say he chose these words.
-  requireHuman('Marking a moment');const a=currentActor();if(a&&a.client!=='ui')fail('Mark, place and let go of moments in the app, not from '+(a.client||'a script')+'. Nothing was changed.',403);
+  // His own press on the page, so the record can say he chose these words. Only a suggestion may come from an assistant.
+  if(his)requireHuman('Marking a moment');const a=currentActor();if(his&&a&&a.client!=='ui')fail('Mark, place and let go of moments in the app, not from '+(a.client||'a script')+'. Nothing was changed.',403);
   if(!UUID.test(input.operationId||''))fail('Every change needs a fresh operationId (a UUID).');
   return serial(async()=>{
    const record=load(),prior=record.operations.find(o=>o.operationId===input.operationId);
-   if(prior){if(prior.fingerprint!==fingerprint(input))fail('This operationId already belongs to a different change. Use a fresh one.',409);return {...view(record),momentId:prior.momentId,replayed:true};}
+   if(prior){if(prior.fingerprint!==fingerprint(input))fail('This operationId already belongs to a different change. Use a fresh one.',409);return {...view(record),momentId:prior.momentId,id:prior.momentId,replayed:true};}
    const at=new Date().toISOString(),by=currentActor()?.actor||'unknown(in-process)',next=structuredClone(record),momentId=await work(next,{at,by});
    Object.assign(next,{revision:record.revision+1,updatedAt:at,updatedBy:by,operations:[{operationId:input.operationId,momentId,actor:by,at,what,fingerprint:fingerprint(input)},...record.operations].slice(0,KEEP_OPS)});
-   atomicWrite(file(),JSON.stringify(next,null,1)+'\n');return {...view(next),momentId};
+   atomicWrite(file(),JSON.stringify(next,null,1)+'\n');return {...view(next),momentId,id:momentId};
   });
  }
  const one=(record,id)=>record.moments.find(m=>m.id===id&&!m.letGoAt)||fail('That moment is not here.',404);
@@ -143,7 +144,11 @@ export function createMoments({dataDir,transcript,title=()=>'',ideas}={}){
   if(list.filter(id=>live.has(id)).length>=MAX_IN_IDEA)fail('An idea holds up to '+MAX_IN_IDEA+' moments.',409);
   list.splice(at<0?list.length:at,0,momentId);record.ideas[ideaId]=list;
  }
+ const intoIdea=record=>async(ideaId,momentId)=>{await known(ideaId);if(!(record.ideas[ideaId]||[]).includes(momentId))into(record,ideaId,momentId);};
  return Object.freeze({
+  // Groups, links and his answers to suggestions (moment-groups.mjs), each one change to the same record.
+  ...Object.fromEntries(Object.entries(GROUP_CHANGES).map(([name,c])=>[name,input=>change(input,c.fields,c.what,(record,now)=>c.work(record,input,now,{intoIdea:intoIdea(record)}))])),
+  suggest(input){return change(input,SUGGEST_FIELDS,'suggested',async(record,now)=>suggest(record,input,now,{ideas:new Set((await ideas()).map(i=>i.id))}),{his:false});},
   read(input={}){only(input,['jobId','ideaId']);if(input.jobId!==undefined&&!JOB.test(input.jobId))fail('jobId is the recording\'s own id.');return serial(()=>view(load(),input));},
   /** Mark words in a recording, from one word to another, and put them in an idea when one is named. The same words marked again are the same moment. */
   mark(input){

@@ -135,7 +135,12 @@ counts words exactly as the record does, and `tests/v3-moments.test.mjs` holds t
 Recordings link on Ideas; the phone bar keeps its five. An idea's page opens with a box: what he writes there is saved as a
 Library note in his exact words and tied to the idea (`/api/ideas/put`); Talk records through the Capture sheet, and the recording is
 written out by itself and shows its words there. `/api/ideas/held` lists both, `/api/ideas/take` takes one out of the idea and leaves it
-in the Library. Words not saved yet stay in the box for that tab. "Recordings" and "Moments" are working names he has not chosen. Tests:
+in the Library. Words not saved yet stay in the box for that tab. "Recordings" and "Moments" are working names he has not chosen.
+Groups (`groups`, `groups/:id`, `screens/groups.js`) opens from the top of Recordings: moments under a name of his own, one in the
+middle with a line to each idea it is in, its recording, and the moments he linked it to. It draws up to three above and three
+below; the panel beside it lists them all. An assistant may suggest a group, a link or an idea, always with a reason
+(`/api/moments/suggest`); it is drawn broken and changes nothing until he answers, and a no is not asked again. The changes are in
+`runtime/services/moment-groups.mjs`. "Groups" is a working name too. Tests:
 `tests/moments.test.mjs`, `tests/v3-moments.test.mjs`, and selecting and hearing in a real browser in `tests/v3-moments.browser.mjs`.
 
 **Desk** (route `desk`; `#/home` still opens it; this was Home, the first screen, until 24 December 2026, and its files and
