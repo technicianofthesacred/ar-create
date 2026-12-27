@@ -35,7 +35,7 @@ async function newSubject(base){
  assert.equal(r.status,200);
  return id;
 }
-async function livePage(base,id,{search='',slowSave=0,slowCreate=0,failCreate=false,createStatus=409,query=''}={}){
+async function livePage(base,id,{search='',slowSave=0,slowCreate=0,beforeCreate,failCreate=false,createStatus=409,query=''}={}){
  const html=read('public/v3/index.html');
  const dom=new JSDOM(html.replace(/<script[^>]*><\/script>/g,''),{url:base+'/v3/index.html'+search+'#/write/'+id+query,runScripts:'outside-only',pretendToBeVisual:true});
  const w=dom.window,calls=[];windows.push(w);
@@ -44,7 +44,7 @@ async function livePage(base,id,{search='',slowSave=0,slowCreate=0,failCreate=fa
  w.HTMLDialogElement.prototype.showModal||=function(){this.setAttribute('open','');};w.HTMLDialogElement.prototype.close||=function(){this.removeAttribute('open');};
  w.fetch=async(input,options={})=>{
   const u=new URL(String(input),w.location.href),method=options.method||'GET',entry={path:u.pathname,method,body:options.body?JSON.parse(options.body):null,status:0};calls.push(entry);
-  if(u.pathname==='/api/study/outputs/create'){if(slowCreate)await settle(slowCreate);if(failCreate){entry.status=createStatus;return {ok:false,status:createStatus,text:async()=>JSON.stringify({error:createStatus===403?'Only Adrian can do this.':'This changed since it was opened here. Invented refusal.'})};}}
+  if(u.pathname==='/api/study/outputs/create'){if(beforeCreate)await beforeCreate();if(slowCreate)await settle(slowCreate);if(failCreate){entry.status=createStatus;return {ok:false,status:createStatus,text:async()=>JSON.stringify({error:createStatus===403?'Only Adrian can do this.':'This changed since it was opened here. Invented refusal.'})};}}
   const r=await fetch(base+u.pathname+u.search,{method,headers:{...options.headers,...(method!=='GET'?{Origin:base}:{})},body:options.body});
   const text=await r.text();entry.status=r.status;
   if(slowSave&&u.pathname==='/api/study-draft/save')await settle(slowSave);
@@ -182,17 +182,21 @@ test('typing steadily across the moment the Article is made loses no letter: the
  assert.ok(pg.doc.querySelector('.wr-tabs a[aria-current="page"]'),'the tabs now show the Article');
 });
 
-test('when another tab made the Article first, this tab opens it at once with no message',{timeout:90000},async()=>{
+test('when another tab made the Article first, this tab opens it at once with no message',{timeout:90000},async t=>{
  const {base}=await theWorld(),id=await newSubject(base);
- const pg=await livePage(base,id,{slowSave:0,slowCreate:1200});
+ const held=Promise.withResolvers(),arrived=Promise.withResolvers();
+ t.after(()=>held.resolve());
+ const pg=await livePage(base,id,{beforeCreate:()=>{arrived.resolve();return held.promise;}});
  const box=pg.doc.querySelector('textarea.wr-ed');
  type(pg.w,box,'Words from the first tab.');
  await until(()=>pg.calls.some(c=>c.path==='/api/study-draft/save'&&c.status===200)&&savedLine(pg.doc)==='Starting the Article',20000);
+ await arrived.promise;
  // the other tab makes it while this one waits
  const binding=(await getJSON(base,'/api/subject/standing?parentStudyId='+id)).facts.bindingId,sc={rootBindingId:binding,parentStudyId:id};
  const native=await getJSON(base,`/api/study-draft/read?bindingId=${binding}&parentStudyId=${id}`),outs=await getJSON(base,`/api/study/outputs?rootBindingId=${binding}&parentStudyId=${id}`);
  const r=await fetch(base+'/api/study/outputs/create',{method:'POST',headers:{'content-type':'application/json',Origin:base},body:JSON.stringify({...sc,operationId:crypto.randomUUID(),kind:'article',sourceBindingId:binding,expectedNative:native.expected,expectedOutput:outs.expectedOutput})});
  assert.equal(r.status,200);
+ held.resolve();
  await until(()=>/[?&]piece=/.test(pg.w.location.hash),10000);
  assert.deepEqual(pg.said,[],'no message');
  assert.equal((await articlesOf(base,id)).length,1);

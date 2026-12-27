@@ -66,7 +66,7 @@ const SHARED = {
  proposals: [/^magazine\./],
 };
 
-export function createSubjectStanding({dataDir, drafts, outputs, checks, consentDesk, library, firstFlow, simmer, instagram, suggestions, needsYou, places, wordChecks, topics, magazine = null, working = null, magazineFiles = null, originalsRoot = null, out = null, events, settle = async () => {}, suggestionWaitMs = 5000, maxAgeMs = 5 * 60_000, now = () => Date.now()} = {}) {
+export function createSubjectStanding({dataDir, teaRecordsFile = null, drafts, outputs, checks, consentDesk, library, firstFlow, simmer, instagram, suggestions, needsYou, places, wordChecks, topics, magazine = null, working = null, magazineFiles = null, originalsRoot = null, out = null, events, settle = async () => {}, suggestionWaitMs = 5000, maxAgeMs = 5 * 60_000, now = () => Date.now()} = {}) {
  if (!dataDir || !drafts) throw new TypeError('Subject standing needs the data folder and the study drafts.');
  const shared = new Map();  // name -> {value, at, dirty, pending}
  const subjects = new Map(); // id -> {facts, at, gen, dirty}
@@ -571,7 +571,16 @@ export function createSubjectStanding({dataDir, drafts, outputs, checks, consent
   const subject = (await list()).find(s => s.id === parentStudyId);
   if (!subject) throw new StateError('No subject with that id.', 404);
   const facts = await settledFacts(subject);
-  return {...decorate(standingOf(facts, {now: now()}), facts), facts, readAt: new Date(now()).toISOString()};
+  const standing = {...decorate(standingOf(facts, {now: now()}), facts), facts, readAt: new Date(now()).toISOString()};
+  if (teaRecordsFile) {
+   // This optional map is keyed by the exact subject id. A missing or damaged map cannot block writing.
+   const links = await quiet(() => readJson(teaRecordsFile, null));
+   if (links && typeof links === 'object' && !Array.isArray(links) && Object.hasOwn(links, subject.id)) {
+    const entry = links[subject.id];
+    if (typeof entry === 'string' && UUID.test(entry)) standing.teaRecordId = entry;
+   }
+  }
+  return standing;
  }
  let running = null;
  async function all() {

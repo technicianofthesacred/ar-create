@@ -40,6 +40,14 @@
   if(!locks){sessionStorage.setItem(SESSION,sessionId);sessionStorage.removeItem(DURABLE);}
  }catch{storageProblem();}
  let applying=false,resuming=false,renderEpoch=0,openEpoch=0,lastProject=current().id;
+ let composition=null;
+ function activeComposition(){
+  if(composition&&!composition.editor.isConnected){
+   composition.finish();
+   composition=null;
+  }
+  return composition;
+ }
  const original={article,render,save,onTyping,viewPhase,setView,blockHTML,undo,workflowBar,refreshDiscussion,phaseReader,historicalNotice,wireDocument,openInstruction};
  // The editor's browser-state cache can hit the same quota as recovery. Its
  // failure must not interrupt capture of the words already typed in the DOM.
@@ -350,7 +358,7 @@
   for(const row of base)if(!ids.has(row.id)&&!consumed.has(row.id))ops.push({kind:'delete',id:row.id});
   const resulting=base.map(r=>r.id);for(const op of ops){if(op.kind==='split')resulting.splice(resulting.indexOf(op.id)+1,0,op.newId);else if(op.kind==='join')resulting.splice(resulting.indexOf(op.rightId),1);else if(op.kind==='delete')resulting.splice(resulting.indexOf(op.id),1);else if(op.kind==='insert')resulting.push(op.id)}for(let i=currentRows.length-1;i>=0;i--){const id=currentRows[i].id,beforeId=currentRows[i+1]?.id||null,at=resulting.indexOf(id),next=resulting[at+1]||null;if(next!==beforeId){ops.push({kind:'move',id,beforeId});resulting.splice(at,1);const to=beforeId?resulting.indexOf(beforeId):resulting.length;resulting.splice(to,0,id)}}return ops;
  }
- function capture(p,typed=false){if(applying||!isDraft(p))return;const d=activeDoc(p);if(!d){const r=own(p);r.local.browser={...(r.local.browser||{}),blocks:clone(p.blocks),history:clone(p.history||[]),note:clone(p.note),savedAt:new Date().toISOString(),autoTyped:!!r.local.browser?.autoTyped||typed&&!r.live.legacyAtOpen};persist();void ensureWorking(p);return;}const blocks=clone(p.blocks),signature=JSON.stringify(blocks);if(signature===d.signature)return;d.blocks=blocks;d.history=clone(p.history||[]);d.note=clone(p.note);d.signature=signature;d.sequence=(d.sequence||0)+1;d.changedAt=new Date().toISOString();if(magazineDoc(d))p.magazineDraft={storyId:d.owner.storyId,pieceId:d.owner.pieceId};else p.ownedDraft={bindingId:editorIdentity(d).id,sequence:d.sequence};if(!['Conflict','Recover save'].includes(d.status)&&!(d.status==='Save unavailable'&&d.pending))d.status='Unsaved changes';persist();saveBrowser();cue(p);schedule(d);}
+ function capture(p,typed=false){if(applying||!isDraft(p)||activeComposition()?.project===p)return;const d=activeDoc(p);if(!d){const r=own(p);r.local.browser={...(r.local.browser||{}),blocks:clone(p.blocks),history:clone(p.history||[]),note:clone(p.note),savedAt:new Date().toISOString(),autoTyped:!!r.local.browser?.autoTyped||typed&&!r.live.legacyAtOpen};persist();void ensureWorking(p);return;}const blocks=clone(p.blocks),signature=JSON.stringify(blocks);if(signature===d.signature)return;d.blocks=blocks;d.history=clone(p.history||[]);d.note=clone(p.note);d.signature=signature;d.sequence=(d.sequence||0)+1;d.changedAt=new Date().toISOString();if(magazineDoc(d))p.magazineDraft={storyId:d.owner.storyId,pieceId:d.owner.pieceId};else p.ownedDraft={bindingId:editorIdentity(d).id,sequence:d.sequence};if(!['Conflict','Recover save'].includes(d.status)&&!(d.status==='Save unavailable'&&d.pending))d.status='Unsaved changes';persist();saveBrowser();cue(p);schedule(d);}
  const timers=new Map(),inflight=new Set(),contextHolds=new Map();function schedule(d){clearTimeout(timers.get(editorIdentity(d).id));if([...contextHolds.values()].some(hold=>hold.bindingId===editorIdentity(d).id))return;if(['Conflict','Save unavailable','Recover save'].includes(d.status))return;timers.set(editorIdentity(d).id,setTimeout(()=>flush(d),IDLE));}
  function validateResult(d,result){if(magazineDoc(d)){if(result?.authority?.storyId!==d.owner.storyId||result.authority.pieceId!==d.owner.pieceId||!Array.isArray(result.projection)||!result.expected)throw Error('The response belongs to another working draft. Your words are retained.');return;}if(!result?.binding||result.binding.id!==editorIdentity(d).id||result.binding.parentStudyId!==editorIdentity(d).parentStudyId)throw Error('The save response belongs to another working copy. Your local words are retained.');if(!Array.isArray(result.projection)||!result.expected)throw Error('The working copy response is incomplete.');}
  function savedTime(result){return (result.history||[]).filter(h=>h.state==='committed'&&h.afterHash).at(-1)?.modifiedAt||result.binding?.createdAt||new Date().toISOString();}
@@ -371,7 +379,23 @@
   try{if(!persist())throw Error('storage');}catch(error){for(const key of Object.keys(d))delete d[key];Object.assign(d,before);throw Error('Device recovery storage is unavailable. The retained save remains held.');}
   cue(p);if(isDraft(p))updateRecovery(d);return {eligible:true,retired:true,bindingId,parentStudyId,operationId};
  }
- async function flush(d,retry=false){if(magazineDoc(d))return flushMagazine(d,retry);clearTimeout(timers.get(editorIdentity(d).id));if(inflight.has(editorIdentity(d).id))return;if(['Conflict','Recover save','Save unavailable'].includes(d.status)&&!retry)return;let payload=d.pending?.request,submittedSequence=d.pending?.sequence;if(payload&&spuriousEmptySplits(d,payload)){try{await reconcileNoopRecovery({bindingId:editorIdentity(d).id,parentStudyId:editorIdentity(d).parentStudyId,operationId:payload.operationId});}catch{}return;}if(!payload){let ops;try{ops=operationsFor(d.base,d.blocks)}catch(e){d.status='Save unavailable';d.error=e.message;persist();cue();updateRecovery(d);return}if(!ops.length){if(d.rejectedPaste){d.status='Save unavailable';d.error='Rich paste is retained locally and has not been written to the owned file.';persist();cue();updateRecovery(d);return}d.status='Saved to working file';persist();cue();return}submittedSequence=d.sequence;payload={bindingId:editorIdentity(d).id,parentStudyId:editorIdentity(d).parentStudyId,operationId:uuid(),expected:clone(d.expected),operations:ops};d.pending={request:payload,sequence:submittedSequence,blocks:clone(d.blocks),createdAt:new Date().toISOString()};persist()}inflight.add(editorIdentity(d).id);d.status='Saving…';cue();try{const result=await request(d.pending?.route||'save',payload);adoptServer(d,result);d.journal||=[];d.journal.unshift({operationId:payload.operationId,sequence:submittedSequence,savedAt:d.savedAt});d.journal=d.journal.slice(0,30);if(d.importingEarlier&&d.sequence===submittedSequence){const local=disk.projects[editorIdentity(d).parentStudyId];if(local)delete local.browser;delete d.importingEarlier;}delete d.pending;delete d.error;delete d.retryable;delete d.lockedBy;delete d.newerBy;d.retryCount=0;const approval=(payload.operations||[]).some(op=>op.kind==='approveMark')||!!payload.restoreOperationId;d.status=d.sequence===submittedSequence?'Saved to working file':approval?'Conflict':'Unsaved changes';if(approval){if(d.sequence===submittedSequence){d.blocks=projectBlocks(result.projection);d.signature=JSON.stringify(d.blocks);d.history=[];d.note=null;}else d.error='Your words changed during approval. Compare the saved copy; your edits are retained.';}persist();if(approval&&d.sequence===submittedSequence&&isDraft(current())&&activeDoc(current())===d)activate(current(),d,false);if(d.sequence!==submittedSequence&&!approval)schedule(d)}catch(e){d.error=e.message;d.status=e.code===409?'Conflict':'Recover save';d.retryable=!e.code||e.code>=500;if(e.code===423&&e.holder){const until=Date.parse(e.holder.expiresAt);d.lockedBy=clone(e.holder);d.error=heldMessage(e.holder);d.retryable=false;timers.set(editorIdentity(d).id,setTimeout(()=>{if(d.lockedBy)flush(d,true)},Math.max(1000,Math.min(15*60000,(until||Date.now())-Date.now()+1000))));}else delete d.lockedBy;if(e.code===409)void nameNewer(d);persist();if(d.retryable){d.retryCount=(d.retryCount||0)+1;timers.set(editorIdentity(d).id,setTimeout(()=>flush(d,true),Math.min(30000,1500*2**Math.min(d.retryCount,5))))}}finally{inflight.delete(editorIdentity(d).id);cue();if(isDraft(current())&&activeDoc(current())===d)updateRecovery(d)}}
+ async function flush(d,retry=false){if(activeComposition()?.draft===d)return;if(magazineDoc(d))return flushMagazine(d,retry);clearTimeout(timers.get(editorIdentity(d).id));if(inflight.has(editorIdentity(d).id))return;if(['Conflict','Recover save','Save unavailable'].includes(d.status)&&!retry)return;let payload=d.pending?.request,submittedSequence=d.pending?.sequence;if(payload&&spuriousEmptySplits(d,payload)){try{await reconcileNoopRecovery({bindingId:editorIdentity(d).id,parentStudyId:editorIdentity(d).parentStudyId,operationId:payload.operationId});}catch{}return;}if(!payload){let ops;try{ops=operationsFor(d.base,d.blocks)}catch(e){d.status='Save unavailable';d.error=e.message;persist();cue();updateRecovery(d);return}if(!ops.length){if(d.rejectedPaste){d.status='Save unavailable';d.error='Rich paste is retained locally and has not been written to the owned file.';persist();cue();updateRecovery(d);return}d.status='Saved to working file';persist();cue();return}submittedSequence=d.sequence;payload={bindingId:editorIdentity(d).id,parentStudyId:editorIdentity(d).parentStudyId,operationId:uuid(),expected:clone(d.expected),operations:ops};d.pending={request:payload,sequence:submittedSequence,blocks:clone(d.blocks),createdAt:new Date().toISOString()};persist()}const revision=!!nativeRevisionKind(payload),writer=revision?state.projects.find(project=>project.id===payload.parentStudyId):null,epoch=openEpoch;
+  inflight.add(editorIdentity(d).id);d.status='Saving…';cue();try{
+   const result=await request(d.pending?.route||'save',payload);
+   if(revision){
+    const composing=activeComposition();
+    if(composing?.draft===d)await composing.done;
+    validateResult(d,result);
+    if(!exactNativeRevision(result,d.pending))throw Object.assign(Error('The saved copy changed after this action. Compare it before continuing.'),{code:409});
+   }else adoptServer(d,result);
+   d.journal||=[];d.journal.unshift({operationId:payload.operationId,sequence:submittedSequence,savedAt:revision?savedTime(result):d.savedAt});d.journal=d.journal.slice(0,30);if(d.importingEarlier&&d.sequence===submittedSequence){const local=disk.projects[editorIdentity(d).parentStudyId];if(local)delete local.browser;delete d.importingEarlier;}delete d.pending;delete d.error;delete d.retryable;delete d.lockedBy;delete d.newerBy;d.retryCount=0;
+   if(revision){
+    finishNativeRevision(writer,d,result,{request:payload,sequence:submittedSequence},epoch);
+    return;
+   }
+   d.status=d.sequence===submittedSequence?'Saved to working file':'Unsaved changes';
+   persist();
+   if(d.sequence!==submittedSequence)schedule(d)}catch(e){d.error=e.message;d.status=e.code===409?'Conflict':'Recover save';d.retryable=!e.code||e.code>=500;if(e.code===423&&e.holder){const until=Date.parse(e.holder.expiresAt);d.lockedBy=clone(e.holder);d.error=heldMessage(e.holder);d.retryable=false;timers.set(editorIdentity(d).id,setTimeout(()=>{if(d.lockedBy)flush(d,true)},Math.max(1000,Math.min(15*60000,(until||Date.now())-Date.now()+1000))));}else delete d.lockedBy;if(e.code===409)void nameNewer(d);persist();if(d.retryable){d.retryCount=(d.retryCount||0)+1;timers.set(editorIdentity(d).id,setTimeout(()=>flush(d,true),Math.min(30000,1500*2**Math.min(d.retryCount,5))))}}finally{inflight.delete(editorIdentity(d).id);cue();if(isDraft(current())&&activeDoc(current())===d)updateRecovery(d)}}
  function updateRecovery(d){if(recoveryTask)paintRecovery();const host=document.getElementById('draft-recovery');if(!host)return;host.innerHTML=recoveryHTML(d);wireControls();}
  function saveRecoveryHTML(d){if(magazineDoc(d)&&d.error)return '<p class="draft-error" role="alert">'+esc(d.error)+' Your local words are retained.</p><div class="draft-row">'+control('read','Compare saved draft')+control('retry','Retry exact save',!d.pending&&!d.pendingUndo)+'</div>';return d?.error?`<p class="draft-error" role="alert">${esc(d.error)} Your local words are retained.</p><div class="draft-row">${d.status==='Conflict'?control('read','Compare')+control('keep-mine','Keep mine')+'<span class="small">Keep mine keeps the paragraphs you changed; the others take the newer words.</span>'+'<details class="draft-technical"><summary>Technical recovery</summary>':''}${control('retry','Retry exact save',!d.pending)}${d.status==='Conflict'?'':control('read','Inspect saved copy')}${d.rejectedPaste?'<details><summary>Retained paste · local only</summary><div class="draft-context-words">'+safeMarkdown(d.rejectedPaste.text)+'</div></details>':''}${d.pending?control('inspect','Inspect interrupted save'):''}${d.pending?control('recover','Finish interrupted save'):''}<details><summary>Pending save details</summary><p>${esc(d.pending?.request.operationId||'No submitted save')}<br>${esc(editorIdentity(d).id)}</p>${d.pending?.request.operations?'<pre style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(JSON.stringify(d.pending.request.operations,null,2))+'</pre>':''}</details>${d.status==='Conflict'?'</details>':''}</div>`:'';}
  // Retained variants are a safety copy, not an alternative saved manuscript.
@@ -470,10 +494,19 @@
  const control=(key,label,blocked=false)=>`<button type="button" class="draft-action" data-draft-action="${esc(key)}" data-blocked="${blocked}" ${blocked?'disabled':''}>${esc(label)}</button>`;
  function shownStatus(d){if(magazineDoc(d)&&!d.editable)return d.unavailableReason||'This working draft is read-only.';if(!d)return partRows(current()).length>1?'Choose a part to open':'Opening writing copy…';if(d?.status==='Conflict')return d.newerBy?'Newer version by '+actorName(d.newerBy.actor):'Newer version saved';if(d?.status==='Recover save'&&d.lockedBy)return 'Held by '+actorName(d.lockedBy.actor)+' until '+clock(d.lockedBy.expiresAt);return d?.status==='Saved to working file'?'Saved '+new Date(d.savedAt||Date.now()).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):'Not saved yet, retrying';}
  function earlierHTML(p,d){if(magazineDoc(d)&&own(p).local.browser)return '<details class="draft-inspect"><summary>Earlier browser words kept separately</summary><p>Compare these with the current working draft before moving any words.</p><div class="draft-context-words">'+safeMarkdown(own(p).local.browser.blocks.map(textOf).join('\n\n'))+'</div></details>';const earlier=own(p).local.browser;if(!earlier||!d||editorIdentity(d).kind==='output-fork'||earlier.originalId&&earlier.originalId!==editorIdentity(d).originalId)return '';const saved=d.blocks.map(textOf).join('\n\n'),retained=earlier.blocks.map(textOf).join('\n\n'),diff=minimalDiff(saved,retained);return `<details open class="draft-inspect"><summary>${earlier.needsPartReview?'Earlier browser writing · part not identified':'Earlier writing found on this device'}</summary><p>Bring it into this piece or discard it. Removed words are struck through; additions are underlined.</p><div class="draft-context-words" style="white-space:pre-wrap">${diff?esc(saved.slice(0,diff.from))+'<del>'+esc(saved.slice(diff.from,diff.to))+'</del><ins>'+esc(diff.insert)+'</ins>'+esc(saved.slice(diff.to)):esc(saved)}</div>${control('bring-earlier','Bring it in')}${control('discard-earlier','Discard earlier writing')}</details>`;}
- function historyHTML(p,d){if(magazineDoc(d)&&own(p).live.showHistory)return '<details open class="draft-inspect"><summary>History</summary>'+(d.serverHistory||[]).map(h=>'<div class="draft-row"><span>'+esc(new Date(h.modifiedAt).toLocaleString())+'</span>'+control('undo:'+h.operationId,'Undo this saved edit',!h.canUndo)+'</div>').join('')+'</details>';if(!own(p).live.showHistory||!d)return '';const entries=(d.serverHistory||[]).filter(h=>h.state==='committed'&&(h.hasVersion||h.beforeHash&&h.afterHash&&h.beforeHash!==h.afterHash)).slice().reverse(),groups=[];for(const entry of entries){const group=groups[groups.length-1];if(group&&new Date(group[group.length-1].modifiedAt)-new Date(entry.modifiedAt)<600000)group.push(entry);else groups.push([entry]);}const preview=own(p).live.version,initial=entries.slice().reverse().find(h=>h.beforeHash);return `<details open class="draft-inspect"><summary>History</summary>${groups.map(group=>'<details open><summary>'+esc(new Date(group[0].modifiedAt).toLocaleString())+' · Writing session</summary>'+group.map(h=>'<div class="draft-row"><span>'+esc(new Date(h.modifiedAt).toLocaleTimeString())+'</span>'+control('preview:'+h.operationId,'Preview')+'</div>').join('')+'</details>').join('')}${initial?control('preview-before:'+initial.operationId,'Preview initial writing'):'<p>No earlier saved versions yet.</p>'}${window.arLive?control('recent','Recent changes · who did what'):''}${control('disk-undo','Undo saved edit',!d.serverHistory?.some(h=>h.canUndo))}${preview?'<section class="draft-version-comparison" aria-label="Version comparison"><h3>Compare versions</h3><div class="draft-version-columns"><section class="draft-version-selected"><h4>Selected version</h4><div class="draft-context-words">'+safeMarkdown(preview.raw)+'</div></section><section class="draft-version-current"><h4>Current saved</h4><div class="draft-context-words">'+safeMarkdown(d.serverRaw)+'</div></section></div>'+control('restore-version','Restore this version')+'</section>':''}</details>`;}
+ function sameVersionOwner(d,version){
+  const owner=d&&editorIdentity(d);
+  return !!(owner?.id&&version&&version.bindingId===owner.id&&version.parentStudyId===owner.parentStudyId);
+ }
+ function historyResultHTML(p,d){
+  const live=own(p).live,preview=sameVersionOwner(d,live.version)?live.version:null;
+  if(sameVersionOwner(d,live.versionError))return '<p class="draft-error" data-draft-history-error role="alert">'+esc(live.versionError.message)+'</p>';
+  return preview?'<section class="draft-version-comparison" aria-label="Version comparison"><h3>Compare versions</h3><div class="draft-version-columns"><section class="draft-version-selected"><h4>Selected version</h4><div class="draft-context-words">'+safeMarkdown(preview.raw)+'</div></section><section class="draft-version-current"><h4>Current saved</h4><div class="draft-context-words">'+safeMarkdown(d.serverRaw)+'</div></section></div>'+control('restore-version','Restore this version',sameVersionOwner(d,live.versionRequest))+'</section>':'';
+ }
+ function historyHTML(p,d){if(magazineDoc(d)&&own(p).live.showHistory)return '<details open class="draft-inspect"><summary>History</summary>'+(d.serverHistory||[]).map(h=>'<div class="draft-row"><span>'+esc(new Date(h.modifiedAt).toLocaleString())+'</span>'+control('undo:'+h.operationId,'Undo this saved edit',!h.canUndo)+'</div>').join('')+'</details>';if(!own(p).live.showHistory||!d)return '';const entries=(d.serverHistory||[]).filter(h=>h.state==='committed'&&(h.hasVersion||h.beforeHash&&h.afterHash&&h.beforeHash!==h.afterHash)).slice().reverse(),groups=[];for(const entry of entries){const group=groups[groups.length-1];if(group&&new Date(group[group.length-1].modifiedAt)-new Date(entry.modifiedAt)<600000)group.push(entry);else groups.push([entry]);}const initial=entries.slice().reverse().find(h=>h.beforeHash);return `<details open class="draft-inspect" data-draft-history><summary>History</summary>${groups.map(group=>'<details open><summary>'+esc(new Date(group[0].modifiedAt).toLocaleString())+' · Writing session</summary>'+group.map(h=>'<div class="draft-row"><span>'+esc(new Date(h.modifiedAt).toLocaleTimeString())+'</span>'+control('preview:'+h.operationId,'Preview')+'</div>').join('')+'</details>').join('')}${initial?control('preview-before:'+initial.operationId,'Preview initial writing'):'<p>No earlier saved versions yet.</p>'}${window.arLive?control('recent','Recent changes · who did what'):''}${control('disk-undo','Undo saved edit',!d.serverHistory?.some(h=>h.canUndo))}${historyResultHTML(p,d)}</details>`;}
  function partRows(p){return (own(p).live.catalog?.drafts||[]).filter(row=>row.parentStudyKey===p.id||row.parentStudyId===p.id);}
  function partPicker(p,d){if(magazineDoc(d))return '<span class="small">Existing working draft</span>';const rows=partRows(p);if(d&&!own(p).live.catalog)return control('parts','Choose a part');if(rows.length<2&&editorIdentity(d)?.kind!=='output-fork')return '';return `<section class="draft-part-picker" aria-label="Writing parts"><strong>${d?'Parts':'Choose a part'}</strong><div class="draft-row">${rows.map(row=>{const selected=!!d&&(row.bindingId?editorIdentity(d).id===row.bindingId:editorIdentity(d).kind!=='output-fork'&&editorIdentity(d).originalId===row.originalId),ready=!!row.bindingId&&row.bindingStatus==='ready';return `<div>${control('part:'+row.originalId,'Part '+row.partKey+' · '+row.title,selected)}<span class="small">${selected?'Current working copy':ready?'Saved working copy':'New working copy'}</span></div>`}).join('')}</div></section>`;}
- function banner(p){const r=own(p),d=activeDoc(p);return `<section class="draft-bar">${partPicker(p,d)}<div class="draft-row"><span class="draft-status" data-draft-status role="status">${esc(shownStatus(d))}</span>${d?control('download-markdown',magazineDoc(d)?'Download draft (.md)':'Download Markdown'):''}${d?control('disk-undo','Undo saved edit',!d.serverHistory?.some(h=>h.canUndo)):''}<span class="draft-flex"></span>${control('history','History',!d)}</div><p class="draft-error" data-draft-error hidden></p><div id="draft-recovery">${recoveryHTML(d)}</div>${earlierHTML(p,d)}${r.live.inspect?`<details open class="draft-inspect"><summary>Saved copy${d?.newerBy?' by '+esc(actorName(d.newerBy.actor)):''} · read-only comparison</summary><div class="draft-context-words">${safeMarkdown(r.live.inspect.raw)}</div>${control('use-saved','Use saved copy')}<p class="small">Your current words remain retained for recovery.</p></details>`:''}${historyHTML(p,d)}</section>`;}
+ function banner(p){const r=own(p),d=activeDoc(p);return `<section class="draft-bar">${partPicker(p,d)}<div class="draft-row"><span class="draft-status" data-draft-status role="status">${esc(shownStatus(d))}</span>${d?control('download-markdown',markdownDownloadLabel(d),downloadsInProgress.has(d)):''}${d?control('disk-undo','Undo saved edit',!d.serverHistory?.some(h=>h.canUndo)):''}<span class="draft-flex"></span>${control('history','History',!d)}</div><p class="draft-error" data-draft-error hidden></p><div id="draft-recovery">${recoveryHTML(d)}</div>${earlierHTML(p,d)}${r.live.inspect?`<details open class="draft-inspect"><summary>Saved copy${d?.newerBy?' by '+esc(actorName(d.newerBy.actor)):''} · read-only comparison</summary><div class="draft-context-words">${safeMarkdown(r.live.inspect.raw)}</div>${control('use-saved','Use saved copy')}<p class="small">Your current words remain retained for recovery.</p></details>`:''}${historyHTML(p,d)}</section>`;}
  function safeMarkdown(raw){return String(raw||'').split(/\n\s*\n/).map(part=>{const heading=part.match(/^(#{1,3})\s+([^\n]+)(?:\n([\s\S]*))?$/);if(heading)return '<h'+heading[1].length+'>'+esc(heading[2])+'</h'+heading[1].length+'>'+(heading[3]?safeMarkdown(heading[3]):'');return '<p>'+esc(part).replace(/\n/g,'<br>')+'</p>'}).join('');}
  function contextHTML(p){const d=activeDoc(p),records=d?.context?.records||[],guidance=records.filter(r=>/source|context|map|plan|research|brief|notes/i.test(r.role||r.id||''));return `<section class="draft-context"><h3>Alongside the story</h3><p class="small">Read-only source and recorded direction.</p>${guidance.map((record,i)=>`<details class="draft-details"><summary>${esc(record.role||record.id||'Story context')}</summary><div class="draft-context-words">${safeMarkdown(record.raw)}</div><details><summary>Record details</summary><p>${esc(record.sourcePath||'')}<br>${esc(record.sourceHash||'')}</p></details></details>`).join('')}${!guidance.length?'<p class="small">Source and recorded guidance appear here when the working copy is connected.</p>':''}<details class="draft-details"><summary>Earlier workflow records</summary>${(WORKFLOW_RECORDS[p.id]?.stages?.['5']||[]).map(record=>'<strong>'+esc(shortRecordName(record.name))+'</strong><div class="draft-context-words">'+readonlyHTML(record.html)+'</div>').join('')}</details></section>`;}
  function stashBrowser(p){const r=own(p);if(!r.local.browser)r.local.browser={blocks:clone(p.blocks),history:clone(p.history||[]),note:clone(p.note),title:p.title,subtitle:p.subtitle,originalNotes:clone(p.originalNotes||[]),rev:p.rev,positions:clone(p.positions||{}),savedAt:new Date().toISOString()};persist();}
@@ -512,15 +545,186 @@
  function bringBlocks(d,earlier){const source=earlier.blocks||[],native=projectBlocks(d.base);return source.map((block,i)=>({...clone(block),id:native[i]?.id||block.id,...(native[i]?.draftOpaque?{draftOpaque:true,draftOpaqueVersion:native[i].draftOpaqueVersion}:{})}));}
  function reconcileEarlier(p,d){const r=own(p),earlier=r.local.browser;if(!earlier||earlier.needsPartReview||editorIdentity(d).kind==='output-fork'||earlier.originalId&&earlier.originalId!==editorIdentity(d).originalId)return;if(sameWriting(earlier.blocks,d.blocks)){delete r.local.browser;persist();return;}if(earlier.autoTyped){const blocks=bringBlocks(d,earlier);try{operationsFor(d.base,blocks);d.blocks=blocks;d.signature=JSON.stringify(blocks);d.sequence++;d.status='Unsaved changes';d.importingEarlier=true;schedule(d);}catch(error){d.error=error.message;}persist();}}
  async function ensureWorking(p){const r=own(p);if(r.live.opening||!isDraft(p)||current()!==p||[...contextHolds.values()].some(hold=>hold.deferWorking&&hold.parentStudyId===p.id))return;const existing=activeDoc(p);if(existing&&r.live.opened===editorIdentity(existing).id)return;r.live.opening=true;if(existing)r.live.opened=editorIdentity(existing).id;else stashBrowser(p);try{if(existing){if(magazineDoc(existing))await openMagazine({...existing.owner,parentStudyId:p.id});else await openBinding({bindingId:editorIdentity(existing).id,parentStudyId:p.id});return;}if(!r.live.catalog)await catalog(p);if(current()!==p||!isDraft(p))return;const rows=partRows(p),collection=(r.live.catalog?.collections||[]).find(row=>row.parentStudyId===p.id),row=rows.find(row=>p.partKey&&row.partKey===p.partKey)||rows.find(row=>row.partKey==='article')||(rows.length===1?rows[0]:null);if(collection?.bindingId)await openBinding({bindingId:collection.bindingId,parentStudyId:p.id});else if(row){if(r.local.browser&&!r.local.browser.originalId)r.local.browser.originalId=row.originalId;await openCopy(p,row.originalId);}else if(rows.length>1){r.live.error='';return;}else throw Error('No writing file is available for this piece. Your words remain retained.');}catch(error){r.live.error=error.message;persist();setTimeout(()=>{if(current()===p&&!activeDoc(p)){r.live.catalog=null;void ensureWorking(p)}},15000);}finally{r.live.opening=false;cue(p);}}
- function rememberOwned(result,{bindingId,parentStudyId,canonicalOutputId,sequence}={}){if(!result?.binding||result.binding.id!==bindingId||result.binding.parentStudyId!==parentStudyId)throw Error('The opened binding belongs to another working copy or parent study.');if(canonicalOutputId!==undefined&&result.binding.canonicalOutputId!==canonicalOutputId)throw Error('The canonical output owner differs from the requested output.');let d=disk.documents[bindingId];if(d&&(editorIdentity(d).id!==bindingId||editorIdentity(d).parentStudyId!==parentStudyId))throw Error('The retained writing binding belongs to another parent study.');if(result.projection===null){if(!d)throw Error('The owned copy needs recovery before its words can be opened.');d.status='Recover save';d.error='An interrupted save needs inspection before further changes.';persist();return d;}if(!Array.isArray(result.projection)||!result.expected)throw Error('The owned copy needs recovery before it can be edited.');if(!d){d={binding:clone(result.binding),blocks:projectBlocks(result.projection),base:clone(result.projection),expected:clone(result.expected),serverRaw:result.raw,paths:clone(result.paths||{}),context:clone(result.context||{}),serverHistory:clone(result.history||[]),approvalReview:clone(result.approvalReview||{blocks:[]}),history:[],note:null,sequence:0,status:'Saved to working file',savedAt:savedTime(result)};d.signature=JSON.stringify(d.blocks);disk.documents[bindingId]=d;}else{validateResult(d,result);let clean=false;try{clean=!d.pending&&!d.rejectedPaste&&!inflight.has(bindingId)&&!operationsFor(d.base,d.blocks).length&&(sequence===undefined||(d.sequence||0)===sequence);}catch{}d.binding=clone(result.binding);if(clean){adoptServer(d,result);d.blocks=projectBlocks(result.projection);d.signature=JSON.stringify(d.blocks);d.status='Saved to working file';delete d.error;}else if(JSON.stringify(d.expected)!==JSON.stringify(result.expected)){d.status='Conflict';d.error='The saved revision differs from your retained edits. Compare the saved copy.';}}const parent=state.projects.find(p=>p.id===parentStudyId);if(parent)reconcileEarlier(parent,d);persist();return d;}
+ function rememberOwned(result,{bindingId,parentStudyId,canonicalOutputId,sequence}={}){if(!result?.binding||result.binding.id!==bindingId||result.binding.parentStudyId!==parentStudyId)throw Error('The opened binding belongs to another working copy or parent study.');if(canonicalOutputId!==undefined&&result.binding.canonicalOutputId!==canonicalOutputId)throw Error('The canonical output owner differs from the requested output.');let d=disk.documents[bindingId];if(d&&(editorIdentity(d).id!==bindingId||editorIdentity(d).parentStudyId!==parentStudyId))throw Error('The retained writing binding belongs to another parent study.');if(result.projection===null){if(!d)throw Error('The owned copy needs recovery before its words can be opened.');d.status='Recover save';d.error='An interrupted save needs inspection before further changes.';persist();return d;}if(!Array.isArray(result.projection)||!result.expected)throw Error('The owned copy needs recovery before it can be edited.');if(!d){d={binding:clone(result.binding),blocks:projectBlocks(result.projection),base:clone(result.projection),expected:clone(result.expected),serverRaw:result.raw,paths:clone(result.paths||{}),context:clone(result.context||{}),serverHistory:clone(result.history||[]),approvalReview:clone(result.approvalReview||{blocks:[]}),history:[],note:null,sequence:0,status:'Saved to working file',savedAt:savedTime(result)};d.signature=JSON.stringify(d.blocks);disk.documents[bindingId]=d;}else{validateResult(d,result);let clean=false;try{clean=!d.pending&&!d.rejectedPaste&&!inflight.has(bindingId)&&!operationsFor(d.base,d.blocks).length&&(sequence===undefined||(d.sequence||0)===sequence);}catch{}d.binding=clone(result.binding);if(!inflight.has(bindingId)&&(sequence===undefined||d.sequence===sequence)&&exactNativeRevision(result,d.pending)){finishNativeRevision(state.projects.find(p=>p.id===parentStudyId),d,result,d.pending,null);}else if(clean){adoptServer(d,result);d.blocks=projectBlocks(result.projection);d.signature=JSON.stringify(d.blocks);d.status='Saved to working file';delete d.error;}else if(JSON.stringify(d.expected)!==JSON.stringify(result.expected)){d.status='Conflict';d.error='The saved revision differs from your retained edits. Compare the saved copy.';}else if(!inflight.has(bindingId)&&d.pending?.request.undoOperationId){d.status='Recover save';d.error='Undo could not be confirmed. Retry it or inspect the saved copy.';}}const parent=state.projects.find(p=>p.id===parentStudyId);if(parent)reconcileEarlier(parent,d);persist();return d;}
  async function openBinding({bindingId,parentStudyId,canonicalOutputId}={}){const p=current();if(p&&!supported(p)&&p.id===parentStudyId){const intent=++openEpoch,stage=p.viewedStage,view=p.view;await learnSupported({repaint:false});if(intent!==openEpoch||current()!==p||p.viewedStage!==stage||p.view!==view)return null;}if(!supported(p)||p.id!==parentStudyId||typeof bindingId!=='string'||!bindingId||canonicalOutputId!==undefined&&(typeof canonicalOutputId!=='string'||!canonicalOutputId))throw Error('Choose an exact owned binding in the current parent study.');commitTyping();if(isDraft(p)){if(activeDoc(p))capture(p);else stashBrowser(p);}const token=++openEpoch,stage=p.viewedStage,view=p.view,local=disk.documents[bindingId],sequence=local?.sequence||0;const result=await request('read?bindingId='+encodeURIComponent(bindingId)+'&parentStudyId='+encodeURIComponent(parentStudyId));const d=rememberOwned(result,{bindingId,parentStudyId,canonicalOutputId,sequence});if(token!==openEpoch||current()!==p||current().id!==parentStudyId||p.viewedStage!==stage||p.view!==view)return null;own(p).live.opened=editorIdentity(d).id;activate(p,d,false);return currentProof();}
  async function openCopy(p,id){const r=own(p),row=r.live.catalog?.drafts.find(x=>x.originalId===id&&x.parentStudyKey===p.id);if(!row)throw Error('That original draft is not in this project’s catalog.');const local=row.bindingId?disk.documents[row.bindingId]:Object.values(disk.documents).find(d=>editorIdentity(d).originalId===id&&editorIdentity(d).parentStudyId===p.id&&editorIdentity(d).kind!=='output-fork'&&(!editorIdentity(d).sourceBindingId||editorIdentity(d).sourceBindingId===editorIdentity(d).id));if(local||row.bindingId)return openBinding({bindingId:row.bindingId||editorIdentity(local).id,parentStudyId:p.id});const token=++openEpoch,stage=p.viewedStage,view=p.view,result=await request('open',{originalId:id,originalHash:row.originalHash,parentStudyId:p.id,operationId:uuid()});if(result.binding?.parentStudyId!==p.id||result.binding?.originalId!==id||result.binding?.kind==='output-fork')throw Error('The opened primary copy belongs to another story or output fork.');const d=rememberOwned(result,{bindingId:result.binding.id,parentStudyId:p.id});if(token!==openEpoch||current()!==p||p.viewedStage!==stage||p.view!==view)return null;activate(p,d,false);return currentProof();}
- async function diskUndo(p,id){if(magazineDoc(activeDoc(p)))return undoMagazine(p,id);const d=activeDoc(p);if(!d)return;capture(p);if(d.pending||operationsFor(d.base,d.blocks).length)throw Error('Save or undo your newer retained edits before restoring a saved revision.');const entry=d.serverHistory.find(h=>h.operationId===id&&h.canUndo);if(!entry)throw Error('That saved edit cannot be restored against the current revision.');const sequence=d.sequence;inflight.add(editorIdentity(d).id);d.status='Restoring…';cue(p);try{const result=await request('undo',{bindingId:editorIdentity(d).id,parentStudyId:editorIdentity(d).parentStudyId,operationId:uuid(),expected:clone(d.expected),undoOperationId:id});adoptServer(d,result);if(sequence!==d.sequence){d.status='Conflict';d.error='Your words changed while the saved revision was restored. Compare the saved copy before continuing.';persist();updateRecovery(d);return}d.blocks=projectBlocks(result.projection);d.signature=JSON.stringify(d.blocks);d.status='Saved to working file';d.history=[];d.note=null;persist();if(current().id===p.id)activate(p,d,false)}finally{inflight.delete(editorIdentity(d).id);cue(p)}}
+ function nativeRevisionKind(payload){
+  if(payload?.restoreOperationId)return 'draft-restore';
+  if(payload?.undoOperationId)return 'draft-undo';
+  if(Array.isArray(payload?.operations)&&payload.operations.some(op=>op?.kind==='approveMark'))return 'draft-operations';
+  return null;
+ }
+ function exactNativeRevision(result,pending){
+  const payload=pending?.request,kind=nativeRevisionKind(payload);
+  return !!kind&&result.history?.some(entry=>entry.operationId===payload.operationId
+   &&entry.kind===kind&&entry.state==='committed'
+   &&(entry.canUndo||stableRecovery(result.expected)===stableRecovery(payload.expected)));
+ }
+ function finishNativeRevision(p,d,result,pending,epoch){
+  const payload=pending.request,live=p&&own(p).live,version=live?.version;
+  if(payload.restoreOperationId&&sameVersionOwner(d,version)&&version.versionOperationId===payload.restoreOperationId&&version.position===payload.restorePosition)delete live.version;
+  delete d.pending;
+  delete d.retryable;
+  delete d.lockedBy;
+  delete d.newerBy;
+  d.retryCount=0;
+  settleNativeRevision(p,d,result,pending.sequence,epoch);
+ }
+ async function recoverNativeRevision(p,d,pending){
+  const bindingId=editorIdentity(d).id,epoch=openEpoch;
+  if(inflight.has(bindingId))throw Error('The saved revision is still being changed. Try again in a moment.');
+  inflight.add(bindingId);
+  cue(p);
+  try{
+   const result=await request('recover',{bindingId,parentStudyId:p.id,operationId:pending.request.operationId});
+   const composing=activeComposition();
+   if(composing?.draft===d)await composing.done;
+   validateResult(d,result);
+   if(!exactNativeRevision(result,pending)){
+    d.status='Conflict';
+    d.error='The saved copy changed after this action. Compare it before continuing.';
+    persist();
+    return;
+   }
+   finishNativeRevision(p,d,result,pending,epoch);
+  }finally{
+   inflight.delete(bindingId);
+   if(current()===p&&activeDoc(p)===d){cue(p);updateRecovery(d);}
+  }
+ }
+ function settleNativeRevision(p,d,result,sequence,epoch){
+  const originalBase=d.base,before=projectBlocks(originalBase),saved=projectBlocks(result.projection),mine=d.blocks;
+  const edited=sequence!==d.sequence;
+  // Preserve later typing automatically only when the same ordered paragraphs still exist and only
+  // one side changed each paragraph. Otherwise a comparison must use the base from before the restore.
+  const independent=!d.rejectedPaste&&before.length===saved.length&&before.length===mine.length&&before.every((block,i)=>
+   block.id===saved[i].id&&block.id===mine[i].id&&(sameBlock(block,saved[i])||sameBlock(block,mine[i])));
+  if(edited&&!independent){
+   d.status='Conflict';
+   d.error='Your words changed while the saved revision was applied. Compare the saved copy before continuing.';
+   persist();
+   if(current()===p&&isDraft(p)&&activeDoc(p)===d)updateRecovery(d);
+   return;
+  }
+  const show=current()===p&&isDraft(p)&&activeDoc(p)===d&&openEpoch===epoch;
+  const position=show?selectionSnapshot(document.getElementById('manuscript')):null;
+  const scrolling=show?[document.scrollingElement,document.getElementById('workspace')].filter(Boolean).map(node=>[node,node.scrollTop]):[];
+  adoptServer(d,result);
+  d.blocks=edited?mergeMine(originalBase,result.projection,mine):saved;
+  d.signature=JSON.stringify(d.blocks);
+  d.status=edited?'Unsaved changes':'Saved to working file';
+  d.history=[];
+  d.note=null;
+  delete d.error;
+  persist();
+  if(show){
+   activate(p,d,false);
+   for(const [node,top] of scrolling){
+    const host=node.isConnected?node:document.getElementById('workspace');
+    if(host)host.scrollTop=top;
+   }
+   if(position)restoreWriteSelection(document.getElementById('manuscript'),position);
+  }
+  if(edited)schedule(d);
+ }
+ async function diskUndo(p,id){
+  const d=activeDoc(p);
+  if(magazineDoc(d))return undoMagazine(p,id);
+  if(!d)return;
+  capture(p);
+  if(d.pending||operationsFor(d.base,d.blocks).length)throw Error('Save or undo your newer retained edits before restoring a saved revision.');
+  const entry=d.serverHistory.find(h=>h.operationId===id&&h.canUndo);
+  if(!entry)throw Error('That saved edit cannot be restored against the current revision.');
+  const bindingId=editorIdentity(d).id,parentStudyId=editorIdentity(d).parentStudyId,operationId=uuid();
+  const sequence=d.sequence,epoch=openEpoch,expected=clone(d.expected);
+  const pending={request:{bindingId,parentStudyId,operationId,expected,undoOperationId:id},route:'undo',
+   sequence,blocks:clone(d.blocks),createdAt:new Date().toISOString()};
+  const currentWriter=()=>current()===p&&isDraft(p)&&activeDoc(p)===d;
+  inflight.add(bindingId);
+  d.pending=pending;
+  d.status='Restoring…';
+  persist();
+  cue(p);
+  try{
+   let result;
+   try{
+    result=await request('undo',pending.request);
+   }catch(error){
+    // A lost response may have left an exact committed Undo receipt. Check before asking for another Undo.
+    try{
+     result=await readDocument(d);
+     validateResult(d,result);
+    }catch{
+     d.status='Save unavailable';
+     d.error='Undo could not be confirmed. Inspect the saved copy before trying again.';
+     persist();
+     if(currentWriter())updateRecovery(d);
+     throw Error(d.error);
+    }
+    if(!exactNativeRevision(result,pending)){
+     if(stableRecovery(result.expected)===stableRecovery(expected)){
+      delete d.pending;
+      d.status=sequence===d.sequence?'Saved to working file':'Unsaved changes';
+      delete d.error;
+      if(d.status==='Unsaved changes')schedule(d);
+     }else{
+      d.status='Conflict';
+      d.error='The saved copy changed before Undo could be confirmed. Compare it before continuing.';
+     }
+     persist();
+     if(currentWriter()){
+      if(d.error)updateRecovery(d);
+      if(typeof toast==='function')toast(d.error||error.message);
+     }
+     throw error;
+    }
+   }
+   const composing=activeComposition();
+   if(composing?.draft===d)await composing.done;
+   validateResult(d,result);
+   if(!exactNativeRevision(result,pending)){
+    d.status='Conflict';
+    d.error='The saved copy changed after Undo. Compare it before continuing.';
+    persist();
+    if(currentWriter())updateRecovery(d);
+    return;
+   }
+   finishNativeRevision(p,d,result,pending,epoch);
+  }finally{
+   inflight.delete(bindingId);
+   if(currentWriter())cue(p);
+  }
+ }
+ const downloadsInProgress=new WeakSet();
+ const markdownDownloadLabel=d=>downloadsInProgress.has(d)?'Downloading Markdown…':magazineDoc(d)?'Download draft (.md)':'Download Markdown';
+ function paintMarkdownDownload(d){
+  const pending=downloadsInProgress.has(d);
+  for(const button of document.querySelectorAll('[data-draft-action="download-markdown"]')){
+   button.dataset.blocked=String(pending);
+   button.disabled=pending||inflight.has(editorIdentity(d).id);
+   button.textContent=markdownDownloadLabel(d);
+  }
+  window.dispatchEvent(new Event('study-draft-download-change'));
+ }
  async function downloadMarkdown(p,d){
   if(!d)throw Error('Open a working copy before downloading Markdown.');
+  if(downloadsInProgress.has(d))return;
+  downloadsInProgress.add(d);
+  paintMarkdownDownload(d);
+  try{await writeMarkdownFile(p,d);}
+  finally{
+   downloadsInProgress.delete(d);
+   if(current()===p&&isDraft(p)&&activeDoc(p)===d)paintMarkdownDownload(d);
+  }
+ }
+ async function writeMarkdownFile(p,d){
   commitTyping();capture(p);
   const magazine=magazineDoc(d),id=editorIdentity(d).id,parent=editorIdentity(d).parentStudyId,sequence=d.sequence||0,epoch=openEpoch;
-  const stillHere=()=>{if(current()===p&&isDraft(p))capture(p);return current()===p&&isDraft(p)&&activeDoc(p)===d&&p.id===parent&&(d.sequence||0)===sequence&&openEpoch===epoch;};
+  const stillHere=()=>{
+   if(current()!==p||!isDraft(p)||activeDoc(p)!==d||p.id!==parent||openEpoch!==epoch)return false;
+   capture(p);
+   return (d.sequence||0)===sequence;
+  };
   const clean=()=>!d.pending&&!d.pendingUndo&&!d.rejectedPaste&&!inflight.has(id)&&d.status==='Saved to working file'&&!operationsFor(d.base,d.blocks).length;
   if(inflight.has(id)||d.pending||d.pendingUndo||d.rejectedPaste||['Conflict','Recover save','Save unavailable'].includes(d.status)||magazine&&!clean())throw Error('Save or resolve your edits before downloading Markdown.');
   // Magazine download only reads a clean saved draft; it cannot start or recover a save.
@@ -533,30 +737,102 @@
   const sameOwner=value=>Object.fromEntries(['id','parentStudyId','originalId','originalHash','parentStudyKey','partKey','kind','authority','sourceBindingId'].map(key=>[key,value?.[key]??null]));
   const manuscriptExpected=value=>({...value,bindingHash:null,workflow:{...value?.workflow,edits:null}});
   const sameMagazineOwner=value=>Object.fromEntries(['kind','storyId','pieceId','path','partKey'].map(key=>[key,value?.[key]??null]));
-  const unchangedWriting=magazine?result.selection?.storyId===d.owner.storyId&&result.selection?.pieceId===id&&result.selection?.edition==='working'&&result.authority?.kind==='magazine'&&typeof d.owner.path==='string'&&!!d.owner.path&&result.document?.path===d.owner.path&&d.paths?.draft===d.owner.path&&stable(sameMagazineOwner(d.owner))===stable(sameMagazineOwner(result.authority))&&stable(expected)===stable(result.expected)&&typeof result.raw==='string'&&result.raw===savedRaw&&stable(d.base)===stable(result.projection):result.binding.status==='ready'&&result.readiness?.ready!==false&&stable(manuscriptExpected(expected))===stable(manuscriptExpected(result.expected))&&typeof result.raw==='string'&&result.raw===savedRaw&&expected?.workflow?.draft===result.expected?.workflow?.draft&&expected?.correspondenceHash===result.expected?.correspondenceHash&&stable(d.base)===stable(result.projection)&&stable(sameOwner(editorIdentity(d)))===stable(sameOwner(result.binding));
-  if(!stillHere()||!clean()||stable(expected)!==stable(d.expected)||!unchangedWriting)throw Error('The saved draft changed. Inspect the saved copy before downloading Markdown.');
+  const unchangedWriting=result=>magazine?result.selection?.storyId===d.owner.storyId&&result.selection?.pieceId===id&&result.selection?.edition==='working'&&result.authority?.kind==='magazine'&&typeof d.owner.path==='string'&&!!d.owner.path&&result.document?.path===d.owner.path&&d.paths?.draft===d.owner.path&&stable(sameMagazineOwner(d.owner))===stable(sameMagazineOwner(result.authority))&&stable(expected)===stable(result.expected)&&typeof result.raw==='string'&&result.raw===savedRaw&&stable(d.base)===stable(result.projection):result.binding.status==='ready'&&result.readiness?.ready!==false&&stable(manuscriptExpected(expected))===stable(manuscriptExpected(result.expected))&&typeof result.raw==='string'&&result.raw===savedRaw&&expected?.workflow?.draft===result.expected?.workflow?.draft&&expected?.correspondenceHash===result.expected?.correspondenceHash&&stable(d.base)===stable(result.projection)&&stable(sameOwner(editorIdentity(d)))===stable(sameOwner(result.binding));
+  if(!stillHere()||!clean()||stable(expected)!==stable(d.expected)||!unchangedWriting(result))throw Error('The saved draft changed. Inspect the saved copy before downloading Markdown.');
   if(!crypto.subtle||typeof TextEncoder!=='function')throw Error('Markdown download needs a window that can verify the saved draft.');
   const bytes=new TextEncoder().encode(result.raw),digest=await crypto.subtle.digest('SHA-256',bytes),hash=Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('');
   if(!stillHere()||!clean()||stable(expected)!==stable(d.expected)||hash!==expected?.workflow?.draft||hash!==result.expected?.workflow?.draft)throw Error('The saved draft could not be verified. Download again after saving.');
+  // The first response can arrive late after another tab saves, even with the change stream disconnected.
+  const currentSaved=magazine?result:await readDocument(d);
+  if(!magazine)validateResult(d,currentSaved);
+  if(!stillHere()||!clean()||stable(expected)!==stable(d.expected)||!unchangedWriting(currentSaved))throw Error('The saved draft changed. Inspect the saved copy before downloading Markdown.');
   // Same words and correspondence may outlive a device recovery or journal append.
   // Refresh only the verified owner snapshot; never replace browser blocks/history/notes.
-  if(stable(expected)!==stable(result.expected)){adoptServer(d,result);persist();cue(p)}
+  if(stable(expected)!==stable(currentSaved.expected)){adoptServer(d,currentSaved);persist();cue(p)}
   const blob=new Blob([bytes],{type:'text/markdown;charset=utf-8'}),url=URL.createObjectURL(blob),link=document.createElement('a');
   link.href=url;link.download=(String(editorIdentity(d).title||p.title||'Working draft').replace(/[\\/:*?"<>|\x00-\x1f]/g,'-').trim()||'Working draft')+' - draft.md';link.hidden=true;
   try{document.body.append(link);link.click();if(typeof toast==='function')toast('Markdown draft downloaded; review marks are retained.')}finally{link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)}
  }
- async function handle(key){const p=current();if(!isDraft(p))return;const r=own(p),d=activeDoc(p);r.live.error='';try{if(key.startsWith('tab-preview:')){const found=recoveryVariants(d).find(v=>v.key===decodeURIComponent(key.slice(12)));if(!found)throw Error('Those retained words changed. Compare again.');r.live.tabPreview=clone(found);updateRecovery(d);return;}if(key==='tab-close'){delete r.live.tabPreview;updateRecovery(d);return;}if(key==='tab-restore'){await recoverTab(p,d,r);return;}if(key==='discard-earlier'){if(!legacyRecoveryAllowed(p,d))throw Error('Earlier writing belongs to its original piece.');delete r.local.browser;persist();render();return;}if(key==='bring-earlier'){if(magazineDoc(d))throw Error('Earlier browser words require exact comparison; they remain retained separately.');if(!d||!r.local.browser||editorIdentity(d).kind==='output-fork'||r.local.browser.originalId&&r.local.browser.originalId!==editorIdentity(d).originalId)throw Error('Earlier writing belongs to its original piece.');capture(p);if(d.pending||operationsFor(d.base,d.blocks).length)throw Error('Finish saving the current writing before bringing in earlier words.');const blocks=bringBlocks(d,r.local.browser);operationsFor(d.base,blocks);d.blocks=blocks;d.signature=JSON.stringify(blocks);d.sequence++;d.status='Unsaved changes';d.importingEarlier=true;persist();activate(p,d,false);await flush(d,true);return;}if(key.startsWith('preview:')||key.startsWith('preview-before:')){if(!d) return;const version=await request('history-preview',{bindingId:editorIdentity(d).id,parentStudyId:p.id,versionOperationId:key.split(':')[1],position:key.startsWith('preview-before:')?'before':'after'});if(current()!==p||activeDoc(p)!==d||version.bindingId!==editorIdentity(d).id)throw Error('The selected piece changed.');r.live.version=version;render();return;}if(key==='restore-version'){if(!d||!r.live.version)throw Error('Preview a saved version first.');commitTyping();capture(p);if(d.pending||d.rejectedPaste||operationsFor(d.base,d.blocks).length||stableRecovery(d.expected)!==stableRecovery(r.live.version.expected))throw Error('The writing changed since this preview. Save and preview again before restoring.');const version=r.live.version;d.pending={request:{bindingId:editorIdentity(d).id,parentStudyId:p.id,operationId:uuid(),expected:clone(d.expected),restoreOperationId:version.versionOperationId,restorePosition:version.position},route:'history-restore',sequence:d.sequence,blocks:clone(d.blocks),createdAt:new Date().toISOString()};persist();await flush(d,true);if(!d.pending&&d.status==='Saved to working file'){d.blocks=projectBlocks(d.base);d.signature=JSON.stringify(d.blocks);d.history=[];d.note=null;delete r.live.version;persist();activate(p,d,false);}return;}if(key==='parts'){await catalog(p);return;}if(key.startsWith('part:')||key.startsWith('open:')){const id=key.slice(key.indexOf(':')+1),row=partRows(p).find(row=>row.originalId===id);if(!row)throw Error('That original draft is not in this project’s catalog.');leaveActive(p);if(!d&&r.local.browser&&!r.local.browser.originalId){r.local.browser.needsPartReview=true;persist();}await openCopy(p,id);return}if(key==='download-markdown'){await downloadMarkdown(p,d)}else if(key==='save'){commitTyping();capture(p);if(d)await flush(d,true)}else if(key==='retry'){if(d)await flush(d,true)}else if(key==='inspect'){if(magazineDoc(d)){const result=await magazineRequest('operation',null,{...magazineSelection(d),operationId:d.pending?.request.operationId});r.live.error='Save receipt: '+result.state;cue(p);return;}if(!d?.pending)return;const result=await request('inspect',{bindingId:editorIdentity(d).id,parentStudyId:editorIdentity(d).parentStudyId,operationId:d.pending.request.operationId});r.live.error='Save receipt: '+String(result.state||result.receipt?.state||'inspected')+'. Your words are retained.';cue(p)}else if(key==='recover'){if(magazineDoc(d)){await flushMagazine(d,true);return;}if(!d?.pending)return;const pending=d.pending,result=await request('recover',{bindingId:editorIdentity(d).id,parentStudyId:editorIdentity(d).parentStudyId,operationId:pending.request.operationId});adoptServer(d,result);delete d.pending;delete d.error;const approval=(pending.request.operations||[]).some(op=>op.kind==='approveMark')||!!pending.request.restoreOperationId;d.status=d.sequence===pending.sequence?'Saved to working file':approval?'Conflict':'Unsaved changes';if(approval&&d.sequence===pending.sequence){d.blocks=projectBlocks(result.projection);d.signature=JSON.stringify(d.blocks);d.history=[];d.note=null;}else if(approval)d.error='Your words changed during approval recovery. Compare the saved copy; your edits are retained.';persist();if(approval&&d.sequence===pending.sequence)activate(p,d,false);cue(p);updateRecovery(d);if(d.status==='Unsaved changes')schedule(d)}else if(key==='read'){if(!d)return;r.live.inspect=await readDocument(d);validateResult(d,r.live.inspect);if(!recoveryTask)render()}else if(key==='keep-mine'){if(!d)return;await keepMine(p,d,r);}else if(key==='use-saved'){if(!d||!r.live.inspect)return;capture(p);d.localRevisions||=[];d.localRevisions.unshift({blocks:clone(d.blocks),history:clone(d.history),note:clone(d.note),savedAt:new Date().toISOString(),reason:'Before adopting saved copy'});d.localRevisions=d.localRevisions.slice(0,20);adoptServer(d,r.live.inspect);d.blocks=projectBlocks(r.live.inspect.projection);d.signature=JSON.stringify(d.blocks);d.sequence++;d.history=[];d.note=null;d.status='Saved to working file';delete d.pending;delete d.error;delete d.newerBy;delete r.live.inspect;persist();activate(p,d,false)}else if(key.startsWith('local:')){if(!d)return;const prior=d.localRevisions?.[Number(key.slice(6))];if(!prior)throw Error('That retained revision is unavailable.');capture(p);d.localRevisions.unshift({blocks:clone(d.blocks),history:clone(d.history),note:clone(d.note),savedAt:new Date().toISOString(),reason:'Before restoring retained words'});d.blocks=clone(prior.blocks);d.history=clone(prior.history||[]);d.note=clone(prior.note||null);d.signature=JSON.stringify(d.blocks);d.sequence++;d.status='Unsaved changes';delete d.pending;delete d.error;persist();activate(p,d,false);schedule(d)}else if(key==='history'){r.live.showHistory=!r.live.showHistory;render()}else if(key==='recent'){window.arLive?.openRecent?.()}else if(key==='disk-undo'||key.startsWith('undo:'))await diskUndo(p,key.startsWith('undo:')?key.slice(5):d.serverHistory.findLast(h=>h.canUndo)?.operationId)}catch(e){r.live.error=e.message;cue(p)}finally{if(recoveryTask)paintRecovery();}}
+ async function previewSavedVersion(p,r,d,key,trigger){
+  if(!d)return;
+  const versionOperationId=key.split(':')[1],position=key.startsWith('preview-before:')?'before':'after';
+  const bindingId=editorIdentity(d).id,parentStudyId=p.id,epoch=openEpoch;
+  const intent={bindingId,parentStudyId},drawer=trigger?.closest('#wbf-drawer[data-tool="history"]');
+  r.live.versionRequest=intent;
+  delete r.live.versionError;
+  document.querySelector('[data-draft-history-error]')?.remove();
+  const stillHere=()=>current()===p&&isDraft(p)&&activeDoc(p)===d&&openEpoch===epoch;
+  const followComparison=()=>drawer?.matches('#wbf-drawer[data-tool="history"]')
+   &&(document.activeElement===document.body||drawer.contains(document.activeElement));
+  let follow=false;
+  document.querySelectorAll('[data-draft-action="restore-version"]').forEach(button=>{button.disabled=true;});
+  try{
+   const version=await request('history-preview',{bindingId,parentStudyId,versionOperationId,position});
+   if(r.live.versionRequest!==intent||!stillHere())return;
+   if(version.bindingId!==bindingId||version.parentStudyId!==parentStudyId||version.versionOperationId!==versionOperationId||version.position!==position)
+    throw Error('The selected version could not be verified. Open it again.');
+   r.live.version=version;
+   follow=followComparison();
+  }catch(error){
+   if(r.live.versionRequest!==intent||!stillHere())return;
+   delete r.live.version;
+   r.live.versionError={...intent,message:error.message};
+   follow=followComparison();
+  }finally{
+   if(r.live.versionRequest===intent){
+    delete r.live.versionRequest;
+    if(stillHere()){
+     const panel=document.querySelector('[data-draft-history]');
+     panel?.querySelector('.draft-version-comparison,[data-draft-history-error]')?.remove();
+     panel?.insertAdjacentHTML('beforeend',historyResultHTML(p,d));
+     cue(p);
+     if(follow&&followComparison()&&drawer.contains(panel)){
+      const pane=drawer.querySelector('.dr-body'),heading=panel.querySelector('.draft-version-comparison h3,[data-draft-history-error]');
+      if(pane&&heading){
+       heading.tabIndex=-1;
+       heading.focus({preventScroll:true});
+       pane.scrollTop+=heading.getBoundingClientRect().top-pane.getBoundingClientRect().top;
+      }
+     }
+    }
+   }
+  }
+ }
+ async function handle(key,trigger){const p=current();if(!isDraft(p))return;const r=own(p),d=activeDoc(p);r.live.error='';try{if(key.startsWith('tab-preview:')){const found=recoveryVariants(d).find(v=>v.key===decodeURIComponent(key.slice(12)));if(!found)throw Error('Those retained words changed. Compare again.');r.live.tabPreview=clone(found);updateRecovery(d);return;}if(key==='tab-close'){delete r.live.tabPreview;updateRecovery(d);return;}if(key==='tab-restore'){await recoverTab(p,d,r);return;}if(key==='discard-earlier'){if(!legacyRecoveryAllowed(p,d))throw Error('Earlier writing belongs to its original piece.');delete r.local.browser;persist();render();return;}if(key==='bring-earlier'){if(magazineDoc(d))throw Error('Earlier browser words require exact comparison; they remain retained separately.');if(!d||!r.local.browser||editorIdentity(d).kind==='output-fork'||r.local.browser.originalId&&r.local.browser.originalId!==editorIdentity(d).originalId)throw Error('Earlier writing belongs to its original piece.');capture(p);if(d.pending||operationsFor(d.base,d.blocks).length)throw Error('Finish saving the current writing before bringing in earlier words.');const blocks=bringBlocks(d,r.local.browser);operationsFor(d.base,blocks);d.blocks=blocks;d.signature=JSON.stringify(blocks);d.sequence++;d.status='Unsaved changes';d.importingEarlier=true;persist();activate(p,d,false);await flush(d,true);return;}if(key.startsWith('preview:')||key.startsWith('preview-before:')){await previewSavedVersion(p,r,d,key,trigger);return;}if(key==='restore-version'){if(sameVersionOwner(d,r.live.versionRequest))throw Error('Wait for the selected version to open.');const version=r.live.version;if(!sameVersionOwner(d,version))throw Error('Preview a saved version of this piece first.');commitTyping();capture(p);if(d.pending||d.rejectedPaste||operationsFor(d.base,d.blocks).length||stableRecovery(d.expected)!==stableRecovery(version.expected))throw Error('The writing changed since this preview. Save and preview again before restoring.');d.pending={request:{bindingId:editorIdentity(d).id,parentStudyId:p.id,operationId:uuid(),expected:clone(d.expected),restoreOperationId:version.versionOperationId,restorePosition:version.position},route:'history-restore',sequence:d.sequence,blocks:clone(d.blocks),createdAt:new Date().toISOString()};persist();await flush(d,true);return;}if(key==='parts'){await catalog(p);return;}if(key.startsWith('part:')||key.startsWith('open:')){const id=key.slice(key.indexOf(':')+1),row=partRows(p).find(row=>row.originalId===id);if(!row)throw Error('That original draft is not in this project’s catalog.');leaveActive(p);if(!d&&r.local.browser&&!r.local.browser.originalId){r.local.browser.needsPartReview=true;persist();}await openCopy(p,id);return}if(key==='download-markdown'){await downloadMarkdown(p,d)}else if(key==='save'){commitTyping();capture(p);if(d)await flush(d,true)}else if(key==='retry'){if(d)await flush(d,true)}else if(key==='inspect'){if(magazineDoc(d)){const result=await magazineRequest('operation',null,{...magazineSelection(d),operationId:d.pending?.request.operationId});r.live.error='Save receipt: '+result.state;cue(p);return;}if(!d?.pending)return;const result=await request('inspect',{bindingId:editorIdentity(d).id,parentStudyId:editorIdentity(d).parentStudyId,operationId:d.pending.request.operationId});r.live.error='Save receipt: '+String(result.state||result.receipt?.state||'inspected')+'. Your words are retained.';cue(p)}else if(key==='recover'){if(magazineDoc(d)){await flushMagazine(d,true);return;}if(!d?.pending)return;const pending=d.pending;if(nativeRevisionKind(pending.request)){await recoverNativeRevision(p,d,pending);return;}const result=await request('recover',{bindingId:editorIdentity(d).id,parentStudyId:editorIdentity(d).parentStudyId,operationId:pending.request.operationId});adoptServer(d,result);delete d.pending;delete d.error;d.status=d.sequence===pending.sequence?'Saved to working file':'Unsaved changes';persist();cue(p);updateRecovery(d);if(d.status==='Unsaved changes')schedule(d)}else if(key==='read'){if(!d)return;r.live.inspect=await readDocument(d);validateResult(d,r.live.inspect);if(!recoveryTask)render()}else if(key==='keep-mine'){if(!d)return;await keepMine(p,d,r);}else if(key==='use-saved'){if(!d||!r.live.inspect)return;capture(p);d.localRevisions||=[];d.localRevisions.unshift({blocks:clone(d.blocks),history:clone(d.history),note:clone(d.note),savedAt:new Date().toISOString(),reason:'Before adopting saved copy'});d.localRevisions=d.localRevisions.slice(0,20);adoptServer(d,r.live.inspect);d.blocks=projectBlocks(r.live.inspect.projection);d.signature=JSON.stringify(d.blocks);d.sequence++;d.history=[];d.note=null;d.status='Saved to working file';delete d.pending;delete d.error;delete d.newerBy;delete r.live.inspect;persist();activate(p,d,false)}else if(key.startsWith('local:')){if(!d)return;const prior=d.localRevisions?.[Number(key.slice(6))];if(!prior)throw Error('That retained revision is unavailable.');capture(p);d.localRevisions.unshift({blocks:clone(d.blocks),history:clone(d.history),note:clone(d.note),savedAt:new Date().toISOString(),reason:'Before restoring retained words'});d.blocks=clone(prior.blocks);d.history=clone(prior.history||[]);d.note=clone(prior.note||null);d.signature=JSON.stringify(d.blocks);d.sequence++;d.status='Unsaved changes';delete d.pending;delete d.error;persist();activate(p,d,false);schedule(d)}else if(key==='history'){r.live.showHistory=!r.live.showHistory;render()}else if(key==='recent'){window.arLive?.openRecent?.()}else if(key==='disk-undo'||key.startsWith('undo:'))await diskUndo(p,key.startsWith('undo:')?key.slice(5):d.serverHistory.findLast(h=>h.canUndo)?.operationId)}catch(e){if(key==='download-markdown'&&(current()!==p||!isDraft(p)||activeDoc(p)!==d))return;r.live.error=e.message;cue(p);if(key==='download-markdown'&&typeof toast==='function')toast(e.message)}finally{if(recoveryTask)paintRecovery();}}
 
  function approvalClean(p,d){try{return !!d&&isDraft(p)&&activeDoc(p)===d&&!d.pending&&!d.rejectedPaste&&!inflight.has(editorIdentity(d).id)&&d.status==='Saved to working file'&&JSON.stringify(p.blocks)===d.signature&&!operationsFor(d.base,d.blocks).length}catch{return false}}
  async function approveWords(p,d,block,span,expected){if(current()!==p||activeDoc(p)!==d||!approvalClean(p,d))throw Error('Save or keep your current retained edits before approving these words. Nothing was submitted.');if(JSON.stringify(d.expected)!==JSON.stringify(expected)||!d.approvalReview?.blocks?.some(row=>row.id===block.id&&row.seenBlockHash===block.seenBlockHash&&row.spans.some(mark=>mark.rawFrom===span.rawFrom&&mark.rawTo===span.rawTo&&mark.seenMarkupHash===span.seenMarkupHash)))throw Error('These approval words changed. Read the current saved copy before deciding.');clearTimeout(timers.get(editorIdentity(d).id));const operation={kind:'approveMark',id:block.id,rawFrom:span.rawFrom,rawTo:span.rawTo,seenBlockHash:block.seenBlockHash,seenMarkupHash:span.seenMarkupHash,humanDecision:true};d.pending={request:{bindingId:editorIdentity(d).id,parentStudyId:editorIdentity(d).parentStudyId,operationId:uuid(),expected:clone(expected),operations:[operation]},sequence:d.sequence,blocks:clone(d.blocks),createdAt:new Date().toISOString()};persist();await flush(d,true);}
  let approvalObserver=null;
  function renderApprovals(){approvalObserver?.disconnect();approvalObserver=null;document.querySelectorAll('[data-approval-margin]').forEach(el=>{if(el.dataset.approvalMargin==='none')el.style.removeProperty('margin-bottom');else el.style.setProperty('margin-bottom',el.dataset.approvalMargin,el.dataset.approvalMarginPriority||'');delete el.dataset.approvalMargin;delete el.dataset.approvalMarginPriority});document.querySelectorAll('.draft-approval-rail').forEach(el=>el.remove());const p=current(),d=isDraft(p)?activeDoc(p):null,editor=document.getElementById('manuscript');if(!d||!editor||document.body.dataset.writeView==='preview')return;const offered=d.approvalReview?.blocks||[];if(!offered.length)return;let layout=editor.parentElement;if(!layout.classList.contains('draft-approval-layout')){layout=document.createElement('div');layout.className='draft-approval-layout';editor.before(layout);layout.append(editor);}const rail=document.createElement('div');rail.className='draft-approval-rail';rail.contentEditable='false';rail.setAttribute('aria-label','Marked wording review');layout.append(rail);const pairs=[];for(const block of offered){const paragraph=[...editor.children].find(el=>el.dataset.block===block.id);if(!paragraph)continue;const group=document.createElement('div');group.className='draft-mark-approvals';group.dataset.approvalBlock=block.id;for(const span of block.spans||[]){const row=document.createElement('div');row.className='draft-mark-approval';const preview=document.createElement('span');preview.className='draft-mark-preview';preview.textContent=span.preview;const button=document.createElement('button');button.type='button';button.className='draft-action';button.dataset.draftApprove='true';button.textContent='Keep wording';button.disabled=!approvalClean(p,d);const expected=clone(d.expected);button.onclick=()=>{own(p).live.error='';void approveWords(p,d,clone(block),clone(span),expected).catch(error=>{own(p).live.error=error.message;cue(p)});};const context=document.createElement('section');context.className='draft-mark-context';const summary=document.createElement('h4');summary.textContent='Review context';const origin=document.createElement('p');origin.textContent='Marked in the saved draft. These words are already in your manuscript; keeping them removes the review highlight without replacing any words.';const missing=document.createElement('p');missing.textContent='Earlier wording and suggestion author were not recorded with this mark. History may contain earlier saved versions.';const history=document.createElement('button');history.type='button';history.className='draft-action';history.dataset.draftMarkHistory='';history.textContent='View history';history.onclick=()=>{const control=document.querySelector('[data-wbf-tool="history"]');if(control)control.click();else window.studyDraft?.showHistory?.();};context.append(summary,origin,missing,preview,history);const label=document.createElement('span');label.className='draft-mark-label';label.textContent='Marked for review';row.append(label,button,context);group.append(row);}if(group.children.length){rail.append(group);pairs.push({paragraph,group});}}const position=()=>{for(const {paragraph,group} of pairs){if(!Object.hasOwn(paragraph.dataset,'approvalMargin')){paragraph.dataset.approvalMargin=paragraph.style.getPropertyValue('margin-bottom')||'none';paragraph.dataset.approvalMarginPriority=paragraph.style.getPropertyPriority('margin-bottom');}paragraph.style.setProperty('margin-bottom',(group.offsetHeight+16)+'px','important');group.style.top=(paragraph.getBoundingClientRect().bottom-layout.getBoundingClientRect().top+4)+'px';}};position();if(typeof ResizeObserver==='function'){approvalObserver=new ResizeObserver(position);approvalObserver.observe(layout);for(const {group} of pairs)approvalObserver.observe(group);}}
  function wireControls(){cue();renderApprovals();}
- document.addEventListener('click',event=>{const button=event.target?.closest?.('[data-draft-action]')||event.target?.parentElement?.closest?.('[data-draft-action]');if(!button||button.disabled||button.getAttribute('aria-disabled')==='true')return;event.preventDefault();handle(button.dataset.draftAction);});
+ document.addEventListener('click',event=>{const button=event.target?.closest?.('[data-draft-action]')||event.target?.parentElement?.closest?.('[data-draft-action]');if(!button||button.disabled||button.getAttribute('aria-disabled')==='true')return;event.preventDefault();handle(button.dataset.draftAction,button);});
  blockHTML=function(b){if(b.draftOpaque){let html=b.html;if(b.draftOpaqueVersion!==2){const row=activeDoc(current())?.base.find(r=>r.id===b.id);html=readableOpaque(row?.raw||textOf(b)).html}return `<div data-block="${esc(b.id)}" data-source="${esc(b.source)}" contenteditable="false" class="draft-protected${b.draftMetadata?' draft-working-note-only':''}" title="Protected source formatting · read-only. Exact markup is retained in Working file details.">${html}</div>`;}return original.blockHTML(b)};
  article=function(p){const html=original.article(p);if(!isDraft(p))return html;const d=activeDoc(p);return banner(p)+(magazineDoc(d)&&!d.editable?html.replace('contenteditable="true"','contenteditable="false"'):html).replace(d?'LOCAL STUDY COPY · ORIGINAL STATUS RETAINED':'___no___',magazineDoc(d)?'EXISTING WORKING DRAFT':'OWNED WORKING COPY · ORIGINAL READ-ONLY').replace('<div class="marginHint">',contextHTML(p)+'<div class="marginHint">')};
  save=function(){saveBrowser();if(supported(current()))capture(current())};
- onTyping=function(el){if(document.body.dataset.writeView==='preview')return;const p=current(),d=isDraft(p)?activeDoc(p):null;if(d){for(const node of [...el.childNodes])if(node.nodeType===Node.TEXT_NODE){const paragraph=document.createElement('p');node.before(paragraph);paragraph.append(node);}const used=new Set();for(const child of el.children){if(!child.dataset.block||used.has(child.dataset.block))child.dataset.block=uuid();used.add(child.dataset.block)}}const previous=new Map(p.blocks.map(b=>[b.id,b]));const oldApplying=applying;if(d)applying=true;try{original.onTyping(el);if(d){p.blocks=p.blocks.map(b=>{const old=previous.get(b.id),baseline=d.base.find(row=>row.id===b.id);return {...b,draftOpaque:old?.draftOpaque||baseline?.safe===false,draftNotes:old?.draftNotes||!!baseline?.notes,draftMetadata:old?.draftMetadata,draftOpaqueVersion:old?.draftOpaqueVersion}});saveBrowser();}}finally{applying=oldApplying}if(isDraft(p))capture(p,true);if(isDraft(p))cue(p)};
+ onTyping=function(el){if(document.body.dataset.writeView==='preview'||activeComposition()?.editor===el)return;const p=current(),d=isDraft(p)?activeDoc(p):null;if(d){for(const node of [...el.childNodes])if(node.nodeType===Node.TEXT_NODE){const paragraph=document.createElement('p');node.before(paragraph);paragraph.append(node);}const used=new Set();for(const child of el.children){if(!child.dataset.block||used.has(child.dataset.block))child.dataset.block=uuid();used.add(child.dataset.block)}}const previous=new Map(p.blocks.map(b=>[b.id,b]));const oldApplying=applying;if(d)applying=true;try{original.onTyping(el);if(d){p.blocks=p.blocks.map(b=>{const old=previous.get(b.id),baseline=d.base.find(row=>row.id===b.id);return {...b,draftOpaque:old?.draftOpaque||baseline?.safe===false,draftNotes:old?.draftNotes||!!baseline?.notes,draftMetadata:old?.draftMetadata,draftOpaqueVersion:old?.draftOpaqueVersion}});saveBrowser();}}finally{applying=oldApplying}if(isDraft(p))capture(p,true);if(isDraft(p))cue(p)};
+ document.addEventListener('compositionstart',event=>{
+  const editor=event.target.closest?.('#manuscript'),project=current();
+  if(!editor||!isDraft(project))return;
+  const draft=activeDoc(project);
+  composition?.finish();
+  let finish;
+  const done=new Promise(resolve=>{finish=resolve;});
+  composition={editor,project,draft,epoch:openEpoch,refresh:null,done,finish};
+  if(draft)clearTimeout(timers.get(editorIdentity(draft).id));
+ },true);
+ document.addEventListener('compositionend',event=>{
+  const pending=composition;
+  if(!pending||event.target.closest?.('#manuscript')!==pending.editor)return;
+  composition=null;
+  const {editor,project,draft,epoch,refresh}=pending;
+  try{
+   if(editor.isConnected&&current()===project&&isDraft(project)&&activeDoc(project)===draft&&openEpoch===epoch){
+    onTyping(editor);
+    if(draft&&(draft.status==='Unsaved changes'||draft.pending))schedule(draft);
+    if(refresh)void liveRefresh(refresh);
+   }
+  }finally{pending.finish();}
+ },true);
  wireDocument=function(){original.wireDocument();const el=document.getElementById('manuscript');if(!el||!isDraft(current())||!activeDoc(current()))return;const hold=(message,paste)=>{const d=activeDoc(current());if(!d)return;if(paste)d.rejectedPaste={...paste,retainedAt:new Date().toISOString()};d.status='Save unavailable';d.error=message;persist();cue();updateRecovery(d)};el.addEventListener('beforeinput',event=>{if(/^format/.test(event.inputType||'')){event.preventDefault();hold('Inline formatting is unavailable in the owned copy. Existing words and formatting are retained.')}});el.addEventListener('paste',event=>{const html=event.clipboardData?.getData('text/html')||'',text=event.clipboardData?.getData('text/plain')||'';if(html&&(/style\s*=|<(?:b|strong|i|em|a|font|u|s|mark|img|script|iframe|video|audio)\b/i.test(html))){event.preventDefault();hold('Rich formatting was retained locally instead of changing the owned file. Use Paste and Match Style to insert words only.',{html,text})}});};
  refreshDiscussion=function(){original.refreshDiscussion();if(isDraft(current())){const margin=document.getElementById('margin');if(margin&&!margin.querySelector('.draft-context'))margin.insertAdjacentHTML('afterbegin',contextHTML(current()))}};
  openInstruction=function(){const p=current(),d=isDraft(p)?activeDoc(p):null,id=selected?.anchor||activeBlock;if(d&&d.base.find(row=>row.id===id)?.safe===false){toast('This passage retains protected source formatting. Use an editable paragraph for a wording discussion.');return}original.openInstruction()};
@@ -574,7 +850,7 @@
   if(exactEditableMagazine)html=html.replace('View step 9: Photos placed (read-only)','View step 9: Photos placed (working draft)').replace('Photos placed · snapshot connection gap','Photos placed · current working draft').replace('Photos placed · retained record available, not a completion claim','Photos placed · current working draft');
   return html;
  };
- render=function(){if(current().id!==lastProject){lastProject=current().id;openEpoch++;}renderEpoch++;original.render();applyWriteView();if(recoveryTask)paintRecovery();if(isDraft(current())){wireControls();if(!resuming)void ensureWorking(current());cue(current())}presenceSoon()};
+ render=function(){if(current().id!==lastProject){lastProject=current().id;openEpoch++;}renderEpoch++;original.render();activeComposition();applyWriteView();if(recoveryTask)paintRecovery();if(isDraft(current())){wireControls();if(!resuming)void ensureWorking(current());cue(current())}presenceSoon()};
  // Synchronous device drafts precede best-effort idle/leave saves.
  window.addEventListener('pagehide',()=>{for(const d of Object.values(disk.documents))if(d.status==='Unsaved changes'||d.pending)flush(d);persist();suspendWriter()});document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){if(isDraft(current()))capture(current());for(const d of Object.values(disk.documents))if(d.status==='Unsaved changes'||d.pending)flush(d);persist()}});
  // Read only the active owner's already-loaded receipt metadata. No fetch,
@@ -610,12 +886,15 @@
  async function liveRefresh(event){
   const p=current(),d=supported(p)?activeDoc(p):null;if(!d)return;
   if(!event.reset){if((magazineDoc(d)?event.scope?.kind!=='story'||event.scope.id!==d.owner.storyId:event.scope?.kind!=='draft'||event.scope.id!==editorIdentity(d).id)||NOT_CONTENT.test(event.kind||'')||event.operationId&&ownOps.has(event.operationId))return;}
+  if(activeComposition()?.draft===d){composition.refresh=event;return;}
   if(liveBusy||inflight.has(editorIdentity(d).id)){liveAgain=event;if(!liveBusy)setTimeout(()=>{const again=liveAgain;liveAgain=null;if(again)void liveRefresh(again)},400);return;}
   liveBusy=true;
   try{
    if(isDraft(p)){commitTyping();capture(p)}
    const seen=d.sequence||0,result=await readDocument(d);
-   if(current()!==p||activeDoc(p)!==d)return;validateResult(d,result);if(!Array.isArray(result.projection)||!result.expected)return;
+   if(current()!==p||activeDoc(p)!==d)return;
+   if(activeComposition()?.draft===d){composition.refresh=event;return;}
+   validateResult(d,result);if(!Array.isArray(result.projection)||!result.expected)return;
    if(stableRecovery(result.expected)===stableRecovery(d.expected))return;
    const by=event.reset?null:{actor:event.actor,client:event.client,at:event.at};
    let clean=false;try{clean=!d.pending&&!d.rejectedPaste&&!inflight.has(editorIdentity(d).id)&&(d.sequence||0)===seen&&d.status==='Saved to working file'&&!operationsFor(d.base,d.blocks).length}catch{}
@@ -680,5 +959,5 @@
  if(locks)queueMicrotask(()=>beginWriter(priorSession&&lastDurable===priorSession&&parseDisk(priorRaw)?{id:priorSession,raw:priorRaw}:null));
  window.addEventListener('online',()=>{for(const d of Object.values(disk.documents))if(d.retryable)void flush(d,true);if(isDraft(current()))void ensureWorking(current());});
  const magazineLink=new URL(location.href).searchParams;if(magazineLink.has('magazineStory')&&magazineLink.has('magazinePiece'))queueMicrotask(()=>openMagazine({storyId:magazineLink.get('magazineStory'),pieceId:magazineLink.get('magazinePiece'),parentStudyId:current().id}).catch(error=>{own(current()).live.error=error.message;cue();}));
- render();if(background())void learnSupported();for(const d of Object.values(disk.documents)){if(d.status==='Unsaved changes')schedule(d);else if(d.pending&&d.retryable)timers.set(editorIdentity(d).id,setTimeout(()=>flush(d,true),1500));}
+ render();if(background())void learnSupported();for(const d of Object.values(disk.documents)){if(d.status==='Unsaved changes'&&!d.pending?.request.undoOperationId)schedule(d);else if(d.pending&&d.retryable)timers.set(editorIdentity(d).id,setTimeout(()=>flush(d,true),1500));}
 })();

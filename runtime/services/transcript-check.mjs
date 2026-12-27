@@ -251,7 +251,7 @@ export function createTranscriptCheck({dataDir,corrections,vocabulary=async()=>'
    speakers:(snap.result.speakers||[]).map(s=>({id:s.id,name:typeof s.name==='string'&&s.name.trim()?s.name.trim():null})),
    paragraphs:reading.paragraphs,
    edits:edits.map(e=>({id:e.id,indexes:e.indexes,at:e.at})),
-   check:record?{state:record.state,startedAt:record.startedAt,finishedAt:record.finishedAt||null,error:record.error||null,model:record.model||null,stale:record.state==='ready'&&record.basis!==snap.expected.revision&&!record.ownRevisions?.includes(snap.expected.revision)}:{state:'none'},
+   check:record?{state:record.state,startedAt:record.startedAt,finishedAt:record.finishedAt||null,error:record.error||null,model:record.model||null,stale:record.state==='ready'&&(record.inputsChanged===true||record.basis!==snap.expected.revision&&!record.ownRevisions?.includes(snap.expected.revision))}:{state:'none'},
    problems,leftOut,available:available(),
   };
  }
@@ -271,8 +271,22 @@ export function createTranscriptCheck({dataDir,corrections,vocabulary=async()=>'
      if(existing)return view(id);
      save(id,{schema:'ar-create.transcript-check.v1',jobId:id,state:'excluded',startedAt:new Date().toISOString(),problems:[],decisions:{},exclusion:'Test recording'});return view(id);
     }
-    const record={schema:'ar-create.transcript-check.v1',jobId:id,state:'running',startedAt:new Date().toISOString(),startedBy:who(),basis:snap.expected.revision,problems:[],decisions:{}};
+    const record={schema:'ar-create.transcript-check.v1',jobId:id,state:'running',startedAt:new Date().toISOString(),startedBy:who(),basis:snap.expected.revision,problems:[],decisions:{},...(existing?.edits?.length?{edits:existing.edits}:{})};
     save(id,record);
+    const finish=(changes,title)=>serial(id,async()=>{
+     const current=load(id);
+     if(current?.state!=='running'||current.startedAt!==record.startedAt)return;
+     let next={...current,...changes,finishedAt:new Date().toISOString()};
+     const inputChanged=()=>corrections.read(id).expected.revision!==record.basis;
+     if(next.state==='ready'){
+      if(inputChanged())next={...next,inputsChanged:true,problems:[]};
+      else{
+       next=await raiseAsk(id,next,title);
+       if(inputChanged())next=await settleAsk({...next,inputsChanged:true,problems:[]});
+      }
+     }
+     save(id,next);
+    });
     const work=(async()=>{
      const cwd=fs.mkdtempSync(path.join(dir(),'.run-'));
      try{
@@ -281,8 +295,8 @@ export function createTranscriptCheck({dataDir,corrections,vocabulary=async()=>'
       let parsed;try{parsed=JSON.parse(result.text);}catch{fail('The suggestions came back unreadable. Try again.');}
       const problems=validateSuggestions(parsed,snap.result.segments);
       const title=recordingTitle(job,snap.result.segments);
-      save(id,await raiseAsk(id,{...record,state:'ready',finishedAt:new Date().toISOString(),model:result.model||null,problems:[...problems],dropped:problems.dropped},title));
-     }catch(error){save(id,{...record,state:'failed',finishedAt:new Date().toISOString(),error:error.status?error.message:'The transcript could not be read for problems. Try again.'});}
+      await finish({state:'ready',model:result.model||null,problems:[...problems],dropped:problems.dropped},title);
+     }catch(error){await finish({state:'failed',error:error.status?error.message:'The transcript could not be read for problems. Try again.'});}
      finally{fs.rmSync(cwd,{recursive:true,force:true});running.delete(id);}
     })();
     running.set(id,work);

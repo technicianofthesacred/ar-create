@@ -17,7 +17,7 @@ import vm from 'node:vm';
 import {createRequire} from 'node:module';
 import {syntheticHome} from '../scripts/demo.mjs';
 import {createServer} from '../runtime/server.mjs';
-import {fillDemo} from '../scripts/demo-fill.mjs';
+import {writingArticle} from './helpers/writing-article.mjs';
 
 const require=createRequire(new URL('../runtime/package.json',import.meta.url)),{JSDOM}=require('jsdom');
 const repo=path.resolve(import.meta.dirname,'..');
@@ -27,20 +27,34 @@ const windows=[];
 const until=async(check,ms=25000,what='')=>{const end=Date.now()+ms;for(;;){const v=await check();if(v)return v;if(Date.now()>end)throw new Error('timed out '+what);await settle(25);}};
 
 // ---------- the world: one real server with the demo's invented subjects ----------
-let world=null;
-async function theWorld(){
- if(world)return world;
- const fixture=syntheticHome(),config=JSON.parse(fs.readFileSync(fixture.config,'utf8'));
- const s=await createServer({dataDir:config.dataDir,publicDir:path.join(repo,'public'),studyOriginalRoots:config.studyOriginalRoots,sharedArticles:true,researchEnabled:false,packageView:{syntheticFixtures:true}});
- await new Promise(r=>s.listen(0,'127.0.0.1',r));
- const base='http://127.0.0.1:'+s.address().port;
- await fillDemo(base,{only:['straw-over-the-rows','the-first-cup','studio-after-rain','circle-of-twelve','ink-on-warm-paper','shade-and-patience','small-paintings-of-doors']});
- world={base,close:async()=>{await new Promise(r=>s.close(r));fs.rmSync(fixture.dir,{recursive:true,force:true});}};
+let world=null,closeWorld=null;
+function theWorld(){
+ if(!world)world=(async()=>{
+  const fixture=syntheticHome(),config=JSON.parse(fs.readFileSync(fixture.config,'utf8'));
+  let server;
+  closeWorld=async()=>{
+   try{
+    if(server?.listening)await new Promise((resolve,reject)=>{
+     server.close(error=>error?reject(error):resolve());
+     server.closeAllConnections();
+    });
+   }finally{fs.rmSync(fixture.dir,{recursive:true,force:true});}
+  };
+  try{
+   server=await createServer({dataDir:config.dataDir,publicDir:path.join(repo,'public'),studyOriginalRoots:config.studyOriginalRoots,sharedArticles:true,researchEnabled:false,packageView:{syntheticFixtures:true}});
+   await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve);});
+   return {base:'http://127.0.0.1:'+server.address().port};
+  }catch(error){await closeWorld();throw error;}
+ })();
  return world;
 }
-after(async()=>{for(const w of windows)try{w.close();}catch{}if(world)await world.close();});
+after(async()=>{for(const w of windows)try{w.close();}catch{}if(world)await world.catch(()=>{});await closeWorld?.();});
 const getJSON=async(base,p,headers={})=>(await fetch(base+p,{headers})).json();
-const subjectOf=async(base,slug)=>{const st=await getJSON(base,'/api/subject/standing?parentStudyId=demo-'+slug);return {id:'demo-'+slug,binding:st.facts.bindingId,piece:st.forms.find(f=>f.kind==='article').id};};
+const seededSubjects=new Map();
+function subjectOf(base,slug){
+ if(!seededSubjects.has(slug))seededSubjects.set(slug,writingArticle(base,slug));
+ return seededSubjects.get(slug);
+}
 const draftOf=(base,sub)=>getJSON(base,`/api/study-draft/read?bindingId=${sub.binding}&parentStudyId=${sub.id}`);
 const wordsOf=d=>d.projection.filter(r=>r.safe!==false||r.words).map(r=>r.words);
 const asideOf=async(base,sub)=>(await getJSON(base,`/api/study-draft/set-aside/list?bindingId=${sub.binding}&parentStudyId=${sub.id}`)).items||[];
@@ -89,12 +103,13 @@ const FRONTS=[
 ];
 
 /** The real page of one front on the real server. dev shares a store and locks with other tabs; down cuts the connection. */
-async function livePage(front,base,sub,{search='',dev=null,owner='tab',seed=null}={}){
+async function livePage(front,base,sub,{search='',dev=null,owner='tab',tabName='',session=null}={}){
  const html=read(`public/${front.dir}/index.html`);
  const dom=new JSDOM(html.replace(/<script[^>]*><\/script>/g,''),{url:base+`/${front.dir}/index.html`+search+'#/write/'+sub.id+'?piece='+sub.piece,runScripts:'outside-only',pretendToBeVisual:true});
  const w=dom.window,calls=[];windows.push(w);
+ w.name=tabName;
+ if(session)for(const [k,v] of Object.entries(session))w.sessionStorage.setItem(k,v);
  if(dev){Object.defineProperty(w,'localStorage',{configurable:true,get:()=>dev.storage});Object.defineProperty(w.navigator,'locks',{configurable:true,get:()=>dev.locks(owner)});}
- if(seed)for(const [k,v] of Object.entries(seed))w.localStorage.setItem(k,v);
  w.EventSource=class{addEventListener(){}close(){}};
  w.CSS={escape:v=>String(v).replace(/["\\]/g,'\\$&')};
  w.HTMLDialogElement.prototype.showModal||=function(){this.setAttribute('open','');};w.HTMLDialogElement.prototype.close||=function(){this.removeAttribute('open');};
@@ -125,7 +140,8 @@ for(const front of FRONTS){
 
 test(`${front.name}: unsaved words survive a failed save, a crash and a reload, and are then saved once`,{timeout:120000},async()=>{
  const {base}=await theWorld(),sub=await subjectOf(base,front.dir==='v2'?'straw-over-the-rows':'the-first-cup');
- const a=await livePage(front,base,sub);
+ const dev=device(),owner='recovering tab';
+ const a=await livePage(front,base,sub,{dev,owner});
  const t=longRow(a),words=t.value+' Kept through a crash.';
  a.w.__fail=true;type(a.w,t,words);blur(a.w,t);
  await until(()=>a.calls.some(c=>c.path==='/api/study-draft/save'&&c.status===500),20000,'a failed save');
@@ -133,8 +149,10 @@ test(`${front.name}: unsaved words survive a failed save, a crash and a reload, 
  assert.ok(Object.values(kept).some(r=>keptWords(r).includes(words)),'a failed save keeps his words on this device');
  assert.equal(wordsOf(await draftOf(base,sub)).includes(words),false,'and nothing reached the app');
  a.w.__down=true;// the app goes away and the tab dies with it
- const seed={};for(let i=0;i<a.w.localStorage.length;i++){const k=a.w.localStorage.key(i);seed[k]=a.w.localStorage.getItem(k);}a.w.close();
- const b=await livePage(front,base,sub,{seed});
+ const tabName=a.w.name,session=Object.fromEntries(Object.entries(a.w.sessionStorage));
+ dev.crash(owner);
+ a.w.close();
+ const b=await livePage(front,base,sub,{dev,owner,tabName,session});
  assert.ok(front.eds(b.doc).some(e=>e.value===words),'after the reload his words are back on the page');
  await quiet(b.doc);
  const server=wordsOf(await draftOf(base,sub));

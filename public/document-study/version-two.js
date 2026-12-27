@@ -9,13 +9,42 @@
  'use strict';
  if(window.arVersionTwo)return;
  const SECTIONS=['home','subjects','library','material','source','research','direction','write','read','check','media','arrange','audience','share','outputs'];
+ const params=new URLSearchParams(location.search),subject=params.get('subject'),section=params.get('section'),piece=params.get('piece');
+ const wanted=(subject||section)&&params.getAll('subject').length<2&&params.getAll('section').length<2&&params.getAll('piece').length<2;
+ const LANDINGS='ar-create-v3-write-landings';
+ function writeHandoffs(){
+  const records=JSON.parse(sessionStorage.getItem(LANDINGS)||'[]');
+  return Array.isArray(records)?records:[];
+ }
+ function priorLanding(){
+  // A browser can reconstruct this entry without keeping the Advanced page in memory.
+  const state=history.state, token=state?.arCreateWriteLanding;
+  if(wanted||!token||state.arCreateNavigation?.index>0||performance.getEntriesByType?.('navigation')[0]?.type!=='back_forward')return null;
+  try{
+   const record=writeHandoffs().find(record=>record?.token===token);
+   return record?.subject&&record?.piece?record:{missing:true};
+  }catch{return {missing:true};}
+ }
+ const returning=priorLanding(),from=params.get('v2from');
+ const [sourceRoute,sourceQuery]=(from||'').split('?');
+ const exactWriteHandoff=wanted&&section==='write'&&subject&&piece&&sourceRoute==='/write/'+encodeURIComponent(subject)
+  &&new URLSearchParams(sourceQuery).get('piece')===piece;
+ function rememberLanding(){
+  if(!exactWriteHandoff)return;
+  try{
+   const token=crypto.randomUUID();
+   const record={token,subject,piece,from};
+   sessionStorage.setItem(LANDINGS,JSON.stringify([...writeHandoffs().slice(-31),record]));
+   history.replaceState({...history.state,arCreateWriteLanding:token},'');
+  }catch{/* the visible Advanced link still has its exact source */}
+ }
 
  // ---------- the link ----------
  // Version two and version three name the address he left in ?v2from=<hash> (the two fronts share their routes). The
  // workspace drops its query string once loaded, so it is read now and kept for this tab. Only a plain route is accepted.
  const KEEP='ar-create-v2-from';
  const way=(()=>{
-  let from=null;try{from=new URLSearchParams(location.search).get('v2from');}catch{}
+  const from=returning?.from||params.get('v2from');
   const ok=v=>typeof v==='string'&&/^\/[A-Za-z0-9._~%\-\/?=&:+,]*$/.test(v)&&!v.includes('//')&&v.length<400;
   if(ok(from)){try{sessionStorage.setItem(KEEP,from);}catch{}return from;}
   try{const kept=sessionStorage.getItem(KEEP);if(ok(kept))return kept;}catch{}
@@ -45,8 +74,6 @@
  if(window.c3Shell?.register)window.c3Shell.register('Version three link',ensure,{order:200,ignore:'.v2-front'});else ensure();
 
  // ---------- the address ----------
- const params=new URLSearchParams(location.search),subject=params.get('subject'),section=params.get('section'),piece=params.get('piece');
- const wanted=(subject||section)&&params.getAll('subject').length<2&&params.getAll('section').length<2&&params.getAll('piece').length<2;
  // ---------- landing ----------
  // openPlace({subject, piece, view}) opens one exact subject, one exact piece (an output id) and one view (a section
  // name from SECTIONS, where read, write and check are the three views of a piece) in the existing workspace, and
@@ -121,7 +148,7 @@
   await conn.clearSelection({projectId:sid,rootBindingId:own.bindingId});
   return own.bindingId;
  }
- async function openPlace({subject:sid=null,piece:pid=null,view=null,searchTimeout=SEARCH_MS}={}){
+ async function openPlace({subject:sid=null,piece:pid=null,view=null,searchTimeout=SEARCH_MS,exactPiece=false}={}){
   const key=SECTIONS.includes(view)?view:null;
   const result={ok:false,reason:null,message:'',subject:sid||null,piece:pid||null,view:key,opened:null};
   const finish=()=>{result.opened={subject:nowId(),piece:picked()?.id||null,section:boardOpen()?'subjects':document.getElementById('project-library')?.open&&!document.querySelector('#project-library[data-combined-subjects]')?'home':railNow()||null,view:carouselPage()?.dataset.writingView||window.studyDraft?.viewMode?.()||null};return result;};
@@ -136,7 +163,12 @@
   let pieceId=pid&&sid&&key!=='home'&&key!=='subjects'?pid:null;
   if(pieceId){
    const where=await findPiece(sid,pieceId,searchTimeout);
-   if(where.known&&!where.found){pieceId=null;result.reason=where.other?'piece-other-subject':'piece-not-found';result.message=where.other?'That piece belongs to another subject, so only this subject was opened.':'This subject has no piece with that id, so only the subject was opened.';}
+   if(where.known&&!where.found){
+    result.reason=where.other?'piece-other-subject':'piece-not-found';
+    if(exactPiece){result.message='The Article from this history entry is no longer available.';return finish();}
+    pieceId=null;
+    result.message=where.other?'That piece belongs to another subject, so only this subject was opened.':'This subject has no piece with that id, so only the subject was opened.';
+   }
   }
   let ownBinding=null,pressed=true;
   try{
@@ -213,12 +245,45 @@
  function forget(){
   try{const url=new URL(location.href);for(const k of ['subject','section','piece','v2from'])url.searchParams.delete(k);history.replaceState(history.state,'',url.pathname+url.search+url.hash);}catch{}
  }
- async function open(){
-  try{return await openPlace({subject,piece,view:section});}
-  finally{forget();}
+ let landingUnavailable=false;
+ function unavailableLanding(message){
+  landingUnavailable=true;
+  const workspace=document.getElementById('app');
+  if(workspace)workspace.inert=true;
+  const content=document.createElement('p');
+  content.textContent=message;
+  try{
+   const panel=window.projectLibrary.openContext({title:'Article unavailable',content,beforeClose:()=>false});
+   const back=panel.querySelector('[data-pl-close]');
+   if(back){
+    delete back.dataset.plClose;
+    back.textContent='Back to Write';
+    back.onclick=()=>history.back();
+    back.focus();
+   }
+  }catch{window.toast?.(message);}
  }
- let landing=null;
- if(wanted)landing=open();
+ let landing=null,landingPending=Boolean(wanted||returning);
+ async function open(){
+  try{
+   if(returning){
+    const result=returning.missing
+     ?{ok:false,reason:'history-unavailable',message:'This Article could not be reopened from browser history.'}
+     :await openPlace({subject:returning.subject,piece:returning.piece,view:'write',exactPiece:true});
+    if(!result.ok)unavailableLanding(result.message);
+    return result;
+   }
+   const result=await openPlace({subject,piece,view:section,exactPiece:exactWriteHandoff});
+   rememberLanding();
+   if(!result.ok&&exactWriteHandoff)unavailableLanding(result.message);
+   return result;
+  }finally{
+   forget();
+   landingPending=false;
+   if(!landingUnavailable)window.browserNavigation?.schedule();
+  }
+ }
 
- window.arVersionTwo=Object.freeze({href,ensure,openPlace,landing:()=>landing});
+ window.arVersionTwo=Object.freeze({href,ensure,openPlace,landing:()=>landing,historyReady:()=>!landingPending&&!landingUnavailable});
+ if(landingPending)landing=open();
 })();

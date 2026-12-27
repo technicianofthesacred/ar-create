@@ -9,8 +9,51 @@
  const coss=o=>{try{return window.coss.button(o);}catch{return '';}};
  const CP=coss({variant:'default',size:'sm'}),CB=coss({variant:'outline',size:'sm'}),CQ=coss({variant:'ghost',size:'sm'}),CI=coss({variant:'ghost',size:'icon-sm'});
  const root=window,doc=document;
+ // A blocked browser can still preserve its exact working draft while moving between screens in this document.
+ const openDrafts=new Map(),fallbackSlots=new Map();
+ let closingDocument=false;
+ // A page can be duplicated with a copy of session storage and no opener.
+ // Without Web Locks, each document writes its own device slot. Only this document can retire it.
+ root.addEventListener('pagehide',event=>{
+  if(event.persisted)return;
+  closingDocument=true;
+  for(const key of fallbackSlots.values())try{
+   const record=JSON.parse(root.localStorage.getItem(key)||'null');
+   if(record?.privateCopy)root.localStorage.setItem(key,JSON.stringify({...record,retired:true}));
+  }catch{/* the existing recovery copy stays intact */}
+ });
+ function tabDraft(key){
+  const open=openDrafts.get(key);if(open)return open;
+  try{return root.sessionStorage.getItem(key);}catch{return null;}
+ }
+ let writingTabId=null;
+ function writingTab(uuid){
+  if(writingTabId)return writingTabId;
+  try{
+   const tabKey='ar-v3-write-tab',contextKey='ar-v3-write-context',prefix='ar-create-write-';
+   let t=root.sessionStorage.getItem(tabKey);
+   // Chromium copies history and session storage when duplicating a tab. Its new unnamed window
+   // receives its own context identity, while a reload of the original keeps the name.
+   if(!root.name)root.name=prefix+uuid();
+   const context=root.name;
+   const previous=root.sessionStorage.getItem(contextKey);
+   let copied=!!previous&&context!==previous;
+   try{copied||=!!t&&root.opener?.sessionStorage.getItem(tabKey)===t;}catch{/* a different origin cannot copy this ID */}
+   if(copied||!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(t||''))t=uuid();
+   root.sessionStorage.setItem(tabKey,t);
+   root.sessionStorage.setItem(contextKey,context);
+   root.addEventListener('pagehide',()=>{
+    // Remember host changes, including an emptied name, before a same-tab navigation.
+    try{root.sessionStorage.setItem(contextKey,root.name);}catch{/* the current document still remembers its tab */}
+   });
+   writingTabId=t;
+  }catch{writingTabId=uuid();}
+  return writingTabId;
+ }
+ v2.shared.writingTab=writingTab;
+ v2.shared.nativeTabDraft=bindingId=>tabDraft('ar-v3-write:'+bindingId);
  v2.shared['write-page']=function(W){
-  const {esc,uuid,clock,savedLabel,AUTOSAVE_MS,rowsOf,minimalDiff,buildOps,flat,bar,own}=W.lib;
+  const {esc,uuid,clock,savedLabel,AUTOSAVE_MS,rowsOf,minimalDiff,buildOps,flat,pendingLine,bar,own}=W.lib;
   const {st,clk,page,ctx,id,$,scope,dirty,say,mine}=W;
   const loadProps=(...a)=>W.loadProps(...a);
   const paintNotes=(...a)=>W.paintNotes(...a);
@@ -31,7 +74,7 @@
      const left=p.from>at&&/[“\"‘']/.test(row.text[p.from-1])?p.from-1:p.from,right=p.to<row.text.length&&/[”\"’']/.test(row.text[p.to])?p.to+1:p.to;
      html+=esc(row.text.slice(at,left));
      const kept=(st.kept||[]).some(k=>k.id===row.id&&row.text.indexOf(k.text)>=0&&row.text.indexOf(k.text)===row.text.lastIndexOf(k.text)&&row.text.indexOf(k.text)<p.to&&row.text.indexOf(k.text)+k.text.length>p.from);
-     html+=`<span class="wr-source-quote" data-quote-link="${esc(link.id)}" role="link" tabindex="0" aria-label="Open original source passage"><span>${esc(row.text.slice(left,p.from))}<span class="wr-source-dots${kept?' wr-source-dots-below':''}">${esc(p.text)}</span>${esc(row.text.slice(p.to,right))}</span></span>`;at=right;
+     html+=`<span class="wr-source-quote" data-quote-link="${esc(link.id)}" role="link" tabindex="0" contenteditable="false" aria-label="Open original source passage"><span>${esc(row.text.slice(left,p.from))}<span class="wr-source-dots${kept?' wr-source-dots-below':''}">${esc(p.text)}</span>${esc(row.text.slice(p.to,right))}</span></span>`;at=right;
     }
     return html+esc(row.text.slice(at));
    }
@@ -49,13 +92,13 @@
    }
    /** Typing: a recording's quote he is not typing in keeps its mark; one whose words changed is only words again. */
    function invalidateQuotes(){
-    const el=doc.activeElement?.matches?.('[data-ed]')&&page.contains(doc.activeElement)?doc.activeElement:null,at=el&&[el.selectionStart,el.selectionEnd];let moved=false;
+    const el=doc.activeElement?.matches?.('[data-ed]')&&page.contains(doc.activeElement)?doc.activeElement:null,at=el&&[el.selectionStart,el.selectionEnd,selectionDirection(el)];let moved=false;
     if(!st.composing)for(const span of page.querySelectorAll('[data-quote-moment]')){
      const q=(W.quotesIn?.(span.closest('[data-ed]')?.dataset.ed)||[]).find(x=>x.id===span.dataset.quoteMoment);
      if(!q||textOf(span.querySelector('.wr-source-dots')||span)!==q.text){moved=moved||!!el?.contains(span);span.replaceWith(...[...span.childNodes].flatMap(n=>n.nodeType===1&&n.classList.contains('wr-source-dots')?[...n.childNodes]:[n]));}
     }
     if(moved)el.setSelectionRange(...at);// taking the mark off moves the words under his cursor, so it is put back where it was
-    quoteRead++;sourceRead++;quoteLinks=[];quoteRevision='';
+    quoteRead++;sourceRead++;quoteLinks=[];quoteRevision='';staleQuote();
     // Unwrap in place. Native selection and manuscript nodes stay where the author left them.
     for(const span of page.querySelectorAll('[data-quote-link]'))span.replaceWith(...span.childNodes);
     for(const span of page.querySelectorAll('.wr-source-dots'))if(!span.closest('[data-quote-moment]'))span.replaceWith(...span.childNodes);
@@ -65,31 +108,101 @@
     if(!st.bindingId||dirty()||clk.gone)return;if(quotesOwed){quoteRevision='';quotesOwed=false;}
     const revision=JSON.stringify(st.base?.expected);if(revision===quoteRevision)return;quoteRevision=revision;quoteLinks=[];
     const ticket=++quoteRead;
+    let confirmed=false;
     try{const result=await v2.call('study-draft.quote-link.get',scope());
      if(ticket!==quoteRead||clk.gone||ctx.signal.aborted||dirty()||revision!==JSON.stringify(st.base?.expected))return;
-     quoteLinks=JSON.stringify(result.expected)===revision&&Array.isArray(result.links)?result.links:[];
+     if(JSON.stringify(result.expected)!==revision||!Array.isArray(result.links))return;
+     quoteLinks=result.links;confirmed=true;
      const moved=W.takeTies?.(quoteLinks);
      // An Article he has just begun is typed into plain boxes, which show no mark: once it is made, the page becomes the page.
      const boxed=st.plain&&!st.starting&&!st.creating&&!st.composing&&W.hasQuotes?.()&&!W.plainOnly();if(boxed)st.plain=false;
      if(moved||boxed||quoteLinks.some(l=>l.active&&!l.moment))paintText();
     }catch{/* An unavailable source link never changes or decorates manuscript words. */}
+    finally{if(!confirmed&&ticket===quoteRead)quoteRevision='';}
    }
-   async function openQuote(linkId){
+   root.addEventListener('online',loadQuoteLinks);
+   ctx.signal.addEventListener?.('abort',()=>root.removeEventListener('online',loadQuoteLinks),{once:true});
+   const quoteLink='[data-quote-link]';
+   function quoteMessage(message){
+    const body=$('[data-wr-quote-body]');
+    if(body)body.innerHTML=`<p role="status">${esc(message)}</p>`;
+   }
+   function staleQuote(){
+    if(!st.quote||st.quote.unavailable)return;
+    st.quote.unavailable=true;
+    quoteMessage('The draft changed. Check the saved passage before reopening this source.');
+   }
+   function closeQuote({closePanel=false,returnFocus=true}={}){
+    const quote=st.quote;if(!quote)return false;
+    sourceRead++;st.quote=null;
+    const panel=$('[data-wr-src]');
+    if(panel){panel.replaceChildren();panel._wrHtml='';}
+    W.showSources(closePanel?false:quote.hadSources,{keep:false});
+    W.paintSources();
+    if(quote.hadFocus)W.setFocus(true,{moveFocus:!returnFocus});
+    if(returnFocus){
+     const exact=page.querySelector(`[data-quote-link="${CSS.escape(quote.id)}"]`);
+     const paragraph=quote.row&&page.querySelector(`[data-ed="${CSS.escape(quote.row)}"]`);
+     const sources=[...page.querySelectorAll('button[data-wr="src"]')].find(button=>button.getClientRects().length);
+     (exact||paragraph||sources)?.focus({preventScroll:true});
+    }
+    return true;
+   }
+   async function openQuote(link,{keyboard=false}={}){
     if(dirty()||clk.gone)return;
     const ticket=++sourceRead,revision=JSON.stringify(st.base?.expected);
-    W.showSources?.(true,{keep:false});
+    const id=link.dataset.quoteLink;
+    st.quote={id,revision,row:link.closest('[data-ed]')?.dataset.ed,
+     hadSources:st.quote?.hadSources??st.src,hadFocus:st.quote?.hadFocus??st.focus};
+    if(st.focus)W.setFocus(false,{moveFocus:false});
+    W.showSources(true,{keep:false});
     const box=$('[data-wr-src]');if(!box)return;
-    box.innerHTML='<p role="status">Checking the original passage…</p>';
-    try{const result=await v2.call('study-draft.quote-link.source',{...scope(),id:linkId});
+    box.innerHTML='<div class="wr-src-h"><h2 tabindex="-1">Original source</h2><button type="button" class="wr-btn" data-quote-close>Close source</button></div><div data-wr-quote-body></div>';
+    quoteMessage('Checking the original passage…');
+    const heading=box.querySelector('h2');
+    if(keyboard)heading.focus({preventScroll:true});
+    try{
+     const result=await v2.call('study-draft.quote-link.source',{...scope(),id});
      if(ticket!==sourceRead||clk.gone||ctx.signal.aborted||dirty()||revision!==JSON.stringify(st.base?.expected))return;
      if(JSON.stringify(result.expected)!==revision){invalidateQuotes();return;}
      const source=result.source;
-     box.innerHTML=`<div class="wr-src-h"><h2>${esc(source.title||'Source')}</h2><button type="button" class="wr-btn" data-quote-close>Close source</button></div><p class="wr-dim">Original source · read only</p><pre class="wr-quote-source">${esc(source.before)}<mark>${esc(source.quote)}</mark>${esc(source.after)}</pre>`;
-    }catch(error){if(ticket!==sourceRead||clk.gone||ctx.signal.aborted)return;invalidateQuotes();box.innerHTML=`<p role="status">${esc(error.message)}</p>`;}
+     heading.textContent=source.title||'Source';
+     const body=box.querySelector('[data-wr-quote-body]');
+     body.innerHTML=`<p class="wr-dim">Original source · read only</p><pre class="wr-quote-source">${esc(source.before)}<mark>${esc(source.quote)}</mark>${esc(source.after)}</pre>`;
+    }catch(error){
+     if(ticket!==sourceRead||clk.gone||ctx.signal.aborted)return;
+     if(error.kind==='stale'||error.status===404){
+      invalidateQuotes();
+      if(error.body?.error)quoteMessage(error.body.error);
+     }else quoteMessage('Could not open this source. Close it and try again.');
+    }
    }
-   const onQuoteClick=e=>{const said=e.target.closest?.('[data-quote-moment]');if(said){if(root.getSelection()?.isCollapsed!==false)W.pressQuote(said.dataset.quoteMoment);return;}const link=e.target.closest?.('[data-quote-link]');if(link){e.preventDefault();void openQuote(link.dataset.quoteLink);}else if(e.target.closest?.('[data-quote-close]')){sourceRead++;const box=$('[data-wr-src]');if(box)box.innerHTML='';W.paintSources();}};
-   page.addEventListener('click',onQuoteClick);
-   page.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.metaKey||e.ctrlKey)&&!e.isComposing){const n=root.getSelection()?.focusNode,said=(n?.nodeType===1?n:n?.parentElement)?.closest?.('[data-quote-moment]');if(said&&page.contains(said)){e.preventDefault();e.stopImmediatePropagation();W.pressQuote(said.dataset.quoteMoment);return;}}if((e.key==='Enter'||e.key===' ')&&e.target.matches?.('[data-quote-link]')){e.preventDefault();e.stopImmediatePropagation();void openQuote(e.target.dataset.quoteLink);}},true);
+   page.addEventListener('click',event=>{
+    const played=event.target.closest?.('[data-quote-moment]');
+    if(played){
+     if(root.getSelection()?.isCollapsed!==false)W.pressQuote(played.dataset.quoteMoment);
+     return;
+    }
+    const link=event.target.closest?.(quoteLink);
+    if(link){event.preventDefault();void openQuote(link);}
+    else if(event.target.closest?.('[data-quote-close]'))closeQuote();
+   });
+   page.addEventListener('keydown',event=>{
+    if(event.key==='Enter'&&(event.metaKey||event.ctrlKey)&&!event.isComposing){
+     const node=root.getSelection()?.focusNode;
+     const quote=(node?.nodeType===1?node:node?.parentElement)?.closest?.('[data-quote-moment]');
+     if(quote&&page.contains(quote)){
+      event.preventDefault();event.stopImmediatePropagation();W.pressQuote(quote.dataset.quoteMoment);return;
+     }
+    }
+    // Native editing can retarget the event to the editor even when the nested link visibly has focus.
+    const link=doc.activeElement?.closest?.(quoteLink);
+    if((event.key==='Enter'||event.key===' ')&&link&&page.contains(link)){
+     event.preventDefault();event.stopImmediatePropagation();void openQuote(link,{keyboard:true});
+    }else if(event.key==='Escape'&&st.quote&&$('[data-wr-src]')?.contains(doc.activeElement)){
+     event.preventDefault();event.stopImmediatePropagation();closeQuote();
+    }
+   },true);
 
    // ---------- one paragraph, one editable line of the page ----------
    // Each paragraph is its own contenteditable="plaintext-only" element. What it holds is read as text only: a ring (any
@@ -115,9 +228,18 @@
    }
    /** The text node and offset where his text reaches n characters. */
    function pointAt(el,n){
+    // The last BR gives Chromium a caret position after a pending terminal newline.
+    if(el.lastChild?.nodeName==='BR'&&n>=textOf(el).length)return [el,el.childNodes.length-1];
     let left=Math.max(0,n),last=null;
     const walk=p=>{for(const c of p.childNodes){if(c.nodeType===3){last=c;if(left<=c.data.length)return [c,left];left-=c.data.length;}else if(c.nodeType===1&&!SKIP(c)){const r=walk(c);if(r)return r;}}return null;};
     return walk(el)||(last?[last,last.data.length]:[el,0]);
+   }
+   function selectionDirection(el){
+    if(el.selectionDirection)return el.selectionDirection;
+    const selection=doc.getSelection?.();
+    if(!selection?.rangeCount||!el.contains(selection.focusNode))return 'forward';
+    const range=selection.getRangeAt(0);
+    return !range.collapsed&&range.startContainer===selection.focusNode&&range.startOffset===selection.focusOffset?'backward':'forward';
    }
    // Only an element the browser itself edits has a caret of its own; otherwise the last place set is kept here.
    function selOf(el){
@@ -130,43 +252,77 @@
    function editable(el){
     if(!el||el.tagName==='TEXTAREA'||el._wrEd)return el;el._wrEd=true;
     Object.defineProperties(el,{
-     value:{configurable:true,get(){return textOf(el);},set(v){el.textContent=String(v??'');el.toggleAttribute('data-empty',!el.textContent);}},
+     value:{configurable:true,get(){return textOf(el);},set(v){
+      el.textContent=String(v??'');
+      if(el.textContent.endsWith('\n'))el.append(doc.createElement('br'));
+      el.toggleAttribute('data-empty',!el.textContent);
+     }},
      selectionStart:{configurable:true,get(){return selOf(el)[0];}},
      selectionEnd:{configurable:true,get(){return selOf(el)[1];}},
      readOnly:{configurable:true,get(){return el.getAttribute('contenteditable')==='false';}},
-     setSelectionRange:{configurable:true,value(a,b=a){
+     setSelectionRange:{configurable:true,value(a,b=a,direction='forward'){
       const n=textOf(el).length;a=Math.max(0,Math.min(a,n));b=Math.max(a,Math.min(b,n));el._wrSel=[a,b];
-      if(el.isContentEditable===true)try{const s=doc.getSelection(),r=doc.createRange(),[sn,so]=pointAt(el,a),[en,eo]=pointAt(el,b);r.setStart(sn,so);r.setEnd(en,eo);s.removeAllRanges();s.addRange(r);}catch{/* the caret stays where it is */}
+      if(el.isContentEditable===true)try{const s=doc.getSelection(),r=doc.createRange(),[sn,so]=pointAt(el,a),[en,eo]=pointAt(el,b);if(direction==='backward'&&s.setBaseAndExtent)s.setBaseAndExtent(en,eo,sn,so);else{r.setStart(sn,so);r.setEnd(en,eo);s.removeAllRanges();s.addRange(r);}}catch{/* the caret stays where it is */}
      }}
     });
     return el;
    }
 
    // ---------- the unsaved words, kept on this device: his only, one key for each open tab ----------
-   // Each tab writes only its own key: ar-v3-write:<binding>, or ar-v3-write:<binding>:<n> when another tab holds that one,
-   // held by a Web Lock for as long as the tab is open, so two tabs on one piece never write over each other's words. The
-   // record names the tab (kept for the tab's life in sessionStorage, so a reload of the same tab finds its own words and
-   // puts them back as before). Words under a key whose lock is free, written by another tab, were left by a tab that has
-   // closed: they are offered once, in place ("Put them back", "Leave them out"), while that key stays held by this page
-   // until he chooses. Where the browser has no Web Locks there is one key for each piece, as before.
-   const LOCKS=root.navigator?.locks,held=new Map();let tabKey=null;
-   const TAB=(()=>{try{let t=root.sessionStorage.getItem('ar-v3-write-tab');if(!t){t=uuid();root.sessionStorage.setItem('ar-v3-write-tab',t);}return t;}catch{return uuid();}})();
+   // The current tab's copy survives a same-tab reload even if its usual device slot is being offered elsewhere.
+   // A Web Lock protects each device slot for recovery by another tab. Browsers without Web Locks still use separate
+   // device slots, but cannot safely offer the working words of another tab as closed.
+   const LOCKS=root.navigator?.locks,held=new Map();let tabKey=null,privateSlot=false,lastStoredAt=0,legacySource=null,legacyCandidate=null;
+   const TAB=writingTab(uuid);
    const BASE=()=>'ar-v3-write:'+st.bindingId,KEY=()=>tabKey||BASE();
+   const POINTER=()=>BASE()+':device-slot';
+   const priorFallback=()=>{
+    try{
+     const key=root.sessionStorage.getItem(POINTER());
+     return key&&key!==BASE()&&slotKey(key)?key:null;
+    }catch{return null;}
+   };
+   const privateKey=(id=TAB)=>BASE()+':'+BigInt('0x'+id.replace(/-/g,'')).toString(10);
    const slotKey=k=>k===BASE()||k.startsWith(BASE()+':')&&/^\d+$/.test(k.slice(BASE().length+1));
-   const hold=name=>!LOCKS?Promise.resolve(true):new Promise(res=>{LOCKS.request('ar-v3-write-lock:'+name,{ifAvailable:true},lock=>{res(!!lock);return lock?new Promise(r=>held.set(name,r)):null;}).catch(()=>res(false));});
+   const hold=name=>new Promise(res=>{LOCKS.request('ar-v3-write-lock:'+name,{ifAvailable:true},lock=>{res(!!lock);return lock?new Promise(r=>held.set(name,r)):null;}).catch(()=>res(false));});
    const letGo=name=>{const r=held.get(name);held.delete(name);r?.();};
-   const foreign=rec=>!!(LOCKS&&rec&&rec.tab&&rec.tab!==TAB);
-   /** This page's own key: the first free one whose words, if any, are this tab's (or from before there was one key per tab). */
+   const foreign=rec=>!!(rec?.tab&&rec.tab!==TAB);
+   function slots(){
+    const keys=[];try{for(let i=0;i<root.localStorage.length;i++){const k=root.localStorage.key(i);if(k&&slotKey(k))keys.push(k);}}catch{/* storage is unavailable */}
+    return keys;
+   }
    async function claim(){
     if(!st.human||tabKey)return;
-    for(let n=0;n<64&&!tabKey;n++){const k=n?BASE()+':'+n:BASE();if(!await hold(k))continue;if(foreign(unstash(k)))continue;/* held: another tab's words, offered below */tabKey=k;}
-    tabKey||=BASE();
+    if(LOCKS){
+     // Claim this tab's earlier slot before looking for an empty one, and never reserve someone else's slot during this scan.
+     const own=ownSlots().map(item=>item.key);
+     const candidates=[...new Set([...own,...Array.from({length:64},(_,n)=>n?BASE()+':'+n:BASE())])];
+     for(const k of candidates){
+      if(foreign(unstash(k))||!await hold(k))continue;
+      if(foreign(unstash(k))){letGo(k);continue;}
+      tabKey=k;return;
+     }
+    }
+    privateSlot=true;
+    if(!LOCKS){
+     tabKey=fallbackSlots.get(BASE());
+     if(!tabKey){tabKey=privateKey(uuid());fallbackSlots.set(BASE(),tabKey);}
+     await readLegacyCandidate();
+     return;
+    }
+    tabKey=privateKey();
+    if(!await hold(tabKey)){
+     tabKey=privateKey(uuid());
+     await hold(tabKey);
+    }
    }
    /** Words a closed tab left under its own key, now held by this page: {key, saved}, or null. */
    async function closedTab(){
     if(!st.human||!LOCKS)return null;
-    let keys=[];try{for(let i=0;i<root.localStorage.length;i++){const k=root.localStorage.key(i);if(k&&k!==tabKey&&slotKey(k))keys.push(k);}}catch{return null;}
-    for(const k of keys.sort()){if(!held.has(k)&&!await hold(k))continue;const saved=unstash(k);if(saved)return {key:k,saved};letGo(k);}
+    for(const k of slots().sort()){
+     if(k===tabKey||(!held.has(k)&&!await hold(k)))continue;
+     const saved=unstash(k);if(saved&&!saved.privateCopy)return {key:k,saved};letGo(k);
+    }
     return null;
    }
    /** Once a closed tab's words are on this page's own key, or set aside, or none of them is unsaved, their old key goes. */
@@ -175,21 +331,90 @@
    /** Everything unsaved goes to the device under his key, with the saves whose answer has not come back (the operation
        and what it carried), so a reload in the middle of a save can tell his own committed save from a newer version. */
    function stash(){
-    if(!st.human)return;// an assistant's page never keeps or restores words as if they were his
+    if(closingDocument||!st.human||clk.retired||!tabKey)return;
+    const at=lastStoredAt=Math.max(Date.now(),lastStoredAt+1);
+    const migration=legacySource?.hash?{legacyHash:legacySource.hash}:{};
+    const record=dirty()?JSON.stringify({v:2,at,tab:TAB,orderedRecovery:true,...migration,...(!LOCKS?{privateCopy:true}:{}),draft:st.base?.expected?.workflow?.draft||'',
+     edits:[...st.edits].map(([k,v])=>[k,v.text,v.orig]),times:[...st.edits].filter(([,v])=>v.at).map(([k,v])=>[k,v.at]),added:st.added.filter(a=>String(a.text).trim()).map(a=>({id:a.id,afterId:a.afterId,text:a.text})),
+     sent:st.sent,base:[...st.baseWords]}):null;
+    const clear=record?null:JSON.stringify({v:2,at,tab:TAB,clean:true,...migration,deviceKey:tabKey,edits:[],added:[]});
+    let tabCopy=false,deviceCopy=false;
     try{
-     if(!dirty()){root.localStorage.removeItem(KEY());return;}
-     root.localStorage.setItem(KEY(),JSON.stringify({v:2,at:Date.now(),tab:TAB,draft:st.base?.expected?.workflow?.draft||'',
-      edits:[...st.edits].map(([k,v])=>[k,v.text,v.orig]),times:[...st.edits].filter(([,v])=>v.at).map(([k,v])=>[k,v.at]),added:st.added.filter(a=>String(a.text).trim()).map(a=>({id:a.id,afterId:a.afterId,text:a.text})),
-      sent:st.sent,base:[...st.baseWords]}));
-    }catch{/* private window or blocked storage: the words are still on the page */}
+     if(record)root.localStorage.setItem(tabKey,record);
+     else root.localStorage.removeItem(tabKey);
+     deviceCopy=true;
+    }catch{/* the tab copy may still succeed */}
+    if(deviceCopy&&legacySource!==null)try{
+     if(root.localStorage.getItem(BASE())===legacySource.raw)root.localStorage.removeItem(BASE());
+     legacySource=null;
+    }catch{/* keep the original until its exact device copy can replace it */}
+    if(!LOCKS&&deviceCopy){
+     const previous=priorFallback();
+     try{
+      root.sessionStorage.setItem(POINTER(),tabKey);
+      // A browser reload may retire the prior copy. A duplicated live page still owns its copy.
+      if(previous&&previous!==tabKey){
+       const prior=unstash(previous);
+       if(prior?.retired&&prior.tab===TAB)root.localStorage.removeItem(previous);
+      }
+     }catch{/* keep the previous copy if the pointer couldn't be updated */}
+    }
+    try{
+     if(record)root.sessionStorage.setItem(BASE(),record);
+     else if(privateSlot||!deviceCopy)root.sessionStorage.setItem(BASE(),clear);
+     else root.sessionStorage.removeItem(BASE());
+     tabCopy=true;
+    }catch{
+     if(!record&&deviceCopy)try{root.sessionStorage.removeItem(BASE());tabCopy=true;}catch{/* use the open document */}
+    }
+    st.recovery=record&&!deviceCopy?(tabCopy?'tab':'unavailable'):null;
+    if(st.recovery==='unavailable'||(!record&&!tabCopy))openDrafts.set(BASE(),record||clear);
+    else openDrafts.delete(BASE());
    }
-   function unstash(key=KEY()){
-    if(!st.human)return null;
+   function stored(raw){
     try{
-     const s=JSON.parse(root.localStorage.getItem(key)||'null');
+     const s=JSON.parse(raw||'null');
      if(!s||(s.v!==1&&s.v!==2)||!Array.isArray(s.edits)||!Array.isArray(s.added))return null;
      if(!Array.isArray(s.sent))s.sent=[];return s;
     }catch{return null;}
+   }
+   async function readLegacyCandidate(){
+    let raw;
+    try{raw=root.localStorage.getItem(BASE());}catch{return;}
+    const record=stored(raw);
+    if(!record||record.tab)return;
+    let hash=null;
+    try{
+     const digest=await root.crypto.subtle.digest('SHA-256',new TextEncoder().encode(raw));
+     hash=Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('');
+    }catch{/* can still migrate this exact copy within the open document */}
+    legacyCandidate={raw,record,hash};
+   }
+   function ownSlots(){
+    return slots().map(key=>({key,record:unstash(key)})).filter(({record})=>record?.tab===TAB&&!record.privateCopy)
+     .sort((a,b)=>(b.record.at||0)-(a.record.at||0));
+   }
+   function unstash(key){
+    if(!st.human)return null;
+    if(key===undefined){
+     const raw=tabDraft(BASE());
+     const tab=stored(raw),previous=priorFallback(),prior=previous&&unstash(previous);
+     const device=unstash(KEY())||(prior?.tab===TAB?prior:ownSlots()[0]?.record);
+     // Earlier empty markers had no date. Only a newer-format device copy can outrank one.
+     if(raw===''&&!device?.orderedRecovery)return null;
+     // Either store can be full or inaccessible. Compare this tab's two copies, including deliberate reverts.
+     let latest=tab&&(!device||(tab.at||0)>=(device.at||0))?tab:device;
+     if(legacyCandidate&&(!latest||legacyCandidate.hash&&latest.legacyHash===legacyCandidate.hash))try{
+      // Keep the unattributed copy until its exact replacement can be written to the device.
+      if(root.localStorage.getItem(BASE())===legacyCandidate.raw){
+       latest??=legacyCandidate.record;
+       legacySource=legacyCandidate;
+      }
+     }catch{/* the shared copy is not available */}
+     if(latest)lastStoredAt=Math.max(lastStoredAt,Number(latest.at)||0);
+     return latest?.clean?null:latest||null;
+    }
+    try{return stored(root.localStorage.getItem(key));}catch{return null;}
    }
 
    // ---------- the order on the page: his passages, with new paragraphs after the one they follow ----------
@@ -220,13 +445,15 @@
     const cls=r.kind==='heading'?' wr-h':r.kind==='blockquote'?' wr-q':'';
     if(st.plain)return `<div class="wr-row" data-row="${esc(r.id)}"><div class="wr-main"><textarea class="wr-ed${cls}" rows="1" data-ed="${esc(r.id)}" aria-label="${esc(label)}" spellcheck="true"${st.human?'':' readonly'}${r.fresh&&!r.text?' placeholder="Write here"':''}>${esc(r.text)}</textarea><div class="wr-drafts"></div></div><aside class="wr-margin"></aside></div>`;
     const tag=r.kind==='heading'?'h2':'p';
-    return `<div class="wr-row" data-row="${esc(r.id)}"><div class="wr-main"><${tag} class="wr-ed${cls}" data-ed="${esc(r.id)}" role="textbox" aria-multiline="false" aria-label="${esc(label)}" spellcheck="true" tabindex="0" contenteditable="${st.human?'plaintext-only':'false'}"${st.human?'':' aria-readonly="true"'}${r.fresh?' data-placeholder="Write here"':''}${r.text?'':' data-empty=""'}>${quoteHTML(r)}</${tag}><div class="wr-drafts"></div></div><aside class="wr-margin"></aside></div>`;
+    return `<div class="wr-row" data-row="${esc(r.id)}"><div class="wr-main"><${tag} class="wr-ed${cls}" data-ed="${esc(r.id)}" role="textbox" aria-multiline="${r.kind==='paragraph'}" aria-label="${esc(label)}" spellcheck="true" tabindex="0" contenteditable="${st.human?'plaintext-only':'false'}"${st.human?'':' aria-readonly="true"'}${r.fresh?' data-placeholder="Write here"':''}${r.text?'':' data-empty=""'}>${quoteHTML(r)}${r.text.endsWith('\n')?'<br>':''}</${tag}><div class="wr-drafts"></div></div><aside class="wr-margin"></aside></div>`;
    }
    function paintText(){
     const box=$('[data-wr-text]');if(!box)return;
+    if(st.quote&&st.quote.revision!==JSON.stringify(st.base?.expected))staleQuote();
     // Never rebuilt under a word he is still composing (an accent, a phone's suggestion): it is drawn when he finishes it.
     if(st.composing&&doc.activeElement?.dataset?.ed&&box.contains(doc.activeElement)){st.paintWanted=true;return;}
-    const keep=doc.activeElement?.dataset?.ed?{id:doc.activeElement.dataset.ed,a:doc.activeElement.selectionStart,b:doc.activeElement.selectionEnd}:null;
+    const active=doc.activeElement;
+    const keep=active?.dataset?.ed?{id:active.dataset.ed,a:active.selectionStart,b:active.selectionEnd,direction:selectionDirection(active)}:null;
     ensureTail();let n=0;const all=order();W.lookQuotes?.(all);
     box.innerHTML=all.map(r=>rowHTML(r,r.kind==='heading'?0:++n)).join('');
     // New paragraphs a closed tab kept, in place after the paragraph they followed, until he decides.
@@ -234,7 +461,7 @@
     box.querySelectorAll('[data-ed]').forEach(editable);
     box.querySelectorAll('textarea').forEach(fit);
     paintNotes();paintKept();paintConflict();W.hearQuotes?.();void loadQuoteLinks();
-    if(keep){const t=box.querySelector(`[data-ed="${CSS.escape(keep.id)}"]`);if(t){t.focus({preventScroll:true});try{t.setSelectionRange(keep.a,keep.b);}catch{}}}
+    if(keep){const t=box.querySelector(`[data-ed="${CSS.escape(keep.id)}"]`);if(t){t.focus({preventScroll:true});try{t.setSelectionRange(keep.a,keep.b,keep.direction);}catch{}}}
    }
    function fit(t){if(t.tagName!=='TEXTAREA')return;t.style.height='auto';t.style.height=(t.scrollHeight+1)+'px';}
 
@@ -246,6 +473,8 @@
     if(st.none)return {text:''};
     if(!st.human)return {text:'Read only',short:'Read only'};
     if(st.making)return {text:'Starting the Article',short:'Starting',mark:'spin'};
+    if(st.recovery==='unavailable'&&dirty()&&!st.conflict&&!st.stopped&&!st.saving)
+     return {text:'No recovery copy. Keep this tab open.',short:'Keep tab open',mark:'warn',tone:'bad',retry:!!st.fail};
     if(st.fail&&st.saving)return {text:'Trying to save',short:'Trying',mark:'spin',tone:'bad',retry:'busy'};
     if(st.fail&&!st.stopped&&!st.conflict)return {text:tried.length>1?'Still not saved, tried '+clock(tried.at(-1)):since?'Not saved since '+clock(since):'Not saved yet, the app is not answering',short:'Not saved',mark:'cloud',tone:'bad',retry:true};
     if(st.problem)return {text:st.problem,short:'Not saved',mark:'cloud',tone:'bad'};
@@ -276,17 +505,44 @@
    /** A save that did not reach the app: what Try again does, what is safe meanwhile, and Copy all my words. */
    function paintFail(){
     const box=$('[data-wr-fail]');if(!box)return;
-    const f=st.human&&st.fail&&!st.stopped&&!st.conflict?st.fail:null;box.hidden=!f;if(!f){box.innerHTML='';box._wrHtml='';return;}
-    const trying=st.saving,tried=f.tries.map(clock),list=tried.length>1?tried.slice(0,-1).join(', ')+' and '+tried.at(-1):tried[0];
-    // Rebuilt only when what it says changes, never because a save started: pressing Copy all my words while a paragraph
-    // has the caret starts a save (leaving the paragraph saves it), and a button rebuilt under the pointer loses the click.
-    const html=`<div class="wr-item wr-on"><div class="wr-hd"><h2>${esc(f.tries.length>1?'Still not saved':f.since?'Your changes since '+clock(f.since)+' are not saved yet':'Your words are not saved yet')}</h2>${f.tries.length>1?`<p class="wr-by">${esc('Tried at '+list+'. The app has not answered.')}</p>`:''}</div>
-     <p class="wr-says"><b>Try again</b> sends them to the app now.</p>
-     <p class="wr-says"><b>Meanwhile</b> they are kept on this device, so you can keep writing.</p>
-     <p class="wr-says"><b>If it fails again</b>, copy all your words and paste them anywhere safe, such as a note.</p>
-     <div class="wr-acts"><button type="button" class="${CP} wr-b wr-pri" data-wr="retry"></button><button type="button" class="${CB} wr-b" data-wr="copy">${own('copy')}Copy all my words</button></div></div>`;
-    if(box._wrHtml!==html){box.innerHTML=html;box._wrHtml=html;}
-    const retry=box.querySelector('[data-wr="retry"]');if(retry){retry.disabled=!!trying;retry.innerHTML=trying?'<span class="wr-spin"></span>Trying':'Try again';}
+    const f=st.human&&st.fail&&!st.stopped&&!st.conflict?st.fail:null;
+    const recovery=st.human&&dirty()?st.recovery:null;
+    const visible=!!(f||recovery),previous=box._wrHtml||'';
+    if(!visible&&box.hidden&&!previous)return;
+    let html='';
+    if(visible){
+     const tried=f?.tries.map(clock)||[],list=tried.length>1?tried.slice(0,-1).join(', ')+' and '+tried.at(-1):tried[0];
+     const title=tried.length>1?'Still not saved':f?.since?'Your changes since '+clock(f.since)+' are not saved yet':'Your words are not saved yet';
+     const recoveryText=recovery==='unavailable'
+      ?'Keep this tab open. Copy your words before reloading or opening Advanced.'
+      :recovery==='tab'?'Save or copy your words before closing this tab. The recovery copy is only in this tab.'
+      :'Meanwhile they are kept on this device, so you can keep writing.';
+     // Rebuilt only when what it says changes, never because a save started: pressing Copy all my words while a paragraph
+     // has the caret starts a save (leaving the paragraph saves it), and a button rebuilt under the pointer loses the click.
+     html=`<div class="wr-item wr-on"><div class="wr-hd"><h2>${esc(title)}</h2>${tried.length>1?`<p class="wr-by">${esc('Tried at '+list+'. The app has not answered.')}</p>`:''}</div>
+      ${f?'<p class="wr-says"><b>Try again</b> sends them to the app now.</p>':''}
+      <p class="wr-says">${esc(recoveryText)}</p>
+      ${recovery?'':'<p class="wr-says"><b>If it fails again</b>, copy all your words and paste them anywhere safe, such as a note.</p>'}
+      <div class="wr-acts">${f?`<button type="button" class="${CP} wr-b wr-pri" data-wr="retry"></button>`:''}<button type="button" class="${CB} wr-b" data-wr="copy">${own('copy')}Copy all my words</button></div></div>`;
+
+    }
+    const changed=box.hidden===visible||html!==previous;
+    const active=doc.activeElement;
+    const editor=changed&&active?.matches('[data-ed]')&&page.contains(active)?active:null;
+    const top=editor?.getBoundingClientRect().top;
+    if(box.hidden===visible)box.hidden=!visible;
+    if(html!==previous){box.innerHTML=html;box._wrHtml=html;}
+    const retry=box.querySelector('[data-wr="retry"]');
+    if(retry){
+     retry.disabled=!!st.saving;
+     const label=st.saving?'<span class="wr-spin"></span>Trying':'Try again';
+     if(retry.innerHTML!==label)retry.innerHTML=label;
+    }
+    // A delayed save notice above the paper must not move the active writing passage.
+    if(editor?.isConnected&&top>=0&&top<root.innerHeight){
+     const moved=editor.getBoundingClientRect().top-top;
+     if(Math.abs(moved)>1)root.scrollTo({top:root.scrollY+moved,behavior:'instant'});
+    }
    }
    /** Try again, now: the same save, with the same words. */
    function tryAgain(){if(!st.human||st.saving)return;clearTimeout(clk.timer);st.stopped=false;void save({quiet:true});}
@@ -308,7 +564,18 @@
    async function copyAll(){
     const text=allWords(),n=(text.match(/\S+/g)||[]).length;let ok=false;
     try{await root.navigator.clipboard.writeText(text);ok=true;}catch{/* the older way below */}
-    if(!ok){try{const ta=doc.createElement('textarea');ta.value=text;ta.setAttribute('readonly','');ta.style.position='fixed';ta.style.opacity='0';doc.body.appendChild(ta);ta.select();ok=!!doc.execCommand?.('copy');ta.remove();}catch{ok=false;}}
+    if(!ok){
+     const previous=doc.activeElement,field=doc.createElement('textarea');
+     field.value=text;field.readOnly=true;field.style.position='fixed';field.style.opacity='0';
+     try{
+      doc.body.appendChild(field);field.focus({preventScroll:true});field.select();ok=!!doc.execCommand?.('copy');
+     }catch{ok=false;}
+     finally{
+      const restoreFocus=doc.activeElement===field&&previous?.isConnected;
+      field.remove();
+      if(restoreFocus)previous.focus({preventScroll:true});
+     }
+    }
     say(ok?`Copied all ${n} words. Paste them anywhere safe.`:'The words could not be copied here. Select them on the page and copy them by hand.',ok?'good':'bad');
     return ok?text:null;
    }
@@ -338,6 +605,7 @@
    const plural=n=>n===1?'1 paragraph':n+' paragraphs';
    function undoState(){
     if(!st.human)return {why:'This page was opened as '+v2.actorName(v2.actor())+'. Only Adrian writes here.'};
+    if(st.composing)return {why:'Finish typing before taking back a saved change.'};
     if(st.making)return {why:'The Article is being started. Undo is ready in a moment.'};
     if(st.conflict)return {why:'A newer version of this piece is saved. Choose which to keep first.'};
     if(st.saving)return {why:st.fail?'Trying to save your words. Undo is ready when they are saved.':'Saving. Undo is ready when the save is done.'};
@@ -611,12 +879,33 @@
 
    // ---------- words a closed tab left on this device: shown in place, his to put back or leave out ----------
    function headingBefore(rid){let h='';for(const r of st.rows){if(r.id===rid)break;if(r.kind==='heading'&&String(r.words).trim())h=String(r.words).trim();}return h;}
+   async function acknowledgedBase(saved,read,acknowledged){
+    const history=(read.history||[]).filter(entry=>entry.state==='committed');
+    const own=new Set(acknowledged.map(info=>info.operationId));
+    const last=history.at(-1);
+    if(own.has(last?.operationId))return wordsMap(rowsOf(read));
+
+    // Read the exact acknowledged version, since the current draft may contain another writer's later changes.
+    const prior=history.findLast(entry=>own.has(entry.operationId));
+    if(prior?.afterHash)try{
+     const version=await v2.call('study-draft.history-preview',{...scope(),versionOperationId:prior.operationId,position:'after'});
+     if(version.bindingId===st.bindingId&&version.parentStudyId===scope().parentStudyId&&version.versionOperationId===prior.operationId&&
+       version.position==='after'&&version.hash===prior.afterHash&&Array.isArray(version.projection))return wordsMap(rowsOf(version));
+    }catch{/* fall back to the words the acknowledged requests explicitly carried */}
+
+    const base=new Map(Array.isArray(saved.base)?saved.base:[]);
+    for(const info of acknowledged){
+     for(const [rid,text] of [...(info.edits||[]),...(info.added||[])])base.set(rid,text);
+     for(const split of info.splits||[])if(!base.has(split.newId))base.set(split.newId,'');
+    }
+    return base;
+   }
    /** Offers a closed tab's words: only what differs from what is saved now. Nothing differs: the key simply goes. */
    function offerRecovered(key,saved){
     const now=new Map(st.rows.map(r=>[r.id,r])),base=new Map(Array.isArray(saved.base)?saved.base:[]),items=[],added=[];
     const times=new Map(Array.isArray(saved.times)?saved.times:[]);
-    for(const [rid,text,orig] of saved.edits){const r=now.get(rid),t=String(text),at=times.get(rid);if(r&&r.words===t)continue;/* a paragraph that now holds formatting kept as it is: his words are offered as a new one after it */if(r&&!r.safe){if(t.trim())added.push({afterId:rid,text:flat(t)});continue;}if(!r&&!t.trim())continue;items.push({id:rid,kept:t,saved:r?r.words:null,was:base.has(rid)?base.get(rid):String(orig??''),at});}
-    for(const a of saved.added){if(!a||typeof a.text!=='string'||!a.text.trim())continue;const r=now.get(a.id);if(r&&r.words===a.text)continue;added.push({afterId:a.afterId??null,text:flat(a.text)});}
+    for(const [rid,text,orig] of saved.edits){const r=now.get(rid),t=String(text),at=times.get(rid);if(r&&r.words===t)continue;/* a paragraph that now holds formatting kept as it is: his words are offered as a new one after it */if(r&&!r.safe){if(t.trim())added.push({afterId:rid,text:t});continue;}if(!r&&!t.trim())continue;items.push({id:rid,kept:t,saved:r?r.words:null,was:base.has(rid)?base.get(rid):String(orig??''),at});}
+    for(const a of saved.added){if(!a||typeof a.text!=='string'||!a.text.trim())continue;const r=now.get(a.id);if(r&&r.words===a.text)continue;added.push({afterId:a.afterId??null,text:a.text});}
     if(!items.length&&!added.length){forget(key,{always:true});return false;}
     st.recovered={key,at:saved.at||null,items,added,ids:new Set(items.filter(x=>now.has(x.id)).map(x=>x.id)),op:uuid()};
     return true;
@@ -654,11 +943,17 @@
       if(dirty()||st.conflict||st.saving||st.recovered){letGo(d.key);return;}
       const done=new Set((st.base.history||[]).filter(x=>x.state==='committed').map(x=>x.operationId));
       // A save of that tab's that the app holds: its words are settled the way a reload settles them, then the rest is offered.
-      if((d.saved.sent||[]).some(i=>done.has(i?.operationId))){const read=await readDraft().catch(()=>null);if(!read||clk.gone||dirty()){letGo(d.key);return;}
+      if((d.saved.sent||[]).some(i=>done.has(i?.operationId))){
+       const before=st.base,read=await readDraft().catch(()=>null);
+       if(!read||clk.gone||dirty()){letGo(d.key);return;}
+       const acknowledged=d.saved.sent.filter(info=>done.has(info?.operationId));
+       const base=await acknowledgedBase(d.saved,read,acknowledged);
+       if(clk.gone||dirty()||st.conflict||st.saving||st.recovered||!sameRevision(st.base,before)){letGo(d.key);return;}
        for(const i of d.saved.sent)if(i&&typeof i.operationId==='string')st.ops.add(i.operationId);
        const keep=st.edits;st.edits=new Map();for(const [rid,text,orig] of d.saved.edits)st.edits.set(rid,{text:String(text),orig:String(orig??'')});
        const added=st.added;st.added=d.saved.added.filter(a=>a&&typeof a.text==='string').map(a=>({id:a.id,afterId:a.afterId??null,text:a.text}));
-       for(const info of d.saved.sent.filter(i=>done.has(i?.operationId))){noteSave(info);settleSent(read,info);}
+       for(const info of acknowledged){noteSave(info);settleSent(read,info);}
+       d.saved.base=[...base];
        d.saved.edits=[...st.edits].map(([rid,e])=>[rid,e.text,e.orig]);d.saved.added=st.added.filter(a=>String(a.text).trim());d.saved.sent=[];
        st.edits=keep;st.added=added;adopt(read);
       }
@@ -765,7 +1060,7 @@
       }
      }else if(r.words===e.text)st.edits.delete(rid);
      // A paragraph that now holds formatting this page keeps as it is cannot take his words: they follow it as a new one.
-     else if(!r.safe){st.edits.delete(rid);if(String(e.text).trim())st.added.push({id:uuid(),afterId:rid,text:flat(e.text)});}
+     else if(!r.safe){st.edits.delete(rid);if(String(e.text).trim())st.added.push({id:uuid(),afterId:rid,text:e.text});}
      else e.orig=r.words;
     }
     foldAdded();
@@ -773,26 +1068,41 @@
    }
    /** Where a position in the old text lands in the new one, through the one change between them. */
    function carryAt(d,at){return at<=d.from?at:at>=d.to?at+d.insert.length-(d.to-d.from):d.from+d.insert.length;}
+   const waitingSplits=new Set();
    /** A save of his own has been answered, or is found committed after a reload. What it carried is settled; what he typed
        after it was sent is carried onto the paragraphs it made (the difference between the text sent and his text now), so
        nothing typed meanwhile is lost and nothing is saved twice. Returns where his caret belongs in a new paragraph. */
-   function settleSent(read,info){
+   function settleSent(read,info,selection){
     const now=new Map(rowsOf(read).map(r=>[r.id,r])),later=[],caret={};
     const cur=id=>st.edits.has(id)?st.edits.get(id).text:null;
     for(const sp of info.splits||[]){
      // What was written after the whole paragraph now follows its second half, so the empty box stays after the last paragraph.
      for(const a of st.added)if(a.afterId===sp.id)a.afterId=sp.newId;
      const typed=cur(sp.id),c=typed===null?sp.text:typed;st.edits.delete(sp.id);
-     if(c===sp.text)continue;
-     const d=minimalDiff(sp.text,c),m=carryAt(d,sp.at);
-     later.push([sp.id,c.slice(0,m).trimEnd()],[sp.newId,c.slice(m).trimStart()]);
-     caret[sp.newId]=Math.max(0,d.from+d.insert.length-m);
+     const d=c===sp.text?null:minimalDiff(sp.text,c);
+     const m=d?Math.min(c.length,sp.currentAt??carryAt(d,sp.at)):sp.at;
+     const head=c.slice(0,m).trimEnd(),tail=c.slice(m).trimStart();
+     if(d){
+      later.push([sp.id,head],[sp.newId,tail]);
+      caret[sp.newId]={at:Math.max(0,d.from+d.insert.length-(c.length-tail.length))};
+     }
+     if(selection?.id===sp.id&&(selection.at!==sp.at||selection.end!==sp.at)){
+      const staysLeft=selection.at<m&&(selection.end<=m||selection.direction==='backward');
+      const offset=staysLeft?0:c.length-tail.length;
+      const size=staysLeft?head.length:tail.length;
+      caret[sp.newId]={id:staysLeft?sp.id:sp.newId,at:Math.min(size,Math.max(0,selection.at-offset)),
+       end:Math.min(size,Math.max(0,selection.end-offset)),direction:selection.direction};
+     }
     }
     for(const j of info.joins||[]){
      const l=cur(j.leftId),r=cur(j.rightId),cl=l===null?j.leftText:l,cr=r===null?j.rightText:r;st.edits.delete(j.leftId);st.edits.delete(j.rightId);
-     if(cl===j.leftText&&cr===j.rightText)continue;
      const joined=now.get(j.leftId)?.words||'',sep=joined.startsWith(j.leftText)&&joined.endsWith(j.rightText)&&joined.length>=j.leftText.length+j.rightText.length?joined.slice(j.leftText.length,joined.length-j.rightText.length):' ';
-     later.push([j.leftId,cl+sep+cr]);
+     const hasLater=cl!==j.leftText||cr!==j.rightText;
+     if(hasLater)later.push([j.leftId,cl+sep+cr]);
+     if(selection?.id===j.rightId&&selection.end&&(hasLater||joined.endsWith(cr))){
+      const offset=hasLater?cl.length+sep.length:joined.length-cr.length;
+      caret[j.leftId]={at:offset+selection.at,end:offset+selection.end,direction:selection.direction};
+     }
     }
     for(const [rid,text] of info.edits||[]){if(st.edits.get(rid)?.text===text)st.edits.delete(rid);}
     const sentAdd=new Map(info.added||[]);
@@ -817,10 +1127,17 @@
    // ---------- saving ----------
    function say403(error){st.problem=error.message;st.stopped=true;say(error.message,'bad');}
    const settled=async()=>{while(st.saving){try{await st.running;}catch{/* its own caller shows it */}}};
+   // The live composition is still in the pre-save editor. Capture its committed words before settling any split or join.
+   const waitForComposition=()=>new Promise(resolve=>{clk.compositionFinished=resolve;});
+   function releaseComposition(){
+    const resume=clk.compositionFinished;
+    clk.compositionFinished=null;
+    resume?.();
+   }
    /** One save: his unsaved words (and any extra operation such as a join or a split) in one study-draft.save, with the
        revision he read. Resolves true when it was saved. */
    function save(opts={}){
-    if(!st.human)return Promise.resolve(false);
+    if(closingDocument||!st.human||st.composing)return Promise.resolve(false);
     // While the Article is being made nothing is saved (the create needs the draft as it was read); what he types waits in
     // the boxes and is saved the moment the Article exists.
     if(st.making)return Promise.resolve(false);
@@ -838,28 +1155,54 @@
     // What goes in this save, in a plain record kept with his words until the answer is in (a reload cannot lose it).
     const textOf=id=>st.edits.has(id)?st.edits.get(id).text:(st.rows.find(r=>r.id===id)?.words??''),addedById=new Map(st.added.map(a=>[a.id,a]));
     const info={operationId:mine(uuid()),
-     edits:ops.filter(o=>o.kind==='text'||o.kind==='delete').map(o=>[o.id,o.kind==='delete'?'':st.edits.get(o.id)?.text??'']),
+     edits:ops.filter(o=>o.kind==='text'||o.kind==='lineBreakText'||o.kind==='delete').map(o=>[o.id,o.kind==='delete'?'':st.edits.get(o.id)?.text??'']),
      added:ops.filter(o=>o.kind==='insert').map(o=>[o.id,addedById.get(o.id)?.text??o.raw]),
      splits:ops.filter(o=>o.kind==='split').map(o=>({id:o.id,at:o.at,newId:o.newId,text:textOf(o.id)})),
      joins:ops.filter(o=>o.kind==='join').map(o=>({leftId:o.leftId,rightId:o.rightId,leftText:textOf(o.leftId),rightText:textOf(o.rightId)}))};
     const operationId=info.operationId;
     st.sent=[...st.sent,info].slice(-6);st.saving=true;st.problem='';stash();paintSaved();
     let ok=false,retry=false;
+    const placementFocus=focus&&!focus.from?doc.activeElement:null;
     try{
      const result=await v2.call('study-draft.save',{...scope(),operationId,expected:st.base.expected,operations:ops});
+     if(st.composing&&!clk.gone)await waitForComposition();
+     if(clk.retired)return true;
      st.sent=st.sent.filter(x=>x!==info);noteSave(info);
-     const caret=settleSent(result,info);st.savedAt=new Date().toISOString();st.stopped=false;st.fail=null;ok=true;
-     stash();presence();loadProps();
-     const text=undoText||(ops.some(o=>o.kind==='delete')?'Paragraph deleted.':'');
-     if(text&&(result.history||[]).some(h=>h.operationId===operationId&&h.canUndo))v2.ui.undo(text,()=>undoOp(operationId));
-     if(focus)focusEditor(focus.id,caret[focus.id]??focus.at);
+     const active=doc.activeElement,activeId=active?.dataset?.ed;
+     const followFocus=focus&&(focus.from?activeId===focus.from:active===placementFocus);
+     const anchor=focus&&!followFocus&&activeId?{id:activeId,top:active.getBoundingClientRect().top}:null;
+     const selection=followFocus&&focus.from?{id:activeId,at:active.selectionStart,end:active.selectionEnd,direction:selectionDirection(active)}:null;
+     const caret=settleSent(result,info,selection);st.savedAt=new Date().toISOString();st.stopped=false;st.fail=null;ok=true;
+     stash();
+     if(!clk.gone){
+      presence();loadProps();
+      const text=undoText||(ops.some(o=>o.kind==='delete')?'Paragraph deleted.':'');
+      if(text&&(result.history||[]).some(h=>h.operationId===operationId&&h.canUndo)){
+       clk.clearUndoNotice?.();
+       clk.clearUndoNotice=v2.ui.undo(text,()=>{if(!clk.gone)return undoOp(operationId);});
+      }
+      if(followFocus){
+       const target=caret[focus.id]??focus;
+       focusEditor(target.id??focus.id,target.at,target.end,target.direction);
+      }
+      if(anchor){
+       const editor=doc.activeElement;
+       if(editor?.dataset?.ed===anchor.id){
+        const moved=editor.getBoundingClientRect().top-anchor.top;
+        if(Math.abs(moved)>1)root.scrollTo({top:root.scrollY+moved,behavior:'instant'});
+       }
+      }
+     }
     }catch(error){
+     if(st.composing&&!clk.gone)await waitForComposition();
+     if(clk.retired)return false;
      if(error.kind==='stale'||error.kind==='refused'||error.kind==='owner-only')st.sent=st.sent.filter(x=>x!==info);// not committed
      if(error.kind==='stale'||error.kind==='owner-only'||error.kind==='refused'||error.kind==='held')st.fail=null;
      if(error.kind==='stale'){
       // Only a newer revision on the server is a newer version, and a save of his own that this page never heard back from
       // is not newer. Any other refusal is the server's own words.
       let fresh=null;try{fresh=await readDraft();}catch{/* the words stay on this device */}
+      if(clk.retired)return false;
       if(fresh&&!sameRevision(fresh,st.base)){
        if(takeOwn(fresh))retry=true;else noticeNewer(fresh);
       }
@@ -867,7 +1210,7 @@
      }
      else if(error.kind==='owner-only'){say403(error);}
      else{
-      st.problem=error.kind==='held'||error.kind==='refused'?error.message:'Could not save. Your words are kept on this device.';st.stopped=error.kind==='refused'||error.kind==='held';if(!quiet)say(error.message,'bad');
+      st.problem=error.kind==='held'||error.kind==='refused'?error.message:'Could not save to the app.';st.stopped=error.kind==='refused'||error.kind==='held';if(!quiet)say(error.message,'bad');
       // The app did not answer: the bar says since when, Try again stands beside it, and it is tried again by itself.
       if(!st.stopped){st.fail={since:st.fail?.since??st.savedAt,tries:[...(st.fail?.tries||[]),new Date().toISOString()].slice(-6)};schedule(5000);}
      }
@@ -940,53 +1283,147 @@
    function schedule(ms=AUTOSAVE_MS){clearTimeout(clk.timer);if(clk.gone||st.stopped||st.conflict||!st.human)return;clk.timer=setTimeout(()=>{void save({quiet:true});},ms);}
 
    // ---------- typing ----------
-   function onInput(t){
-    if(!st.human)return;
+   const inputRanges=new WeakMap();
+   function rememberInputRange(t,event){
+    const id=t.dataset.ed;
+    if(![...waitingSplits].some(split=>split.id===id)&&!st.sent.some(info=>info.splits?.some(split=>split.id===id)))return;
+    const range=event.getTargetRanges?.()[0];
+    let from=t.selectionStart,to=t.selectionEnd;
+    if(range&&t.contains(range.startContainer)&&t.contains(range.endContainer)){
+     from=offsetOf(t,range.startContainer,range.startOffset);
+     to=offsetOf(t,range.endContainer,range.endOffset);
+    }
+    inputRanges.set(t,{from,to,text:t.value,deleting:event.inputType?.startsWith('delete')});
+   }
+   function actualInputDiff(t,previous,raw,typed){
+    const remembered=inputRanges.get(t);
+    inputRanges.delete(t);
+    if(previous===undefined||previous===raw)return null;
+    // Repeated words can make the smallest diff appear at the wrong occurrence.
+    if(remembered?.text===previous){
+     let {from,to}=remembered;
+     if(from===to&&remembered.deleting&&raw.length<previous.length){
+      from=t.selectionStart;
+      to=from+previous.length-raw.length;
+     }
+     const size=raw.length-previous.length+to-from;
+     const insert=raw.slice(from,from+size);
+     if(from>=0&&to>=from&&to<=previous.length&&size>=0&&raw===previous.slice(0,from)+insert+previous.slice(to))return {from,to,insert};
+    }
+    if(typed){
+     const at=t.selectionStart-typed.length;
+     if(at>=0&&raw===previous.slice(0,at)+typed+previous.slice(at))return {from:at,to:at,insert:typed};
+    }
+    return minimalDiff(previous,raw);
+   }
+   function onInput(t,keepBreak=false,typed=null){
+    if(!st.human||st.composing)return;
     invalidateQuotes();
-    const rid=t.dataset.ed,raw=t.value,value=flat(raw);
-    // A newline that arrived with nothing to say it was one (some phone keyboards): it is Enter at that place, not a space.
-    {const row=st.rows.find(r=>r.id===rid),a=row?null:st.added.find(x=>x.id===rid),prev=row?(st.edits.get(rid)?.text??row.words):a?String(a.text??''):null;
-     const d=prev===null||st.composing?null:minimalDiff(prev,raw);
-     if(d&&d.to===d.from&&/^\r?\n$/.test(d.insert)){t.value=prev;try{t.setSelectionRange(d.from,d.from);}catch{}void enter(t);return;}}
-    // A newline pasted or typed into a paragraph stays in it as a space. Never rewritten while a word is being composed.
-    if(value!==raw&&!st.composing){const at=t.selectionStart,before=flat(raw.slice(0,at)).length;t.value=value;try{t.setSelectionRange(before,before);}catch{}}
+    const rid=t.dataset.ed,raw=t.value;
+    const row=st.rows.find(r=>r.id===rid),added=row?null:st.added.find(a=>a.id===rid);
+    const previous=row?(st.edits.get(rid)?.text??row.words):added?.text;
+    let diff=actualInputDiff(t,previous,raw,typed);
+    let value=raw;
+    if(diff&&!keepBreak){
+     // A bare newline from a software keyboard is Enter. Pasted line breaks are flattened only in the inserted text.
+     if(diff.to===diff.from&&/^\r?\n$/.test(diff.insert)){
+      t.value=previous;t.setSelectionRange(diff.from,diff.from);void enter(t);return;
+     }
+     const insert=flat(diff.insert);
+     if(insert!==diff.insert){
+      value=previous.slice(0,diff.from)+insert+previous.slice(diff.to);
+      const at=t.selectionStart;
+      const caret=at<=diff.from?at:diff.from+flat(diff.insert.slice(0,at-diff.from)).length+Math.max(0,at-diff.from-diff.insert.length);
+      t.value=value;t.setSelectionRange(caret,caret);
+      diff={...diff,insert};
+     }
+    }
     if(t.tagName!=='TEXTAREA')t.toggleAttribute('data-empty',!value);
     fit(t);paintKept();
-    const row=st.rows.find(r=>r.id===rid);
+    if(diff&&value!==previous){
+     // Carry the boundary through each edit. A single final diff can span both resulting paragraphs.
+     for(const split of waitingSplits)if(split.id===rid){
+      split.at=carryAt(diff,split.at);
+      split.text=value;
+     }
+     for(const info of st.sent){
+      const split=info.splits?.find(item=>item.id===rid);
+      if(split)split.currentAt=carryAt(diff,split.currentAt??split.at);
+     }
+    }
     if(row){if(value===row.words)st.edits.delete(rid);else st.edits.set(rid,{text:value,orig:st.edits.get(rid)?.orig??row.words});}
-    else{const a=st.added.find(x=>x.id===rid);if(a)a.text=value;}
+    else if(added)added.text=value;
     if(st.back?.ids.has(rid))endBack();
     {const e=st.edits.get(rid);if(e)e.at=Date.now();}
-    st.problem='';st.stopped=false;paintSaved();stash();presence();schedule();
+    st.problem='';st.stopped=false;stash();paintSaved();presence();schedule();
    }
-   function focusEditor(rid,at){
-    const t=page.querySelector(`[data-ed="${CSS.escape(rid)}"]`);if(!t)return;t.focus();try{t.setSelectionRange(at,at);}catch{}
+   function focusEditor(rid,at,end=at,direction){
+    const t=page.querySelector(`[data-ed="${CSS.escape(rid)}"]`);if(!t)return;t.focus();try{t.setSelectionRange(at,end,direction);}catch{}
     t.scrollIntoView?.({block:'nearest'});
+   }
+   function lineBreak(t){
+    if(st.making)return;
+    const row=st.rows.find(r=>r.id===t.dataset.ed);
+    if(row&&row.kind!=='paragraph'){void enter(t);return;}
+    const text=t.value;
+    let from=t.selectionStart,to=t.selectionEnd;
+    // At an ordinary word boundary the space becomes the line separator.
+    if(from===to){
+     if(text[to]===' '&&text[to+1]!==' ')to++;
+     else if(text[from-1]===' '&&text[from-2]!==' ')from--;
+    }
+    const left=text.slice(0,from),right=text.slice(to);
+    if(!left.trim()||pendingLine(left)||right.startsWith('\n'))return;
+    const next=left+'\n'+right;
+    // Let the browser record the break as a native editing action so immediate Undo and Redo can include it.
+    t.setSelectionRange(from,to);
+    st.insertingLine=true;
+    try{doc.execCommand?.('insertLineBreak');}catch{/* use the existing exact text representation below */}
+    finally{st.insertingLine=false;}
+    if(t.value!==next){
+     t.value=next;
+     t.setSelectionRange(from+1,from+1);
+    }
+    onInput(t,true);
    }
    async function enter(t){
     if(st.making)return;// while the Article is being made Enter does nothing: not queued, not run later, the caret stays
-    const rid=t.dataset.ed,at=t.selectionStart,atEnd=at>=t.value.length&&t.selectionEnd>=t.value.length;
+    const rid=t.dataset.ed,at=t.selectionStart,end=t.selectionEnd;
+    if(end>at){
+     t.value=t.value.slice(0,at)+t.value.slice(end);
+     t.setSelectionRange(at,at);
+     onInput(t,true);
+    }
+    const atEnd=at>=t.value.length;
     const a=st.added.find(x=>x.id===rid);
     if(atEnd){
+     if(pendingLine(t.value)){t.value=t.value.replace(/\n[^\S\n]*$/,'');onInput(t,true);}
      const nextAdded=st.added.find(x=>x.afterId===rid);
      if(!t.value.trim())return;// a paragraph that is empty is not followed by another
      if(nextAdded&&!String(nextAdded.text).trim()){focusEditor(nextAdded.id,0);return;}
      const fresh={id:uuid(),afterId:rid,text:''};
      st.added.splice(a?st.added.indexOf(a)+1:st.added.length,0,fresh);paintText();focusEditor(fresh.id,0);return;
     }
+    if(at===0)return;// a split cannot leave an empty first paragraph
     if(a){const head=t.value.slice(0,at),tail=t.value.slice(at);a.text=head;const fresh={id:uuid(),afterId:rid,text:tail};st.added.splice(st.added.indexOf(a)+1,0,fresh);paintText();stash();focusEditor(fresh.id,0);return;}
     // In the middle of a saved paragraph: his words and the split go in one save, so nothing typed in between can be lost.
     // A save may be running: the split waits for it. The place he pressed Enter is carried through whatever he typed while
     // it waited (what he typed at that place goes after the break, into the new paragraph), and the caret goes after it.
-    const pressed=t.value;
+    const pressed=t.value,pending={id:rid,at,text:pressed};
+    waitingSplits.add(pending);
     clearTimeout(clk.timer);await settled();
+    waitingSplits.delete(pending);
+    if(clk.gone)return;
     const row=st.rows.find(r=>r.id===rid);if(!row||!row.safe)return;
     const text=st.edits.get(rid)?.text??row.words,newId=uuid();
-    let cut=Math.min(at,text.length);
-    if(text!==pressed){const d=minimalDiff(pressed,text);if(d)cut=Math.min(carryAt(d,at),text.length);}
+    let cut=text===pressed?at:Math.min(pending.at,text.length);
+    if(text!==pressed&&text!==pending.text){
+     const change=minimalDiff(pending.text,text);
+     if(change)cut=Math.min(carryAt(change,pending.at),text.length);
+    }
     const now=page.querySelector(`[data-ed="${CSS.escape(rid)}"]`);let after=0;
     if(now&&doc.activeElement===now){const p=now.selectionStart;if(p>cut)after=p-cut;}
-    await save({hold:null,extra:[{kind:'split',id:rid,at:cut,newId}],undoText:'Split a paragraph.',focus:{id:newId,at:after}});
+    await save({hold:null,extra:[{kind:'split',id:rid,at:cut,newId}],undoText:'Split a paragraph.',focus:{from:rid,id:newId,at:after}});
    }
    /** Backspace at the start of a paragraph joins it to the one before. A paragraph that was never saved is joined on the
        page; a saved one is saved first and joined in the same save. A paragraph he emptied is deleted. */
@@ -1004,25 +1441,30 @@
      removeAdded(curAdded);paintText();stash();presence();schedule();focusEditor(prev.id,at);return;
     }
     await settled();
-    if(prevAdded){if(!await save({hold:null})||st.conflict||st.problem)return;await settled();}
+    if(clk.gone)return;
+    if(prevAdded){
+     if(!await save({hold:null})||st.conflict||st.problem)return;
+     await settled();
+     if(clk.gone)return;
+    }
     const left=st.rows.find(x=>x.id===prev.id),right=st.rows.find(x=>x.id===rid);if(!left||!right||!left.safe||!right.safe)return;
     const at=(st.edits.get(left.id)?.text??left.words).length,rightText=st.edits.get(rid)?.text??right.words;
     if(!String(rightText).trim()){
      if(!st.edits.has(rid))st.edits.set(rid,{text:'',orig:right.words});else st.edits.get(rid).text='';
-     await save({hold:null,focus:{id:left.id,at}});return;
+     await save({hold:null,focus:{from:rid,id:left.id,at}});return;
     }
-    await save({hold:null,extra:[{kind:'join',leftId:left.id,rightId:rid}],undoText:'Joined two paragraphs.',focus:{id:left.id,at}});
+    await save({hold:null,extra:[{kind:'join',leftId:left.id,rightId:rid}],undoText:'Joined two paragraphs.',focus:{from:rid,id:left.id,at}});
    }
 
    // ---------- keeping up with other hands ----------
    async function refresh(){
     if(clk.gone||!st.bindingId)return;
-    if(st.saving){st.refreshWanted=true;return;}// shown as soon as the save is over
+    if(clk.opening||st.saving||st.composing){st.refreshWanted=true;return;}// shown when opening, saving or typing finishes
     const seq=st.saveSeq;let fresh;try{fresh=await readDraft();}catch{return;}
     if(ctx.signal.aborted||clk.gone)return;
     // A save began or ended while this was being read: the answer may be older than what he has saved, and is not to be
     // taken for a newer version or put on the page. Read again once the save is over.
-    if(st.saving){st.refreshWanted=true;return;}
+    if(st.saving||st.composing){st.refreshWanted=true;return;}
     if(st.saveSeq!==seq){void refresh();return;}
     if(!sameRevision(fresh,st.base)){
      if(takeOwn(fresh)){if(dirty())schedule(300);}
@@ -1036,7 +1478,7 @@
     clearTimeout(clk.propTimer);clk.propTimer=setTimeout(refresh,250);
    }
 
-  return {claim,closedTab,forget,letAllGo,TAB,foreign,setAside,sendAsides,loadAsides,deviceAsides,classify,keepVersion,useEarlier,offerRecovered,decideRecovered,offerNext,sideHTML,sideAct,pairHTML,recHTML,marked,countLine,
-   quoteHTML,invalidateQuotes,loadQuoteLinks,openQuote,textOf,offsetOf,pointAt,editable,status,paintFail,tryAgain,allWords,copyAll,loadKept,paintKept,undoLast,undoState,noteSave,paintAsk,noAsk,yesAsk,putBack,loadBack,endBack,takeBack,undoOp:takeBack,KEY,stash,unstash,ensureTail,order,removeAdded,rowHTML,paintText,fit,paintSaved,paintConflict,noticeNewer,useSaved,keepMine,wordsMap,foldAdded,adopt,carryAt,settleSent,takeOwn,say403,settled,save,run,startArticle,schedule,onInput,focusEditor,enter,join,refresh,onChange};
+  return {claim,closedTab,forget,letAllGo,TAB,foreign,acknowledgedBase,setAside,sendAsides,loadAsides,deviceAsides,classify,keepVersion,useEarlier,offerRecovered,decideRecovered,offerNext,sideHTML,sideAct,pairHTML,recHTML,marked,countLine,
+   quoteHTML,invalidateQuotes,loadQuoteLinks,closeQuote,textOf,offsetOf,pointAt,editable,selectionDirection,status,paintFail,tryAgain,allWords,copyAll,loadKept,paintKept,undoLast,undoState,noteSave,paintAsk,noAsk,yesAsk,putBack,loadBack,endBack,takeBack,undoOp:takeBack,KEY,stash,unstash,ensureTail,order,removeAdded,rowHTML,paintText,fit,paintSaved,paintConflict,noticeNewer,useSaved,keepMine,wordsMap,foldAdded,adopt,carryAt,settleSent,takeOwn,say403,settled,releaseComposition,save,run,startArticle,schedule,rememberInputRange,onInput,focusEditor,lineBreak,enter,join,refresh,onChange};
  };
 })(window.v2);

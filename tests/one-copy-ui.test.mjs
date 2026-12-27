@@ -13,6 +13,42 @@ test('identity-only historical restore exposes a working saved Undo control',asy
 
 test('opening same clean owner adopts external revision without recapturing old DOM over it',async t=>{const o=await owner(t),f=await fixture(o);f.type('Before outside revision.');await f.w.studyDraft.flush();let d=await o.service.read({bindingId:o.bindingId,parentStudyId:o.parentStudyId});const row=d.projection.find(r=>r.words);d=await o.service.save({bindingId:o.bindingId,parentStudyId:o.parentStudyId,operationId:randomUUID(),expected:d.expected,operations:[{kind:'text',id:row.id,from:0,to:row.words.length,insert:'Newer outside revision retained.',seenBlockHash:row.blockHash}]});const count=d.history.length;await f.w.studyDraft.openBinding({bindingId:o.bindingId,parentStudyId:o.parentStudyId});await f.w.studyDraft.flush();assert.equal(f.w.document.getElementById('manuscript').textContent,'Newer outside revision retained.');const after=await o.service.read({bindingId:o.bindingId,parentStudyId:o.parentStudyId});assert.equal(after.raw,d.raw);assert.equal(after.history.length,count);f.dom.window.close();});
 
-test('History initial preview skips preparation without inverse and errors remain visible outside removed toolbar',async t=>{const o=await owner(t),f=await fixture(o);f.type('First durable version.');await f.w.studyDraft.flush();await f.w.studyDraft.history();const button=f.w.document.querySelector('[data-draft-action^="preview-before:"]');assert.ok(button);button.click();await tick();assert.match(f.w.document.querySelector('.draft-inspect section').textContent,/Compare versions/);const bad=f.w.document.querySelector('[data-draft-action^="preview:"]');bad.dataset.draftAction='preview:'+randomUUID();bad.click();await tick();const error=f.w.document.querySelector('[data-draft-error]');assert.equal(error.hidden,false);assert.ok(error.textContent.length>0);f.dom.window.close();});
+test('History keeps an unavailable-version alert in the panel and can retry without editing',async t=>{
+ const o=await owner(t),f=await fixture(o),{document}=f.w;
+ t.after(()=>f.dom.window.close());
+ f.type('First durable version.');
+ await f.w.studyDraft.flush();
+ await f.w.studyDraft.history();
+ const clickAndWait=async(button,selector)=>{
+  const updated=new Promise((resolve,reject)=>{
+   const panel=document.querySelector('[data-draft-history]');
+   const observer=new f.w.MutationObserver(()=>{
+    const result=panel.querySelector(selector);
+    if(result){clearTimeout(timeout);observer.disconnect();resolve(result);}
+   });
+   const timeout=setTimeout(()=>{observer.disconnect();reject(Error('History did not show '+selector));},3000);
+   observer.observe(panel,{childList:true,subtree:true});
+  });
+  button.click();
+  return updated;
+ };
+ const initial=document.querySelector('[data-draft-action^="preview-before:"]');
+ const comparison=await clickAndWait(initial,'.draft-version-comparison');
+ assert.match(comparison.textContent,/Compare versions/);
+ const before=await o.service.read({bindingId:o.bindingId,parentStudyId:o.parentStudyId});
+ const unavailable=document.querySelector('[data-draft-action^="preview:"]');
+ const validAction=unavailable.dataset.draftAction;
+ unavailable.dataset.draftAction='preview:'+randomUUID();
+ const alert=await clickAndWait(unavailable,'[data-draft-history-error]');
+ assert.equal(alert.hidden,false);
+ assert.equal(alert.getAttribute('role'),'alert');
+ assert.match(alert.textContent,/unavailable|not found|does not exist/i);
+ assert.equal(document.querySelector('[data-draft-action="restore-version"]'),null);
+ assert.equal(document.querySelector('#manuscript').textContent,'First durable version.');
+ assert.equal((await o.service.read({bindingId:o.bindingId,parentStudyId:o.parentStudyId})).raw,before.raw);
+ unavailable.dataset.draftAction=validAction;
+ await clickAndWait(unavailable,'.draft-version-comparison');
+ assert.equal(document.querySelector('[data-draft-history-error]'),null);
+});
 
 test('ordinary startup save before owner loads cannot authorize importing browser fixture words',async t=>{const o=await owner(t),f=await fixture(o,{delay:true});f.p.blocks=[{id:'seed',tag:'p',html:'Earlier bootstrap words.'}];f.w.save();assert.equal(JSON.parse(f.saved()).projects[o.parentStudyId].browser.autoTyped,false);f.release();await tick();await f.w.studyDraft.flush();const d=await o.service.read({bindingId:o.bindingId,parentStudyId:o.parentStudyId});assert.doesNotMatch(d.raw,/Earlier bootstrap words/);assert.ok(f.w.document.querySelector('[data-draft-action="bring-earlier"]'));f.dom.window.close();});
