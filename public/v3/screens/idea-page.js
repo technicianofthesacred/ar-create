@@ -61,10 +61,31 @@
 
   // ---------- what he wrote and said here ----------
   const saidIn=h=>h.job?S.words.get(h.job.id)?.text:undefined;
+  /** A Library file written with headings and bold reads as it was meant to; his own notes and what was said stay as they are.
+      Only how it looks: the words on the page are the words in the file. */
+  const MARKED=/^#{1,6}\s|\*\*[^*\n]+\*\*/m,RULE=/^\s*(?:-{3,}|\*{3,}|_{3,})\s*$/,ROW=/^\s*\|.*\|\s*$/,DASHES=/^[\s|:-]+$/;
+  function formatted(text){
+   const reader=root.studyReadableMarkdown,out=[];let kind='',part=[];
+   const cells=l=>l.trim().slice(1,-1).split(/(?<!\\)\|/).map(c=>reader.inline(c.trim().replace(/\\\|/g,'|')));
+   const end=()=>{
+    if(kind==='row'){const [top,...rest]=part.filter(l=>!DASHES.test(l)).map(cells);if(top)out.push(`<div class="m3-table" tabindex="0" role="region" aria-label="Table"><table><thead><tr>${top.map(c=>`<th scope="col">${c}</th>`).join('')}</tr></thead><tbody>${rest.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`);}
+    // The page and this part of it have the headings above these.
+    else if(part.length)out.push(reader.render(part.join('\n')).replace(/<(\/?)h([1-3])>/g,(_,close,n)=>`<${close}h${n==='3'?4:3}>`));
+    part=[];};
+   const fenced=/^\s*```/m.test(text);
+   for(const line of text.replace(/\r\n?/g,'\n').replace(/\[\[(?!term:)(?:[^\]|\n]*\|)?([^\]|\n]+)\]\]/g,'$1').split('\n')){
+    if(!fenced&&RULE.test(line)){end();kind='';out.push('<hr>');continue;}
+    const now=!fenced&&ROW.test(line)?'row':'';if(now!==kind){end();kind=now;}part.push(line);}
+   end();return out.join('');}
+  /** The start of a marked text, ended at a whole line, so no mark is cut in two. */
+  function opening(text){
+   const lines=text.slice(0,LONG).split('\n');if(lines.length>1)lines.pop();while(lines.length>1&&(!lines.at(-1).trim()||/^#{1,6}\s/.test(lines.at(-1))||RULE.test(lines.at(-1))))lines.pop();
+   const last=lines.at(-1);if(ROW.test(last))return lines.join('\n')+'\n\n…';
+   lines[lines.length-1]=((last.split('**').length%2)?last:last.replace(/\*\*(?!.*\*\*)/,'')).replace(/\s+$/,'')+'…';return lines.join('\n');}
   function keptRow(h){
-   const key='s:'+h.sourceId,j=h.job,words=h.kind==='words'?h.words:h.kind==='recording'?saidIn(h):'',long=words?.length>LONG,open=S.full.has(key),shown=long&&!open?words.slice(0,LONG).replace(/\s+\S*$/,'')+'…':words;
+   const key='s:'+h.sourceId,j=h.job,words=h.kind==='words'?h.words:h.kind==='recording'?saidIn(h):'',long=words?.length>LONG,open=S.full.has(key),marked=h.kind==='words'&&!!root.studyReadableMarkdown&&MARKED.test(words||''),shown=long&&!open?marked?opening(words):words.slice(0,LONG).replace(/\s+\S*$/,'')+'…':words;
    const ready=j?.state==='done'&&j.transcriptReady!==false,where=h.missing?'No longer in your Library':h.kind==='recording'&&!ready?STATE[j?.state]||'Not written out yet':'';
-   return `<li data-m3-row="${esc(key)}"><div>${shown?`<p>${esc(shown)}</p>`:h.kind==='words'?'':`<p class="m3-wait">${esc(h.kind==='recording'?where||(words===''?'No words were heard in it.':'Reading its words…'):h.title)}</p>`}<div class="m3-under">${j?`<button type="button" class="ar-icon m3-play" data-m3-play="${esc(key)}" data-name="Play what you said" aria-label="Play what you said"${S.silent.has(j.id)?' disabled':''}>${M.PLAY}</button><span class="m3-line"><i></i></span>${j.durationSeconds?`<span class="m3-long">${M.long(j.durationSeconds)}</span>`:''}`:''}<time>${esc(day(h.at))}</time>${long?`<button type="button" class="ar-quiet" data-m3-full="${esc(key)}">${open?'Show less':'Show all of it'}</button>`:''}${ready?`<a href="${esc(v2.href('recordings/:id',{id:j.id}))}">Open the recording</a>`:''}</div></div>${v2.isHuman()?`<button type="button" class="ar-icon m3-gone" data-m3-off="${esc(h.sourceId)}" aria-label="Take this out" title="Take this out">${icon('close')}</button>`:''}</li>`;
+   return `<li data-m3-row="${esc(key)}"><div>${shown?marked?`<div class="m3-text">${formatted(shown)}</div>`:`<p>${esc(shown)}</p>`:h.kind==='words'?'':`<p class="m3-wait">${esc(h.kind==='recording'?where||(words===''?'No words were heard in it.':'Reading its words…'):h.title)}</p>`}<div class="m3-under">${j?`<button type="button" class="ar-icon m3-play" data-m3-play="${esc(key)}" data-name="Play what you said" aria-label="Play what you said"${S.silent.has(j.id)?' disabled':''}>${M.PLAY}</button><span class="m3-line"><i></i></span>${j.durationSeconds?`<span class="m3-long">${M.long(j.durationSeconds)}</span>`:''}`:''}<time>${esc(day(h.at))}</time>${long?`<button type="button" class="ar-quiet" data-m3-full="${esc(key)}">${open?'Show less':'Show all of it'}</button>`:''}${ready?`<a href="${esc(v2.href('recordings/:id',{id:j.id}))}">Open the recording</a>`:''}</div></div>${v2.isHuman()?`<button type="button" class="ar-icon m3-gone" data-m3-off="${esc(h.sourceId)}" aria-label="Take this out" title="Take this out">${icon('close')}</button>`:''}</li>`;
   }
   /** The recordings among them, each with where its transcript stands, and its words once they are there. */
   async function withJobs(held){
