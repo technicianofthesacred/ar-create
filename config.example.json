@@ -9,7 +9,7 @@
     "fixturesDir": "Folder holding a private replacement for synthetic-study-data.js. Served only to loopback. Null = none.",
     "relocationFile": "Installed home only. Exact owner/root relocation proof JSON produced by the integrator.",
     "magazineCheckReceipts": "Default false. Enables human-requested saved mechanical check receipts for exact registered Magazine pieces and configured original inputs. Stores private findings under dataDir; never changes manuscripts, original CHECK files, editorial approval or publication state. The review proxy needs its own explicit flag.",
-    "studyOriginalRoots": "Read-only original roots. catalog.projects maps a project key to {title, docs:[[path,label]], audio:[], relatedProjects:[]}; catalog.drafts maps a draft id to {parentStudyKey, partKey, title, path, contextScope, support:[[path,label]]}. Paths are relative to vaultRoot.",
+    "studyOriginalRoots": "Read-only original roots. catalog.projects maps a project key to {title, docs:[[path,label]], audio:[], relatedProjects:[]}; catalog.drafts maps a draft id to {parentStudyKey, partKey, title, path, contextScope, support:[[path,label]]}; catalog.interviews is an optional [[path,label]] list of single interviews the Library may offer (so an idea can hold them) without a project or draft. Name each file; folders are never scanned. Paths are relative to vaultRoot.",
     "sourceRoots": "Extra explicitly configured source roots.",
     "transcriptionRuntime": "Local transcription settings, or null.",
     "originalReaderBaseUrl": "http(s) base URL of a reader for originals, or null.",

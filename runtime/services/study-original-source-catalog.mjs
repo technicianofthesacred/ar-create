@@ -23,6 +23,8 @@ export function createStudyOriginalSourceCatalog({vaultRoot,catalog={}}={}){
  }
  for(const [projectKey,project]of Object.entries(catalog.projects||{}))add(project.docs||[],{projectKey});
  for(const [originalId,draft]of Object.entries(catalog.drafts||{}))add(draft.support||[],{originalId,parentStudyKey:draft.parentStudyKey});
+ // Interviews an idea may hold that belong to no project or draft here. Each is named one by one.
+ add(catalog.interviews||[],{interview:true});
  return {id:'study-originals',name:'Existing project sources',path:root,entries(){
   resolveInside(root,'',{directory:true});if(fs.realpathSync(root)!==root)throw new StateError('Original discovery root changed into a symlink.',403);
   return structuredClone([...rows.values()]);
