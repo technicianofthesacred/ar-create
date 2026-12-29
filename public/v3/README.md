@@ -119,8 +119,9 @@ rule starts with `.ck3`; the `data-ck-` attributes are version two's. Test: `tes
 **Ideas** (route ``, the app's own address, and `?idea=<id>` for one open idea) is version three's first screen since 24 December
 2026: `screens/ideas.js` and `ideas.css`, every class `i3-`, every rule under `.v3-ideas`. A canvas of idea cards he moves, joins
 with a line and gives photos; the four stages below it (Idea, Drafting, Made, Posted), each card or a whole series dragged
-between them; one idea open in a side panel; what each becomes (article, reel, Instagram post and the rest) as its forms, so
-Instagram is a filter here and never a second list. On a phone it is a list by stage. An idea is a research topic in an ideas
+between them; one idea open in a side panel; what each becomes (article, video, reel, Instagram post) as its forms, so
+videos and Instagram are filters here and never second lists; the artwork it is about, by name, opening that piece's page on the art
+site (`screens/works.js` holds the names); and, once a video or reel is posted, the finished video's link. On a phone it is a list by stage. An idea is a research topic in an ideas
 group; where cards sit and the lines between them are `data/research-topics/board.json`, through `/api/ideas`
 (`runtime/services/idea-board.mjs`). Saying an idea goes through Capture, so the words are kept first. Opening the page asks
 Teajia quietly, at most every ten minutes, for ideas he told Claude ([TEAJIA-LINK](../../docs/TEAJIA-LINK.md)). Tests:

@@ -31,8 +31,18 @@ test('small rules: the name is the first line cut at a word, and a kept idea say
  assert.equal(nameFrom('  Why the kettle sings\nMore words'),'Why the kettle sings');
  const long=nameFrom('word '.repeat(40));assert.ok(long.length<=80&&long.endsWith('word…'));
  assert.deepEqual(ideaHints('art/reel+post'),{stream:'Art',forms:['reel','post']});
+ assert.deepEqual(ideaHints('art/video+article'),{stream:'Art',forms:['article','video']});
  assert.deepEqual(ideaHints('something else'),{stream:'Tea'});assert.deepEqual(ideaHints(undefined),{stream:'Tea'});
  assert.match(derivedId('x'),/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-8[0-9a-f]{3}-[0-9a-f]{12}$/);
+});
+
+test('an idea names the piece it is about and where its finished video is, and refuses what is neither',async t=>{
+ const f=await setup(t),b=await f.add('How the layers meet',{stream:'Art',forms:['video'],piece:{name:'Art of Living',id:'UL-100'}});let idea=b.ideas[0];
+ assert.deepEqual([idea.forms,idea.piece,idea.videoLink],[['video'],{name:'Art of Living',id:'UL-100'},null]);
+ const save=async fields=>{const r=await f.page('/api/research-topics/save',{id:idea.id,operationId:randomUUID(),...expect(idea),...fields});idea=(await f.board()).ideas[0];return r;};
+ for(const bad of [{piece:{name:''}},{piece:{name:'x',id:'../a'}},{piece:'x'},{piece:{name:'x',price:1}},{videoLink:'javascript:alert(1)'},{videoLink:'http://example.com/a'},{videoLink:'https://me:pw@example.com/a'},{videoLink:'film'}])assert.equal((await save(bad)).status,400,JSON.stringify(bad));
+ assert.equal((await save({videoLink:'https://example.com/film'})).status,200);assert.deepEqual([idea.piece.id,idea.videoLink],['UL-100','https://example.com/film']);
+ await save({piece:null,videoLink:null});assert.deepEqual([idea.piece,idea.videoLink],[null,null]);
 });
 
 test('the commands are in the registry, and an empty board answers without writing anything',async t=>{

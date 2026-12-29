@@ -19,7 +19,7 @@ import {pathToFileURL} from 'node:url';
 export const FOLDER='domain/ideas';
 const VIEW='ar-create.idea-board-view.v1',INDEX='ar-create:index:ideas';
 const OURS='<!-- Written by AR Create. Change the idea in AR Create: the next copy replaces this page. -->';
-const STAGE={idea:'Idea',drafting:'Drafting',made:'Made',posted:'Posted'},FORM={article:'article',reel:'reel',post:'Instagram post'};
+const STAGE={idea:'Idea',drafting:'Drafting',made:'Made',posted:'Posted'},FORM={article:'article',video:'video',reel:'reel',post:'Instagram post'};
 const fail=message=>{throw new Error(message);};
 const line=text=>String(text??'').replace(/\s+/g,' ').trim();
 /** Plain words in a page body: nothing in them may turn into a link, a heading or markup that Atelier would read. */
@@ -39,7 +39,7 @@ export function pagesFor(view){
  const pages=new Map(),put=(file,spec)=>{if(pages.has(file))fail('Two records want the page '+file+'.');pages.set(file,page(spec));};
  const ideaId=i=>'ar-create:idea:'+safe(i.id),names=new Map(view.ideas.map(i=>[i.id,i.name])),sources=new Map(),series=new Map();
  put('index.md',{id:INDEX,type:'index',title:'AR Create ideas',summary:'A read-only copy of the idea board. AR Create is the home of these ideas.',tags:['concept:collection'],
-  relations:{belongs_to:'portfolio:system',related:'portfolio:product:ar-create'},body:['The ideas for articles, reels and Instagram posts, with their series and the lines between them. The original notes, recordings, photos and drafts stay in AR Create.']});
+  relations:{belongs_to:'portfolio:system',related:'portfolio:product:ar-create'},body:['The ideas for articles, videos, reels and Instagram posts, with their series and the lines between them. The original notes, recordings, photos and drafts stay in AR Create.']});
  for(const i of view.ideas){
   const from=i.origin?.ref?.kind==='source'?i.origin.ref.id:null,inSeries=i.series?.name?'ar-create:series:'+slug(i.series.name):null;
   if(from)sources.set(from,sources.get(from)||line(i.origin.label)||'A note in AR Create');
@@ -47,7 +47,7 @@ export function pagesFor(view){
   const forms=(i.forms||[]).map(f=>FORM[f]||f);
   put(`ideas/${safe(i.id)}.md`,{id:ideaId(i),title:i.name,summary:i.note||i.name,tags:['idea',line(i.stream).toLowerCase(),'stage:'+i.stage].filter(Boolean),status:i.suggested?'draft':'active',
    relations:{belongs_to:[INDEX,...(inSeries?[inSeries]:[])],depends_on:from?['ar-create:source:'+safe(from)]:[]},
-   body:[...(i.note?[plain(i.note)]:[]),`Stream: ${plain(i.stream)}. Stage: ${STAGE[i.stage]||plain(i.stage)}.${forms.length?` Could become: ${forms.join(', ')}.`:''}`,...(i.suggested?['Suggested by an assistant. Adrian has not kept it.']:[])]});
+   body:[...(i.note?[plain(i.note)]:[]),`Stream: ${plain(i.stream)}. Stage: ${STAGE[i.stage]||plain(i.stage)}.${forms.length?` Could become: ${forms.join(', ')}.`:''}${i.piece?` About the piece ${plain(i.piece.name)}.`:''}`,...(i.suggested?['Suggested by an assistant. Adrian has not kept it.']:[])]});
  }
  for(const [id,title] of sources)put(`sources/${safe(id)}.md`,{id:'ar-create:source:'+id,title,summary:'Where ideas on the board came from. Its words stay in AR Create.',tags:['source'],relations:{belongs_to:INDEX},body:['Open it in the AR Create Library. Library source `'+id+'`.']});
  for(const [name,parts] of series){
