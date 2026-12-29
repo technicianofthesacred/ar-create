@@ -4,7 +4,7 @@ kg:
   id: ar-create:words
   type: document
   status: active
-  audience: private
+  audience: public
 ---
 
 # Shared words: one transcription process
