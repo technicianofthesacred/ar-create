@@ -4,7 +4,7 @@ kg:
   id: ar-create:phone-pickup
   type: document
   status: active
-  audience: private
+  audience: public
   relations:
     depends_on: ["ar-create:words", "mandala:voice"]
 ---

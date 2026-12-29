@@ -4,7 +4,7 @@ kg:
   id: ar-create:i64os-link
   type: document
   status: active
-  audience: private
+  audience: public
   relations:
     depends_on: ["i64os:voice", "i64os:positions"]
 ---
