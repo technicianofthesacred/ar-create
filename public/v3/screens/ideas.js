@@ -1,4 +1,4 @@
-/* Version three: Ideas, the first screen. Every idea for an article, a reel or an Instagram post in one place: a canvas
+/* Version three: Ideas, the first screen. Every idea for an article, a video, a reel or an Instagram post in one place: a canvas
    of cards he can move, link and give photos, over four lanes (Idea, Drafting, Made, Posted). The cards on the canvas
    are the ideas still in his hands (Idea and Drafting); what is made or posted rests in its lane. A series is one box
    and moves whole. On a phone the lanes are tabs over one list. An open idea (?idea=<id>) is a panel beside the board.
@@ -6,8 +6,8 @@
    the last answer, so coming back draws at once. Every class is i3- and every rule in ideas.css starts with .v3-ideas. */
 (function(v2){
  'use strict';
- const {esc,icon,say,undo}=v2.ui,root=window,doc=document;
- const STAGES=[['idea','Idea'],['drafting','Drafting'],['made','Made'],['posted','Posted']],FORMS=[['article','Article'],['reel','Reel'],['post','Instagram post']];
+ const {esc,icon,say,undo}=v2.ui,works=v2.shared.works,root=window,doc=document;
+ const STAGES=[['idea','Idea'],['drafting','Drafting'],['made','Made'],['posted','Posted']],FORMS=[['article','Article'],['video','Video'],['reel','Reel'],['post','Instagram post']];
  const EMPTY={idea:'Say or type the next one above',drafting:'Drag the next one here',made:'Nothing made yet',posted:'Nothing posted yet'};
  const ON_CANVAS=new Set(['idea','drafting']),PICK_UP_EVERY=10*60*1000,LANE_ROWS=3;
  const blob=id=>'/api/sources/blob?id='+encodeURIComponent(id);
@@ -17,7 +17,7 @@
  // ---------- pure helpers (also used by the tests) ----------
  /** "Article, reel": what an idea becomes, as one line. */
  function formsSay(forms){const names=FORMS.filter(([k])=>forms.includes(k)).map(([,n],i)=>i?(n==='Instagram post'?n:n.toLowerCase()):n);return names.join(', ');}
- const formMatches=(i,form)=>!form||(form==='article'?i.forms.includes('article'):i.forms.includes('reel')||i.forms.includes('post'));
+ const formMatches=(i,form)=>!form||(form==='article'||form==='video'?i.forms.includes(form):i.forms.includes('reel')||i.forms.includes('post'));
  const shown=(ideas,f)=>ideas.filter(i=>(!f.stream||i.stream===f.stream)&&formMatches(i,f.form));
  /** Ideas as cards: one per idea, or one per series holding its parts in order. */
  function cardsOf(ideas){
@@ -84,7 +84,7 @@
    const next=chain.then(async()=>{try{const r=await run();waitingFor--;if(r?.ideas)take(r);else await load();return r;}catch(error){waitingFor--;await load();say(error?.message||'That could not be saved. Nothing was changed.',{tone:'bad'});return null;}});
    chain=next.catch(()=>{});return next;
   }
-  const saveIdea=(id,fields)=>change(()=>{const i=find(id);if(!i)throw new Error('This idea is no longer on the board.');return v2.call('research-topics.save',{id,...v2.expect(i),...fields});},()=>{const i=find(id);if(i)for(const k of ['name','note','forms','photos'])if(k in fields)i[k]=fields[k];});
+  const saveIdea=(id,fields)=>change(()=>{const i=find(id);if(!i)throw new Error('This idea is no longer on the board.');return v2.call('research-topics.save',{id,...v2.expect(i),...fields});},()=>{const i=find(id);if(i)for(const k of ['name','note','forms','photos','piece','videoLink'])if(k in fields)i[k]=fields[k];});
   function move(id,stage,before=null){
    const i=find(id);if(!i||(i.stage===stage&&!before))return;
    pin();const from=i.stage,parts=i.series?ideas().filter(x=>x.series?.name===i.series.name):[i];
@@ -107,7 +107,7 @@
    const r=await change(()=>v2.call('research-topics.let-go',{id,...v2.expect(find(id)||i)}),()=>{kept.data.ideas=ideas().filter(x=>x.id!==id);});
    if(r)undo('“'+i.name+'” was let go.',()=>change(async()=>{const now=await v2.call('research-topics.read',{id});return v2.call('research-topics.undo',{id,...v2.expect(now),undoOperationId:r.operationId});}));
   }
-  const filterForms=()=>kept.form==='article'?['article']:kept.form==='post'?['post']:null;
+  const filterForms=()=>kept.form==='article'||kept.form==='video'?[kept.form]:kept.form==='post'?['post']:null;
   const intoFilter=()=>({...(kept.stream?{stream:kept.stream}:{}),...(filterForms()?{forms:filterForms()}:{})});
   async function add(input){
    pin();
@@ -145,7 +145,7 @@
   function paintFilters(){
    const tab=(kind,value,label,on)=>`<button type="button" class="ar-tab" data-i3-${kind}="${esc(value)}" aria-pressed="${on}">${esc(label)}</button>`;
    const streams=kept.data?.streams||['Tea','Art'];
-   $('[data-i3-filters]').innerHTML=`<div role="group" aria-label="Which ideas">${tab('stream','','All',!kept.stream)}${streams.map(s=>tab('stream',s,s,kept.stream===s)).join('')}</div><div role="group" aria-label="What they become">${tab('form','article','Articles',kept.form==='article')}${tab('form','post','Instagram',kept.form==='post')}</div><a class="ar-tab i3-recs" href="${esc(v2.href('recordings'))}">Recordings</a>`;
+   $('[data-i3-filters]').innerHTML=`<div role="group" aria-label="Which ideas">${tab('stream','','All',!kept.stream)}${streams.map(s=>tab('stream',s,s,kept.stream===s)).join('')}</div><div role="group" aria-label="What they become">${tab('form','article','Articles',kept.form==='article')}${tab('form','video','Videos',kept.form==='video')}${tab('form','post','Instagram',kept.form==='post')}</div><a class="ar-tab i3-recs" href="${esc(v2.href('recordings'))}">Recordings</a>`;
   }
   function paint(){
    if(S.drag){S.stale=true;return;}
@@ -266,6 +266,17 @@
   async function readHeld(id){try{const r=await v2.call('moments',{ideaId:id});if(S.open===id&&!S.gone){S.held={id,n:r.moments.length,seconds:r.moments.reduce((t,m)=>t+m.seconds,0)};paintPanel();}}catch{/* the page itself says what is wrong */}}
   async function readDetail(id){void readHeld(id);try{const t=await v2.call('research-topics.read',{id});if(S.open===id&&!S.gone){S.detail=t;paintPanel();}}catch{/* the panel already shows what the board knows */}}
   const pressed=(on,attr,label)=>`<button type="button" class="ar-chip" ${attr} aria-pressed="${on}">${esc(label)}</button>`;
+  /** The artwork an idea is about: its name, opening its page on the art site when the site has one. */
+  function pieceHtml(i){
+   const at=works.pageOf(i.piece);
+   return i.piece?`<div class="i3-f"><span>Piece</span><ul class="i3-links i3-piece"><li>${at?`<a href="${esc(at)}" target="_blank" rel="noopener" data-i3-out>${esc(i.piece.name)}</a>`:`<b>${esc(i.piece.name)}</b>`}<button type="button" class="ar-icon" data-i3-unpiece aria-label="${esc('Take away '+i.piece.name)}">${icon('close')}</button></li></ul></div>`
+    :`<label class="i3-f"><span>Piece</span><input data-i3-piece data-i3-hold="piece" maxlength="120" list="i3-works" autocomplete="off" placeholder="The artwork it is about"><datalist id="i3-works">${works.names.map(n=>`<option value="${esc(n)}">`).join('')}</datalist></label>`;
+  }
+  /** Where the finished video is: asked for once a video or a reel is posted, and kept in sight while there is one. */
+  function videoHtml(i){
+   if(i.videoLink)return `<div class="i3-f"><span>Finished video</span><ul class="i3-links i3-piece"><li><a href="${esc(i.videoLink)}" target="_blank" rel="noopener" data-i3-out>${esc(i.videoLink.replace(/^https:\/\/(www\.)?/,''))}</a><button type="button" class="ar-icon" data-i3-unvideo aria-label="Take away the video link">${icon('close')}</button></li></ul></div>`;
+   return i.stage==='posted'&&(i.forms.includes('video')||i.forms.includes('reel'))?`<label class="i3-f"><span>Finished video</span><input type="url" data-i3-video data-i3-hold="video" maxlength="500" autocomplete="off" placeholder="Paste its link"></label>`:'';
+  }
   function paintPanel(){
    const i=S.open&&find(S.open);
    if(!i){panel.hidden=true;panel.innerHTML='';return;}
@@ -283,8 +294,9 @@
  <label class="i3-f"><span>Idea</span><textarea rows="2" maxlength="200" data-i3-text="name">${esc(i.name)}</textarea></label>
  <label class="i3-f"><span>Angle</span><textarea rows="3" maxlength="280" data-i3-text="note" placeholder="What it is really about, in a line">${esc(i.note)}</textarea></label>
  ${sound.map(s=>`<audio controls preload="none" src="${esc(blob(s.id))}" aria-label="What you said"></audio>`).join('')}
+ ${pieceHtml(i)}
  <div class="i3-f" role="group" aria-label="Becomes"><span>Becomes</span><div class="i3-chips">${FORMS.map(([k,n])=>pressed(i.forms.includes(k),`data-i3-becomes="${k}" data-i3-hold="f-${k}"`,n)).join('')}</div></div>
- <div class="i3-f" role="group" aria-label="Where it stands"><span>Where it stands</span><div class="i3-chips">${STAGES.map(([k,n])=>pressed(i.stage===k,`data-i3-stage="${k}" data-i3-hold="s-${k}"`,n)).join('')}</div>${i.series?`<small class="i3-quiet">All of ${esc(i.series.name)} moves together.</small>`:''}</div>
+ <div class="i3-f" role="group" aria-label="Where it stands"><span>Where it stands</span><div class="i3-chips">${STAGES.map(([k,n])=>pressed(i.stage===k,`data-i3-stage="${k}" data-i3-hold="s-${k}"`,n)).join('')}</div>${i.series?`<small class="i3-quiet">All of ${esc(i.series.name)} moves together.</small>`:''}</div>${videoHtml(i)}
  <div class="i3-f" role="group" aria-label="Kind"><span>Kind</span><div class="i3-chips">${kept.data.streams.map(s=>pressed(i.stream===s,`data-i3-kind="${esc(s)}" data-i3-hold="k-${esc(s)}"`,s)).join('')}</div></div>
  <form class="i3-f" data-i3-series><span>Series</span><div class="i3-ser"><input name="name" maxlength="80" list="i3-series" autocomplete="off" aria-label="Series name" placeholder="None" value="${esc(i.series?.name||'')}"><datalist id="i3-series">${names.map(n=>`<option value="${esc(n)}">`).join('')}</datalist><input name="part" type="number" min="1" max="99" aria-label="Part" placeholder="Part" value="${i.series?.part||''}"></div></form>
  <div class="i3-f"><span>Touches</span>${links.length?`<ul class="i3-links">${links.map(l=>`<li><a href="${esc(hrefOf(l.other.id))}" data-i3-idea="${esc(l.other.id)}">${esc(l.other.name)}</a>${l.status==='proposed'?`<button type="button" class="ar-quiet" data-i3-keepline="${esc(l.other.id)}">Keep</button>`:''}<button type="button" class="ar-icon" data-i3-unlink="${esc(l.other.id)}" aria-label="${esc('Take away the line to '+l.other.name)}">${icon('close')}</button>${l.note?`<small class="i3-quiet">${esc(l.note)}</small>`:''}</li>`).join('')}</ul>`:''}
@@ -329,7 +341,10 @@
    if('i3More' in d){kept.more.has(d.i3More)?kept.more.delete(d.i3More):kept.more.add(d.i3More);paint();return el.querySelector(`[data-i3-more="${d.i3More}"]`)?.focus({preventScroll:true});}
    if('i3Zoom' in d)return d.i3Zoom==='fit'?fit(.35):zoom(d.i3Zoom==='in'?1.2:1/1.2);
    if(b.classList.contains('i3-own')||b.classList.contains('i3-recs'))return;
+   if('i3Out' in d)return;
    if('i3Close' in d)return close();
+   if('i3Unpiece' in d)return void saveIdea(id,{piece:null});
+   if('i3Unvideo' in d)return void saveIdea(id,{videoLink:null});
    if('i3Front' in d){const i=find(id);return void saveIdea(id,{photos:[d.i3Front,...i.photos.filter(p=>p!==d.i3Front)]});}
    if('i3Unphoto' in d)return void saveIdea(id,{photos:find(id).photos.filter(p=>p!==d.i3Unphoto)});
    if('i3Becomes' in d){const f=find(id).forms;return void saveIdea(id,{forms:FORMS.map(([k])=>k).filter(k=>k===d.i3Becomes?!f.includes(k):f.includes(k))});}
@@ -351,6 +366,8 @@
    if(t.matches('[data-i3-files]')){const files=[...t.files];t.value='';return void addPhotos(id,files);}
    if(t.matches('[data-i3-join]')){if(t.value)link(id,t.value);return;}
    if(t.matches('[data-i3-text]')){const k=t.dataset.i3Text,value=t.value.replace(/\s+/g,' ').trim(),i=find(id);if(!i||value===i[k])return;if(k==='name'&&!value){t.value=i.name;return;}return void saveIdea(id,{[k]:value});}
+   if(t.matches('[data-i3-piece]')){const piece=works.pieceOf(t.value);if(piece)void saveIdea(id,{piece});return;}
+   if(t.matches('[data-i3-video]')){const typed=t.value.trim();if(typed)void saveIdea(id,{videoLink:/^https?:\/\//i.test(typed)?typed.replace(/^http:/i,'https:'):'https://'+typed});return;}
    const form=t.closest('[data-i3-series]');
    if(form){const i=find(id),name=form.elements.name.value.trim(),used=ideas().filter(x=>x.series?.name===name&&x.id!==id).map(x=>x.series.part),part=Number(form.elements.part.value)||Math.max(0,...used)+1;
     if(name===(i.series?.name||'')&&part===i.series?.part)return;if(!name&&!i.series)return;
@@ -360,7 +377,7 @@
   el.addEventListener('focusin',e=>{const n=e.target.closest?.('[data-i3-world] [data-i3-key]');if(n&&!S.drag){const c=canvas();c.scrollTop=c.scrollLeft=0;if(e.target.matches(':focus-visible'))show(e.target.dataset.i3Idea);}});
   el.addEventListener('keydown',e=>{
    if(e.key==='Escape'){if(S.drag)cancel();else if(S.open&&!e.target.closest('[data-i3-say]'))close();}
-   else if(e.key==='Enter'&&e.target.matches?.('textarea[data-i3-text]')&&!e.isComposing){e.preventDefault();e.target.blur();}
+   else if(e.key==='Enter'&&e.target.matches?.('textarea[data-i3-text],[data-i3-piece],[data-i3-video]')&&!e.isComposing){e.preventDefault();e.target.blur();}
   });
   el.addEventListener('wheel',e=>{
    const c=e.target.closest?.('[data-i3-canvas]');if(!c||!kept.view)return;e.preventDefault();

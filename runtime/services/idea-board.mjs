@@ -1,7 +1,7 @@
-// The idea board: every idea for an article, a reel or an Instagram post in one place, the app's first screen
+// The idea board: every idea for an article, a video, a reel or an Instagram post in one place, the app's first screen
 // (public/v3/screens/ideas.js). An idea is a research topic (research-topics.mjs) in a group filed under the Ideas
 // folder; its second folder name is its stream (Tea, Art). The topic holds its name, stage, series, what it becomes and
-// its photos. This file adds only what belongs to the board and not to one idea: where the cards sit, the order inside
+// its photos, the piece it is about and where its finished video is. This file adds only what belongs to the board and not to one idea: where the cards sit, the order inside
 // each lane, and the lines between ideas that touch, in one small record (data/research-topics/board.json).
 //
 // One door adds an idea, for him and for what Claude threads hand over (docs/TEAJIA-LINK.md): the exact words are saved
@@ -70,7 +70,7 @@ export function createIdeaBoard({dataDir,topics,saveNote,sources=async()=>[],sou
   const {groups,topics:rows}=await topics.ideas(),board=load(),rank=new Map();
   for(const stage of STAGES)(board.order[stage]||[]).forEach((k,i)=>rank.set(stage+'\u0000'+k,i));
   const place=i=>rank.get(i.stage+'\u0000'+cardKey(i))??Infinity;
-  const ideas=rows.map(t=>({id:t.id,name:t.name,note:t.note,stream:t.stream,stage:t.stage,stageSet:t.stageSet,series:t.series,forms:t.forms,photos:t.photos,status:t.status,
+  const ideas=rows.map(t=>({id:t.id,name:t.name,note:t.note,stream:t.stream,stage:t.stage,stageSet:t.stageSet,series:t.series,forms:t.forms,photos:t.photos,piece:t.piece,videoLink:t.videoLink,status:t.status,
    suggested:t.status==='proposed'&&t.origin.kind!=='note',origin:t.origin,usedIn:t.usedIn,sourceCount:t.sourceCount,revision:t.revision,hash:t.hash}))
    .sort((a,b)=>place(a)-place(b)||(a.series&&b.series&&a.series.name===b.series.name?a.series.part-b.series.part:0)||String(a.origin.at).localeCompare(String(b.origin.at))||a.name.localeCompare(b.name));
   const ids=new Set(ideas.map(i=>i.id));
@@ -86,7 +86,7 @@ export function createIdeaBoard({dataDir,topics,saveNote,sources=async()=>[],sou
  /** Add an idea. words: his exact words, saved as a Library note before anything else; or sourceId, a Library source
      that already holds them (a recording, a kept thing). name: what the card says, else the first line of the words. */
  async function add(input){
-  begin(input,['words','sourceId','name','note','stream','forms','series','photos']);
+  begin(input,['words','sourceId','name','note','stream','forms','series','photos','piece']);
   const words=input.words===undefined?'':typeof input.words==='string'?input.words.trim():fail('words is plain text.');
   if(words.length>MAX_WORDS)fail('An idea holds up to '+MAX_WORDS+' characters.');
   if(!words&&!input.sourceId)fail('Say what the idea is (words), or name the Library source that holds it (sourceId).');
@@ -104,7 +104,7 @@ export function createIdeaBoard({dataDir,topics,saveNote,sources=async()=>[],sou
    if(sourceId){const [s]=await sources([sourceId]);if(!s||s.missing)fail('There is no Library source '+sourceId+'.',404);}
    else{if(typeof saveNote!=='function')fail('The Library cannot take the words in this home. Nothing was added.',503);sourceId=await saveNote({name,text:words});}
    const groupId=await groupFor(input.stream||STREAMS[0],input.operationId);
-   await topics.propose({operationId:input.operationId,name,origin:{kind:'note',label:'',ref:{kind:'source',id:sourceId}},sourceIds:[sourceId],note,groupId,...(input.forms?{forms:input.forms}:{}),...(input.series?{series:input.series}:{}),...(input.photos?{photos:input.photos}:{})});
+   await topics.propose({operationId:input.operationId,name,origin:{kind:'note',label:'',ref:{kind:'source',id:sourceId}},sourceIds:[sourceId],note,groupId,...(input.forms?{forms:input.forms}:{}),...(input.series?{series:input.series}:{}),...(input.photos?{photos:input.photos}:{}),...(input.piece?{piece:input.piece}:{})});
    return answer({id});
   });
  }

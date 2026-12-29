@@ -93,6 +93,25 @@ test('an open idea: its address, what it becomes, where it stands, its photos, a
  await until(async()=>(await now())?.stage==='drafting','it to come back');
 });
 
+test('a video idea: the Video choice and its filter, the piece it is about, and the finished video once it is posted',async t=>{
+ const f=await world(t),one=(await f.post('/api/ideas/add',{words:'The story behind Metamorphosis',forms:['article']})).id;await f.post('/api/ideas/add',{words:'A post',forms:['post']});
+ const p=await page({...f,hash:'#/?idea='+one}),now=async()=>(await f.board()).ideas.find(i=>i.id===one),type=(q,v)=>{const n=p.panel().querySelector(q);n.value=v;n.dispatchEvent(new p.w.Event('change',{bubbles:true}));};
+ const works=p.w.v2.shared.works;assert.equal(new Set(works.names.map(n=>n.toLowerCase())).size,works.names.length,'every name leads to one work');
+ await until(p.panel,'the open idea');p.click(p.panel().querySelector('[data-i3-becomes="video"]'));await until(async()=>(await now()).forms.includes('video'),'the video choice');
+ assert.match(p.q(`[data-i3-world] [data-i3-idea="${one}"] small`).textContent,/^Article, video/);
+ p.click(p.q('[data-i3-form="video"]'));assert.deepEqual(lane(p,'idea'),['The story behind Metamorphosis']);
+ type('[data-i3-piece]','art of  living');await until(async()=>(await now()).piece,'the piece');
+ assert.deepEqual((await now()).piece,{name:'Art of Living',id:'UL-100'});
+ const link=await until(()=>p.panel().querySelector('.i3-piece a'),'the way to the piece');assert.equal(link.href,'https://adrianrasmussen.com/creations/UL-100');assert.equal(link.target,'_blank');
+ p.click(p.panel().querySelector('[data-i3-unpiece]'));await until(async()=>!(await now()).piece,'the piece taken away');
+ await until(()=>p.panel().querySelector('[data-i3-piece]'),'the empty line');type('[data-i3-piece]','A piece not on the site');await until(async()=>(await now()).piece,'a typed piece');assert.deepEqual((await now()).piece,{name:'A piece not on the site'});
+ assert.equal(p.panel().querySelector('[data-i3-video]'),null,'no line for the finished video until it is posted');
+ p.click(p.panel().querySelector('[data-i3-stage="posted"]'));await until(async()=>(await now()).stage==='posted','posted');await until(()=>p.panel().querySelector('[data-i3-video]'),'the line for the video');
+ type('[data-i3-video]','example.com/film');await until(async()=>(await now()).videoLink,'the link');assert.equal((await now()).videoLink,'https://example.com/film');
+ await until(()=>p.panel().querySelector('.i3-piece a[href="https://example.com/film"]'),'the video link');
+ assert.deepEqual(p.errors.filter(e=>!/Not implemented/.test(e)),[]);
+});
+
 test('on a phone the lanes are tabs over one list, and the same panel opens',async t=>{
  const f=await world(t),{id}=await f.post('/api/ideas/add',{words:'Charcoal'});await f.post('/api/ideas/add',{words:'Drafted one'}).then(r=>f.post('/api/ideas/move',{id:r.id,stage:'drafting'}));
  const p=await page({...f,phone:true});

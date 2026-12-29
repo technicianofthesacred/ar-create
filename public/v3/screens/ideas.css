@@ -107,6 +107,9 @@
 .v3-ideas .i3-links{list-style:none;margin:0 0 8px;padding:0}
 .v3-ideas .i3-links li{display:flex;flex-wrap:wrap;align-items:center;border-bottom:1px solid var(--edge)}
 .v3-ideas .i3-links a{flex:1 1 0;min-width:0;padding:8px 0;overflow-wrap:anywhere}
+.v3-ideas .i3-piece{margin-bottom:0}
+.v3-ideas .i3-piece b{flex:1 1 0;min-width:0;padding:8px 0;font-weight:400;overflow-wrap:anywhere}
+.v3-ideas .i3-f>input{box-sizing:border-box;width:100%;min-width:0}
 .v3-ideas .i3-links a:hover{text-decoration:underline}
 .v3-ideas .i3-links small{flex:1 0 100%;margin:0 0 8px}
 .v3-ideas .i3-panel footer{margin-top:24px;padding-top:16px;border-top:1px solid var(--edge)}

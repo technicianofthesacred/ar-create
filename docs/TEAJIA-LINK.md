@@ -31,7 +31,7 @@ Teajia and every cloud Claude thread cannot reach this Mac, so the Mac asks: whe
 | Teajia is told, with the Library id and hash, and drops its copy | AR Create | Teajia `mark_kept_taken` (preview, then confirm) |
 | A finished piece is offered back; it lands only in his own view | `teajia offer` | Teajia `offer_photograph`, `offer_tea_note`, `create_article_draft` |
 
-**An idea he tells Claude, from any thread or his phone, becomes a card on the Ideas board.** The thread keeps his exact words with `keep_this`, `about.type` `idea`, `about.name` a short title, and `about.id` a hint: the stream, then a slash and what it becomes, joined by `+` (`tea/article+reel`, `art/post`; all of it optional). It is filed like any kept words and then added to the board, once, pointing at that note. A photo kept the same way becomes the idea's photo.
+**An idea he tells Claude, from any thread or his phone, becomes a card on the Ideas board.** The thread keeps his exact words with `keep_this`, `about.type` `idea`, `about.name` a short title, and `about.id` a hint: the stream, then a slash and what it becomes, joined by `+` (`tea/article+reel`, `art/video`, `art/post`; the words are `article`, `video`, `reel`, `post`; all of it optional). It is filed like any kept words and then added to the board, once, pointing at that note. A photo kept the same way becomes the idea's photo.
 
 Teajia keeps an untaken entry until AR Create has it. An entry AR Create cannot read stays on Teajia; one it fails to file three times is set aside and shown in `teajia kept`.
 
