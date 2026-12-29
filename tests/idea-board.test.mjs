@@ -139,10 +139,18 @@ test('what he says and writes in an idea: his exact words once, a recording from
  assert.notEqual((await f.cli('ideas.put',{operationId:randomUUID(),id,words:'An assistant\'s words.'})).exitCode,0);assert.equal((await f.cli('ideas.held',{id})).result.held.length,2);
 });
 
-test('a list several ideas came from is not shown as written in each of them, and stays tied to them all',async t=>{
- const f=await setup(t),one=(await f.add('Water',{stream:'Tea'})).id,two=(await f.add('The cup',{stream:'Tea'})).id,held=async id=>(await f.page('/api/ideas/held?id='+id)).body.held;
- const list=(await f.page('/api/ideas/put',{operationId:randomUUID(),id:one,words:'My list: water, and the cup.'})).body.sourceId;assert.equal((await held(one)).length,1);
- await f.page('/api/ideas/put',{operationId:randomUUID(),id:two,sourceId:list});assert.deepEqual([await held(one),await held(two)],[[],[]]);
+test('a list several ideas were made from is not shown as written in each of them, and stays tied to them all',async t=>{
+ const f=await setup(t),first=await f.add('My list: water, and the cup.',{stream:'Tea'}),list=(await f.page('/api/research-topics/read?id='+first.id)).body.origin.ref.id,held=async id=>(await f.page('/api/ideas/held?id='+id)).body.held;
+ const from=async name=>{const r=await f.page('/api/ideas/add',{operationId:randomUUID(),sourceId:list,name,stream:'Tea'});assert.equal(r.status,200,JSON.stringify(r.body));return r.body.id;};
+ const one=await from('Water'),two=await from('The cup');assert.deepEqual([await held(one),await held(two)],[[],[]]);
  await f.page('/api/ideas/put',{operationId:randomUUID(),id:two,words:'Thin walls.'});assert.deepEqual((await held(two)).map(h=>h.words),['Thin walls.']);
- assert.deepEqual((await f.board()).ideas.map(i=>i.sourceCount).sort(),[2,3]);
+ assert.deepEqual((await f.board()).ideas.map(i=>i.sourceCount).sort(),[1,1,2]);
+});
+
+test('a conversation put in two ideas is shown in both, even when one of them was made from it',async t=>{
+ const f=await setup(t),one=(await f.add('The pot',{stream:'Tea'})).id,two=(await f.add('Water',{stream:'Tea'})).id,held=async id=>(await f.page('/api/ideas/held?id='+id)).body.held.map(h=>h.words);
+ const words='An invented potter: a small pot suits one person.',talk=(await f.page('/api/ideas/put',{operationId:randomUUID(),id:one,words})).body.sourceId;
+ await f.page('/api/ideas/put',{operationId:randomUUID(),id:two,sourceId:talk});assert.deepEqual([await held(one),await held(two)],[[words],[words]]);
+ const made=await f.page('/api/ideas/add',{operationId:randomUUID(),sourceId:talk,name:'What a flaw is for',stream:'Tea'});assert.equal(made.status,200,JSON.stringify(made.body));
+ assert.deepEqual([await held(one),await held(two),await held(made.body.id)],[[words],[words],[words]]);
 });
