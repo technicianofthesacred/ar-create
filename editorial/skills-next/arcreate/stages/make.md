@@ -1,6 +1,6 @@
 # Make: whatever Adrian asks for, when he asks
 
-Adrian, 2026-10-04: "it doesn't matter what first, it's creating which I'm looking for in that moment." Nothing is made ahead of time. He asks ("a reel from Hong Kong day one", "a carousel on storage"), and it is made then, from one brief or several.
+Nothing is made ahead of time. He asks ("a reel from Hong Kong day one", "a carousel on storage"), and it is made then, from one brief or several.
 
 ## Requests from the magazine page
 
@@ -32,7 +32,7 @@ Each brand's profile may tighten these; the profile wins.
      - **The middle is 3 or 4 beats, each one new:** a voice line, a fact from research, a turn. Every slide earns the next swipe.
      - **Keep the cover's promise early, keep the depth for the article** (Adrian, 2026-11-27, replacing "hold the payoff back"). Slide 2 starts delivering what the cover promised; the carousel gives its own takeaway and the article goes deeper. See [the carousel guide](carousel-guide.md), point 8.
      - **The close gives one reason to read**, plus the story's title and its own page on teajia.com (teajia.com/read until it is live).
-     - **The order is article, then Instagram, then photos** (Adrian, 2026-10-05: "content doesn't need photo to land but IG does"). The words come from the article's key points: the draft once there is one, and the brief's line, teach points and threads before that. A carousel or story is cut from the article. Photos are matched to the slides afterwards, in stop 2, from the story's own folder.
+     - **The order is article, then Instagram, then photos** (Adrian, 2026-10-05). The words come from the article's key points: the draft once there is one, and the brief's line, teach points and threads before that. A carousel or story is cut from the article. Photos are matched to the slides afterwards, in stop 2, from the story's own folder.
      - **Record what it was cut from**, in frontmatter: `cut-from: brief` or `cut-from: draft YYYY-MM-DD`.
      - **Re-cut automatically when the article is done** (Adrian, 2026-10-06). On every `/arcreate` and `/mag` run, look for any carousel, post, reel or story file marked `cut-from: brief` whose story has reached step 8, meaning the draft is checked with his changes in. Re-cut its words from that draft without asking first. Keep his order, his edits and his cuts wherever the line still holds, and change only what the article now says differently. Then set `cut-from: draft <date>`, `status: for-your-yes` and `stage: words`, even if he had already said yes, and write a `## What changed` section with one plain line per change (for example "Slide 6: the door line now matches the article's ending"). If nothing changed, update `cut-from` and leave the status alone.
      - **Never guess a photo.** In stop 1, slides carry no `photo:` at all. In stop 2, a slide names a real file, `photo: IMG_2041.jpg`, or stays unmatched and says so. Never describe a picture that may not exist. (The first Hong Kong lineup invented 5 of its 8 photos.) The best real photo goes on slide 1 or 2. It can't post until every photo-led slide has a real photo.

@@ -1,6 +1,6 @@
 # The magazine page
 
-Adrian decides and reads here: http://localhost:8766/ on this Mac, and http://100.90.156.97:8766/ from his phone (this Mac's Tailscale address; the phone needs the Tailscale app on and signed in). Nothing outside his tailnet can reach it. Vault file cards and links open blank for him, so never send those.
+Adrian decides and reads here: http://localhost:8766/ on this Mac, and this Mac's Tailscale address on port 8766 from his phone (this Mac's Tailscale address; the phone needs the Tailscale app on and signed in). Nothing outside his tailnet can reach it. Vault file cards and links open blank for him, so never send those.
 
 It starts with the Mac and restarts itself (login item `com.teajia.mag-page`, logs in `/tmp/mag-page.*.log`; it is also on i64os's Artifact Shelf under teajia). If it is somehow not running, restart it with `launchctl kickstart -k gui/$(id -u)/com.teajia.mag-page`, or start it by hand:
 

@@ -6,7 +6,7 @@ Research thread, 11 November 2026. Written for Adrian to read on a phone.
 
 ---
 
-**Added later the same day.** Adrian, as passed on by the home thread, 11 November 2026: "Yeah, not just all of this, but also the way that people connect these hive minds or knowledge graphs together. Especially with AI, a lot of people are trying to do this sort of thing. I have not been sold on your UI design yet. So I'm more looking at copying something out there and iterating it or making it better." That added a ninth question (how people connect knowledge graphs and "hive minds", and AI built on top of them) and moved the most useful part of this report to the interface shortlist at the top of the phone page. I could not get screenshots or videos, because the sandbox blocks outside sites. Each candidate below has an address you can open and try on your phone.
+**Added later the same day.** A ninth question was added (how people connect knowledge graphs and "hive minds", and AI built on top of them), and the most useful part of this report moved to the interface shortlist at the top of the phone page. I could not get screenshots or videos, because the sandbox blocks outside sites. Each candidate below has an address you can open and try on your phone.
 
 ---
 

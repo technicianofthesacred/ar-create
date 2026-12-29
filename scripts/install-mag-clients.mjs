@@ -59,6 +59,9 @@ export function plan({skillsDir, buildsDir}) {
   return files;
 }
 
+/** A general version of a file its owner keeps privately: it may be added, but never replaces what is installed. */
+export const isGeneralVersion = bytes => bytes.includes('privateEditorialDir');
+
 export function inspect(files, {versions = committedVersions} = {}) {
   return files.map(f => {
     const current = hashOf(f.to), source = fs.existsSync(f.from) ? fs.readFileSync(f.from) : null, next = source ? sha(source) : null;
@@ -67,6 +70,7 @@ export function inspect(files, {versions = committedVersions} = {}) {
     if (!source) action = 'refuse: the new version is missing from the repo';
     else if (f.keepOriginal) action = current !== null ? (current === f.originalSha ? 'already installed' : 'refuse: a different legacy copy is already there') : next === f.originalSha ? 'copy original' : 'refuse: mag-intake.sh is not the original this was built for';
     else if (current === next) action = 'already installed';
+    else if (current !== null && isGeneralVersion(source)) action = 'kept: the installed version is the owner\'s own';
     else if (current === null) action = f.isNew ? 'add' : 'refuse: the original is missing';
     else if (ours) action = 'replace';
     else if (f.isNew) action = 'refuse: a file is already there that this did not make';

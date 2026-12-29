@@ -5,6 +5,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import {createHash} from 'node:crypto';
+import {inspect} from '../scripts/install-mag-clients.mjs';
 import {loadConfig} from '../config.mjs';
 import {EDITORIAL_ROOT, ruleLocation} from '../runtime/services/editorial-rules.mjs';
 import {createMagazineVault} from '../runtime/services/magazine-vault/index.mjs';
@@ -50,4 +52,12 @@ test('the setting takes a real folder outside the checkout, and is off by defaul
   assert.equal(load({privateEditorialDir: dir}).privateEditorialDir, dir);
   assert.throws(() => load({privateEditorialDir: EDITORIAL_ROOT}), /outside the package checkout/);
   assert.throws(() => load({privateEditorialDir: path.join(dir, 'missing')}));
+});
+
+test('the client installer adds a general version, but never puts it over an owner\'s own installed file', t => {
+  const dir = folder(t, {'general.md': 'Yours lives in privateEditorialDir.\n', 'owner.md': 'invented owner text\n'});
+  const row = to => ({from: path.join(dir, 'general.md'), to: path.join(dir, to), label: to, originalSha: null, isNew: true, mode: 0o644});
+  const [over, fresh] = inspect([row('owner.md'), row('not-there.md')], {versions: () => [createHash('sha256').update('invented owner text\n').digest('hex')]});
+  assert.match(over.action, /^kept/);
+  assert.equal(fresh.action, 'add');
 });
