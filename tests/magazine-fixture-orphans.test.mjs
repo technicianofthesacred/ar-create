@@ -48,6 +48,9 @@ test('a run that throws before its cleanup leaves no server and no fixture folde
 });
 
 test('a fixture is still made when another run removes the empty scratch folder at that moment', t => {
+  // Test files run side by side, so a real watcher could empty SCRATCH here too and add a fourth try. This folder keeps it in use.
+  const held = scratchFolder('held-' + process.pid + '-' + Date.now());
+  t.after(() => fs.rmSync(held, {recursive: true, force: true}));
   let calls = 0;
   const mkdir = (dir, options) => {
     if (++calls < 3) throw Object.assign(new Error('ENOENT: no such file or directory, mkdir'), {code: 'ENOENT'});
