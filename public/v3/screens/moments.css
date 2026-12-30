@@ -144,9 +144,9 @@
 .v3-moments :is(.m3-text-pick,.m3-next,.m3-switch) small{color:var(--fg-muted);font:400 var(--size-detail)/var(--lh-ui) var(--font-ui)}
 .v3-moments :is(.m3-text-pick,.m3-next) small{display:block}
 .v3-moments .m3-sheet{min-width:0;padding:44px 52px 40px;border-radius:var(--r-surface);background:var(--surface-panel)}
-.v3-moments .m3-in{animation:m3-in calc(var(--dur)*1.4) var(--ease)}
-@keyframes m3-in{from{opacity:0;transform:translateY(6px)}}
-@media (prefers-reduced-motion:reduce){.v3-moments .m3-in{animation:none}}
+.v3-moments .m3-in{transition:opacity calc(var(--dur)*1.4) var(--ease),transform calc(var(--dur)*1.4) var(--ease)}
+@starting-style{.v3-moments .m3-in{opacity:0;transform:translateY(6px)}}
+@media (prefers-reduced-motion:reduce){.v3-moments .m3-in{transition:none}}
 .v3-moments .m3-sheet>div>header{position:relative;margin-bottom:32px;padding-right:44px}
 .v3-moments .m3-sheet h2{font:400 calc(var(--size-display)*1.12)/1.2 var(--font-words);overflow-wrap:anywhere}
 .v3-moments .m3-sheet header>p{margin-top:6px}
