@@ -1,8 +1,9 @@
 /* Version three: one idea on its own page. It opens with its picture and a box to write or talk in; then its interviews and
    other long texts, one at a time beside their list (on a phone, under a bar that switches them); then short notes, and
    the moments he put in it from any recording, in his order: hear one, hear them all in a row, move them, take one out. His
-   words are kept exactly as they are; a recording is written out by itself. Its name, angle, photos and stage are changed in
-   its panel on the board (ideas.js). Groups, links and things found for it are drawn but not built. */
+   words are kept exactly as they are; a recording is written out by itself. Its name is changed by pressing it; under the
+   top are the ideas it goes with, each with why, to keep or take away. Its angle, photos and stage are changed in its panel
+   on the board (ideas.js). Groups and things found for it are drawn but not built. */
 (function(v2){
  'use strict';
  const M=v2.shared.moments,R=v2.shared.reading,{esc,icon,say,undo}=v2.ui;
@@ -20,7 +21,7 @@
   mount(el,ctx){const s=screen(el.querySelector('[data-m3-page]'),ctx);ctx.leaveIdea=s.leave;return s.ready;},unmount(el,ctx){ctx.leaveIdea?.();}});
 
  function screen(el,ctx){
-  const id=ctx.params.id,S={gone:false,idea:null,moments:[],held:[],silent:new Set(),words:new Map(),saving:false,tried:null};let off=null,chain=Promise.resolve();
+  const id=ctx.params.id,S={gone:false,idea:null,ideas:[],links:[],naming:false,moments:[],held:[],silent:new Set(),words:new Map(),saving:false,tried:null};let off=null,chain=Promise.resolve();
   const $=q=>el.querySelector(q);
   const player=M.player({changed:tone,missing:p=>{S.silent.add(p.jobId);say('The sound of “'+(S.moments.find(m=>m.id===p.key)?.recording||'that recording')+'” is not here, only its words.',{tone:'warn'});paint();}});
   const piece=m=>({key:m.id,jobId:m.jobId,start:m.start,end:m.end,exact:m.exact});
@@ -28,7 +29,7 @@
   const row=m=>`<li class="m3-card" data-m3-row="${esc(m.id)}"><span class="m3-grip" aria-hidden="true">${icon('grip')}</span><div><p>${esc(m.words)}</p>${m.note?`<small class="m3-note">${esc(m.note)}</small>`:''}<div class="m3-under"><button type="button" class="ar-icon m3-play" data-m3-play="${esc(m.id)}" data-name="Play this moment" aria-label="Play this moment"${S.silent.has(m.jobId)?' disabled':''}>${M.PLAY}</button><span class="m3-line"><i></i></span><span class="m3-long">${M.long(m.seconds)}</span><a href="${esc(v2.href('recordings/:id',{id:m.jobId},{moment:m.id}))}">${esc([m.recording,m.speaker].filter(Boolean).join(', '))}</a></div></div>${v2.isHuman()?`<button type="button" class="ar-icon m3-gone" data-m3-out="${esc(m.id)}" aria-label="Take this moment out" title="Take this moment out">${icon('close')}</button>`:''}</li>`;
   // ---------- the box: his words, written or spoken ----------
   function frame(){
-   el.innerHTML=`<div data-m3-head></div>${v2.isHuman()?`<form class="m3-box" data-m3-box><textarea data-m3-text rows="1" maxlength="20000" aria-label="Write in this idea" placeholder="Write, or press Talk and say it"></textarea><div><button type="button" class="ar-secondary" data-m3-talk>${icon('mic')}Talk</button><button type="submit" class="ar-primary" data-m3-save hidden>Save</button></div></form>`:''}<section class="m3-reading" data-m3-reading hidden></section><section class="m3-kept" data-m3-held></section><section data-m3-moments></section>`;
+   el.innerHTML=`<div data-m3-head></div>${v2.isHuman()?`<form class="m3-box" data-m3-box><textarea data-m3-text rows="1" maxlength="20000" aria-label="Write in this idea" placeholder="Write, or press Talk and say it"></textarea><div><button type="button" class="ar-secondary" data-m3-talk>${icon('mic')}Talk</button><button type="submit" class="ar-primary" data-m3-save hidden>Save</button></div></form>`:''}<section class="m3-goes" data-m3-goes hidden></section><section class="m3-reading" data-m3-reading hidden></section><section class="m3-kept" data-m3-held></section><section data-m3-moments></section>`;
    const t=$('[data-m3-text]');if(!t)return;t.value=draftOf(id);boxed();
    t.addEventListener('input',()=>{keepDraft(id,t.value);boxed();});
    t.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.metaKey||e.ctrlKey)){e.preventDefault();void write();}});
@@ -110,12 +111,53 @@
   // Writing out takes a while and says nothing when it is done, so a recording still on its way is asked about again.
   let soon=0;const waiting=()=>{clearTimeout(soon);if(!S.gone&&S.held.some(h=>['queued','running'].includes(h.job?.state)))soon=setTimeout(()=>void load(),5000);};
 
+  // ---------- its name, its series, and the ideas it goes with ----------
+  const hrefOf=other=>esc(v2.href('idea/:id',{id:other}));
+  function seriesOf(i){
+   if(!i.series)return '';const parts=S.ideas.filter(x=>x.series?.name===i.series.name).sort((a,b)=>a.series.part-b.series.part);
+   return parts.length<2?`Part ${i.series.part} of ${esc(i.series.name)}`:esc(i.series.name)+': '+parts.map(x=>{const says=x.series.part+' '+esc(x.name);return x.id===id?says:`<a href="${hrefOf(x.id)}">${says}</a>`;}).join(', ');
+  }
+  /** Each idea joined to this one, and why. A suggestion waits for his Keep; one with no photo borrows this idea's, and stands last. */
+  function paintGoes(){
+   const box=$('[data-m3-goes]'),all=S.links.filter(l=>l.a===id||l.b===id).map(l=>({...l,other:S.ideas.find(x=>x.id===(l.a===id?l.b:l.a))})).filter(l=>l.other).sort((a,b)=>!a.other.photos[0]-!b.other.photos[0]);
+   box.hidden=!all.length;
+   const held=box.contains(document.activeElement)?document.activeElement.dataset.m3Keep||document.activeElement.dataset.m3Unlink:null;
+   box.innerHTML=all.length?`<h2>Goes with</h2><ul>${all.map(({other:o,note,status})=>{
+    const why=(note||'').replace(/^(?:Supports|Challenges|Inspires): */,''),pic=o.photos[0]||S.idea.photos[0],waits=status==='proposed';
+    return `<li><a href="${hrefOf(o.id)}">${pic?`<img src="${esc(M.blob(pic))}" alt="">`:''}<span><b>${esc(o.name)}</b>${why?`<small>${esc(why[0].toUpperCase()+why.slice(1))}</small>`:''}</span></a>${v2.isHuman()?`<div>${waits?`<button type="button" class="ar-quiet" data-m3-keep="${esc(o.id)}" aria-label="${esc('Keep '+o.name)}">Keep</button>`:''}<button type="button" class="ar-quiet" data-m3-unlink="${esc(o.id)}" aria-label="${esc((waits?'Not this one: ':'Take away ')+o.name)}">${waits?'Not this one':'Take away'}</button></div>`:''}</li>`;}).join('')}</ul>`:'';
+   if(held)box.querySelector(`[data-m3-unlink="${held}"]`)?.focus({preventScroll:true});
+  }
+  async function join(other,more,done){
+   try{await change(()=>v2.call('ideas.link',{a:id,b:other,...more}));await load();done?.();}
+   catch(error){say(error?.message||'That could not be saved. Nothing was changed.',{tone:'bad'});await load();}
+  }
+  function unlink(other){
+   const was=S.links.find(l=>(l.a===id&&l.b===other)||(l.b===id&&l.a===other)),o=S.ideas.find(x=>x.id===other);if(!was)return;
+   return join(other,{remove:true},()=>undo('“'+o.name+'” no longer goes with this idea.',()=>join(other,was.note?{note:was.note}:{})));
+  }
+  const rename=async name=>{await change(()=>v2.call('research-topics.save',{id,...v2.expect(S.idea),name}));await load();};
+  /** The name becomes a field where it stands. Enter or leaving it saves; Escape leaves the name as it was. */
+  function nameIt(){
+   if(S.naming)return;const h=$('.m3-top h1'),was=S.idea.name;S.naming=true;let busy=false;
+   h.innerHTML=`<textarea class="m3-naming" rows="1" maxlength="200" aria-label="Name of this idea">${esc(was)}</textarea>`;
+   const t=h.firstChild,fit=()=>{t.style.height='';t.style.height=t.scrollHeight+2+'px';},shut=focus=>{S.naming=false;if(S.gone)return;paint();if(focus)$('[data-m3-name]')?.focus();};
+   fit();t.focus();t.select();
+   const save=async focus=>{
+    if(busy||!S.naming)return;const name=t.value.replace(/\s+/g,' ').trim();if(!name||name===was)return shut(focus);busy=true;
+    try{await rename(name);shut(focus);undo('The name is changed.',()=>rename(was));}
+    catch(error){busy=false;say((error?.message||'The name could not be saved.')+' Your new name is still in the box.',{tone:'bad'});await load();}
+   };
+   t.addEventListener('input',fit);t.addEventListener('blur',()=>void save(false));
+   t.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();void save(true);}else if(e.key==='Escape'){e.preventDefault();shut(true);}});
+  }
+
   function paint(){
    if(S.gone||!S.idea)return;const i=S.idea,n=S.moments.length,total=S.moments.reduce((t,m)=>t+m.seconds,0),can=S.moments.some(m=>!S.silent.has(m.jobId));
-   const facts=[v2.shared.ideas.formsSay(i.forms).replace(/, ([^,]*)$/,' and $1'),i.series?'part '+i.series.part+' of '+i.series.name:'',i.stage==='idea'?'':STAGE[i.stage].toLowerCase()].filter(Boolean).join(', '),note=R.note(i.note);
+   const facts=[v2.shared.ideas.formsSay(i.forms).replace(/, ([^,]*)$/,' and $1'),i.stage==='idea'?'':STAGE[i.stage].toLowerCase()].filter(Boolean).join(', '),line=[facts?esc(facts[0].toUpperCase()+facts.slice(1)):'',seriesOf(i)].filter(Boolean).join('. '),note=R.note(i.note);
    off?.();off=null;ctx.setTitle(i.name);if(!$('[data-m3-head]'))frame();
-   $('[data-m3-head]').innerHTML=`<a class="ar-quiet m3-back" href="#/">${icon('back')}Ideas</a><header class="m3-top">${i.photos[0]?`<img src="${esc(M.blob(i.photos[0]))}" alt="">`:''}<div><h1>${esc(i.name)}</h1>${note.html?`<p class="m3-angle">${note.html}</p>`:''}${facts?`<p class="m3-quiet">${esc(facts[0].toUpperCase()+facts.slice(1))}</p>`:''}<div class="m3-acts">${note.research?`<a class="ar-link" href="${esc(note.research)}" target="_blank" rel="noopener">Read the research</a>`:''}<a class="ar-quiet" href="${esc(v2.href('',{},{idea:id}))}" aria-label="Edit this idea">Edit</a></div></div></header>`;
-   paintReading();const long=new Set(readings()),short=S.held.filter(h=>!long.has(h));
+   // A name he is in the middle of is never drawn over.
+   if(!S.naming)$('[data-m3-head]').innerHTML=`<a class="ar-quiet m3-back" href="#/">${icon('back')}Ideas</a><header class="m3-top">${i.photos[0]?`<img src="${esc(M.blob(i.photos[0]))}" alt="">`:''}<div><h1>${v2.isHuman()?`<button type="button" class="m3-name" data-m3-name title="Change the name">${esc(i.name)}</button>`:esc(i.name)}</h1>${note.html?`<p class="m3-angle">${note.html}</p>`:''}${line?`<p class="m3-quiet m3-facts">${line}</p>`:''}<div class="m3-acts">${note.research?`<a class="ar-link" href="${esc(note.research)}" target="_blank" rel="noopener">Read the research</a>`:''}<a class="ar-quiet" href="${esc(v2.href('',{},{idea:id}))}" aria-label="Edit this idea">Edit</a></div></div></header>`;
+   paintGoes();paintReading();const long=new Set(readings()),short=S.held.filter(h=>!long.has(h));
    $('[data-m3-held]').innerHTML=short.length?`<h2>Written and said</h2><ol>${short.map(keptRow).join('')}</ol>`:'';
    $('[data-m3-moments]').innerHTML=`<div class="m3-order"><h2>In your order</h2>${n?`<span class="m3-quiet">${M.count(n,'moment')}, ${M.long(total)}</span>`:''}<span class="m3-grow"></span>${n?`<button type="button" class="ar-secondary m3-all" data-m3-all${can?'':' disabled'}>${M.PLAY}<span>Play in this order</span></button>`:''}<a class="${n?'ar-secondary':'ar-primary'}" href="${esc(v2.href('recordings'))}">Add from a recording</a></div>
  ${n?`<ol class="m3-cards" data-m3-cards>${S.moments.map(row).join('')}</ol>`:'<p class="m3-quiet m3-empty">Nothing here yet. Open a recording, select the words that belong to this idea, and add them.</p>'}`;
@@ -130,7 +172,7 @@
   /** One change at a time; only this idea's moments are read back. */
   const change=run=>{const next=chain.then(run);chain=next.catch(()=>{});return next;};
   async function load(){
-   try{const [board,r,h]=await Promise.all([v2.call('ideas'),v2.call('moments',{ideaId:id}),v2.call('ideas.held',{id}).catch(e=>{if(e?.status===404)return {held:[]};throw e;})]),held=await withJobs(h.held);if(S.gone)return;S.held=held;S.idea=board.ideas.find(i=>i.id===id)||null;S.moments=r.moments;
+   try{const [board,r,h]=await Promise.all([v2.call('ideas'),v2.call('moments',{ideaId:id}),v2.call('ideas.held',{id}).catch(e=>{if(e?.status===404)return {held:[]};throw e;})]),held=await withJobs(h.held);if(S.gone)return;S.held=held;S.ideas=board.ideas;S.links=board.links||[];S.idea=board.ideas.find(i=>i.id===id)||null;S.moments=r.moments;
     if(!S.idea){el.innerHTML=v2.ui.none({title:'This idea is not on the board',lines:['It may have been let go, or the link is old.'],actions:[{href:'#/',label:'Back to Ideas'}]});return;}for(const w of S.words.values())w.fresh=false;paint();waiting();void readWords();}
    catch(error){if(S.gone)return;if(S.idea)say(error?.message||'This idea could not be read again.',{tone:'bad'});else el.innerHTML=v2.ui.none({title:'This idea could not be read',lines:[error?.message||''],actions:[{href:'#/',label:'Back to Ideas'}]});}
   }
@@ -148,6 +190,9 @@
    if('m3All' in d)return b.classList.contains('on')?player.stop():player.toggle(S.moments.filter(m=>!S.silent.has(m.jobId)).map(piece));
    if(d.m3Play)return b.classList.contains('on')?player.stop():player.toggle(pieceOf(d.m3Play));
    if('m3Talk' in d)return talk();
+   if('m3Name' in d)return nameIt();
+   if(d.m3Keep)return void join(d.m3Keep);
+   if(d.m3Unlink)return void unlink(d.m3Unlink);
    if(d.m3Off)return void takeKept(d.m3Off);
    if(d.m3Read)return readOne(d.m3Read);
    if('m3Switch' in d)return switchText();
