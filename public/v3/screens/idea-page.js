@@ -1,12 +1,15 @@
-/* Version three: one idea on its own page. It opens with a box to write or talk in; then what he wrote and said there, and
+/* Version three: one idea on its own page. It opens with its picture and a box to write or talk in; then its interviews and
+   other long texts, one at a time beside their list (on a phone, under a bar that switches them); then short notes, and
    the moments he put in it from any recording, in his order: hear one, hear them all in a row, move them, take one out. His
    words are kept exactly as they are; a recording is written out by itself. Its name, angle, photos and stage are changed in
    its panel on the board (ideas.js). Groups, links and things found for it are drawn but not built. */
 (function(v2){
  'use strict';
- const M=v2.shared.moments,{esc,icon,say,undo}=v2.ui;
+ const M=v2.shared.moments,R=v2.shared.reading,{esc,icon,say,undo}=v2.ui;
  const STAGE={idea:'Idea',drafting:'Drafting',made:'Made',posted:'Posted'};
- const root=window,DRAFT='ar-idea-words:',LONG=700;
+ const root=window,DRAFT='ar-idea-words:',LONG=R.LONG;
+ // Which text he was reading in each idea, how far down each one he was, and which are open to the end.
+ const chosen=new Map(),places=new Map(),opened=new Set();
  // Words typed and not saved yet stay with their idea when he leaves the page and comes back.
  const drafts=new Map(),draftOf=id=>{if(drafts.has(id))return drafts.get(id);try{return root.sessionStorage.getItem(DRAFT+id)||'';}catch{return '';}};
  const keepDraft=(id,text)=>{drafts.set(id,text);try{text?root.sessionStorage.setItem(DRAFT+id,text):root.sessionStorage.removeItem(DRAFT+id);}catch{/* this tab keeps it */}};
@@ -17,7 +20,7 @@
   mount(el,ctx){const s=screen(el.querySelector('[data-m3-page]'),ctx);ctx.leaveIdea=s.leave;return s.ready;},unmount(el,ctx){ctx.leaveIdea?.();}});
 
  function screen(el,ctx){
-  const id=ctx.params.id,S={gone:false,idea:null,moments:[],held:[],silent:new Set(),full:new Set(),words:new Map(),saving:false,tried:null};let off=null,chain=Promise.resolve();
+  const id=ctx.params.id,S={gone:false,idea:null,moments:[],held:[],silent:new Set(),words:new Map(),saving:false,tried:null};let off=null,chain=Promise.resolve();
   const $=q=>el.querySelector(q);
   const player=M.player({changed:tone,missing:p=>{S.silent.add(p.jobId);say('The sound of “'+(S.moments.find(m=>m.id===p.key)?.recording||'that recording')+'” is not here, only its words.',{tone:'warn'});paint();}});
   const piece=m=>({key:m.id,jobId:m.jobId,start:m.start,end:m.end,exact:m.exact});
@@ -25,7 +28,7 @@
   const row=m=>`<li class="m3-card" data-m3-row="${esc(m.id)}"><span class="m3-grip" aria-hidden="true">${icon('grip')}</span><div><p>${esc(m.words)}</p>${m.note?`<small class="m3-note">${esc(m.note)}</small>`:''}<div class="m3-under"><button type="button" class="ar-icon m3-play" data-m3-play="${esc(m.id)}" data-name="Play this moment" aria-label="Play this moment"${S.silent.has(m.jobId)?' disabled':''}>${M.PLAY}</button><span class="m3-line"><i></i></span><span class="m3-long">${M.long(m.seconds)}</span><a href="${esc(v2.href('recordings/:id',{id:m.jobId},{moment:m.id}))}">${esc([m.recording,m.speaker].filter(Boolean).join(', '))}</a></div></div>${v2.isHuman()?`<button type="button" class="ar-icon m3-gone" data-m3-out="${esc(m.id)}" aria-label="Take this moment out" title="Take this moment out">${icon('close')}</button>`:''}</li>`;
   // ---------- the box: his words, written or spoken ----------
   function frame(){
-   el.innerHTML=`<div data-m3-head></div>${v2.isHuman()?`<form class="m3-box" data-m3-box><textarea data-m3-text rows="2" maxlength="20000" aria-label="Write in this idea" placeholder="Write, or press Talk and say it"></textarea><div><button type="button" class="ar-secondary" data-m3-talk>${icon('mic')}Talk</button><span class="m3-grow"></span><button type="submit" class="ar-primary" data-m3-save hidden>Save</button></div></form>`:''}<section class="m3-kept" data-m3-held></section><section data-m3-moments></section>`;
+   el.innerHTML=`<div data-m3-head></div>${v2.isHuman()?`<form class="m3-box" data-m3-box><textarea data-m3-text rows="1" maxlength="20000" aria-label="Write in this idea" placeholder="Write, or press Talk and say it"></textarea><div><button type="button" class="ar-secondary" data-m3-talk>${icon('mic')}Talk</button><button type="submit" class="ar-primary" data-m3-save hidden>Save</button></div></form>`:''}<section class="m3-reading" data-m3-reading hidden></section><section class="m3-kept" data-m3-held></section><section data-m3-moments></section>`;
    const t=$('[data-m3-text]');if(!t)return;t.value=draftOf(id);boxed();
    t.addEventListener('input',()=>{keepDraft(id,t.value);boxed();});
    t.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.metaKey||e.ctrlKey)){e.preventDefault();void write();}});
@@ -61,31 +64,34 @@
 
   // ---------- what he wrote and said here ----------
   const saidIn=h=>h.job?S.words.get(h.job.id)?.text:undefined;
-  /** A Library file written with headings and bold reads as it was meant to; his own notes and what was said stay as they are.
-      Only how it looks: the words on the page are the words in the file. */
-  const MARKED=/^#{1,6}\s|\*\*[^*\n]+\*\*/m,RULE=/^\s*(?:-{3,}|\*{3,}|_{3,})\s*$/,ROW=/^\s*\|.*\|\s*$/,DASHES=/^[\s|:-]+$/;
-  function formatted(text){
-   const reader=root.studyReadableMarkdown,out=[];let kind='',part=[];
-   const cells=l=>l.trim().slice(1,-1).split(/(?<!\\)\|/).map(c=>reader.inline(c.trim().replace(/\\\|/g,'|')));
-   const end=()=>{
-    if(kind==='row'){const [top,...rest]=part.filter(l=>!DASHES.test(l)).map(cells);if(top)out.push(`<div class="m3-table" tabindex="0" role="region" aria-label="Table"><table><thead><tr>${top.map(c=>`<th scope="col">${c}</th>`).join('')}</tr></thead><tbody>${rest.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`);}
-    // The page and this part of it have the headings above these.
-    else if(part.length)out.push(reader.render(part.join('\n')).replace(/<(\/?)h([1-3])>/g,(_,close,n)=>`<${close}h${n==='3'?4:3}>`));
-    part=[];};
-   const fenced=/^\s*```/m.test(text);
-   for(const line of text.replace(/\r\n?/g,'\n').replace(/\[\[(?!term:)(?:[^\]|\n]*\|)?([^\]|\n]+)\]\]/g,'$1').split('\n')){
-    if(!fenced&&RULE.test(line)){end();kind='';out.push('<hr>');continue;}
-    const now=!fenced&&ROW.test(line)?'row':'';if(now!==kind){end();kind=now;}part.push(line);}
-   end();return out.join('');}
-  /** The start of a marked text, ended at a whole line, so no mark is cut in two. */
-  function opening(text){
-   const lines=text.slice(0,LONG).split('\n');if(lines.length>1)lines.pop();while(lines.length>1&&(!lines.at(-1).trim()||/^#{1,6}\s/.test(lines.at(-1))||RULE.test(lines.at(-1))))lines.pop();
-   const last=lines.at(-1);if(ROW.test(last))return lines.join('\n')+'\n\n…';
-   lines[lines.length-1]=((last.split('**').length%2)?last:last.replace(/\*\*(?!.*\*\*)/,'')).replace(/\s+$/,'')+'…';return lines.join('\n');}
+  const wordsOf=h=>h.kind==='words'?h.words:h.kind==='recording'?saidIn(h):'';
+  // ---------- the long texts: a list, and the one he is reading ----------
+  const laid=new Map();
+  const readings=()=>S.held.filter(h=>(wordsOf(h)||'').length>LONG);
+  const layout=h=>{const words=wordsOf(h),was=laid.get(h.sourceId);if(was?.words===words)return was.r;const r=R.read(h,words);laid.set(h.sourceId,{words,r});return r;};
+  const current=()=>{const all=readings();return all.find(h=>h.sourceId===chosen.get(id))||all[0]||null;};
+  const listed=(all,at)=>all.map(h=>{const r=layout(h);return `<button type="button" class="m3-text-pick" data-m3-read="${esc(h.sourceId)}"${h===at?' aria-current="true"':''}><span>${esc(r.name)}</span><small>${esc(r.kind)}, ${r.minutes} minute read</small></button>`;}).join('');
+  let drawn='';
+  function paintReading(){
+   const el2=$('[data-m3-reading]'),all=readings(),h=current();el2.hidden=!h;if(!h){drawn='';el2.innerHTML='';return;}
+   const r=layout(h),n=all.indexOf(h),next=all[(n+1)%all.length],key='s:'+h.sourceId,j=h.job,ready=j?.state==='done'&&j.transcriptReady!==false,b=R.body(r,opened.has(h.sourceId)),facts=[r.sub,[r.kind,r.date||(j?day(h.at):'')].filter(Boolean).join(', ')].filter(Boolean),about='About this '+(r.kind==='Interview'?'interview':r.kind==='Conversation'?'conversation':'text');
+   const html=`${all.length>1?`<nav class="m3-texts" aria-label="Interviews and texts">${listed(all,h)}</nav><button type="button" class="m3-switch" data-m3-switch aria-haspopup="dialog" aria-label="${esc(r.name)}, ${n+1} of ${all.length}. Change text"><b>${esc(r.name)}</b><small>${n+1} of ${all.length}</small>${icon('back')}</button>`:''}<article class="m3-sheet" data-m3-row="${esc(key)}" aria-label="${esc(r.name)}"><div class="m3-in"><header><h2>${esc(r.name)}</h2><p class="m3-quiet">${facts.map(esc).join('. ')}</p>${v2.isHuman()?`<button type="button" class="ar-icon m3-gone" data-m3-off="${esc(h.sourceId)}" aria-label="Take this out" title="Take this out">${icon('close')}</button>`:''}${j?`<div class="m3-under"><button type="button" class="ar-icon m3-play" data-m3-play="${esc(key)}" data-name="Play what you said" aria-label="Play what you said"${S.silent.has(j.id)?' disabled':''}>${M.PLAY}</button><span class="m3-line"><i></i></span>${j.durationSeconds?`<span class="m3-long">${M.long(j.durationSeconds)}</span>`:''}${ready?`<a href="${esc(v2.href('recordings/:id',{id:j.id}))}">Open the recording</a>`:''}</div>`:''}${r.about?`<details class="m3-aboutit"><summary>${about}</summary><div class="m3-text">${R.formatted(r.about)}</div></details>`:''}</header><div class="m3-text m3-long-text" data-m3-words>${b.html}</div>${b.more?`<button type="button" class="ar-secondary" data-m3-full="${esc(h.sourceId)}">Keep reading</button>`:opened.has(h.sourceId)?`<button type="button" class="ar-quiet" data-m3-full="${esc(h.sourceId)}">Show less</button>`:''}${all.length>1?`<button type="button" class="m3-next" data-m3-read="${esc(next.sourceId)}"><small>Next</small><span>${esc(layout(next).name)}</span></button>`:''}</div></article>`;
+   if(html===drawn)return;drawn=html;el2.classList.toggle('one',all.length<2);el2.innerHTML=html;
+  }
+  /** Another text, at the place he left it; the page moves only when he is already down in the reading. */
+  function readOne(sourceId){
+   const sec=$('[data-m3-reading]'),was=current(),band=parseFloat(root.getComputedStyle(sec).scrollMarginTop)||0,top=sec.getBoundingClientRect().top+root.scrollY-band;
+   if(was?.sourceId===sourceId)return;if(was)places.set(was.sourceId,root.scrollY-top);player.stop();chosen.set(id,sourceId);paintReading();tone(player.state());
+   if(root.scrollY>top||(places.get(sourceId)||0)>0)root.scrollTo(0,top+Math.max(0,places.get(sourceId)||0));
+  }
+  function switchText(){
+   const body=document.createElement('div');body.className='v3-moments m3-texts';body.innerHTML=listed(readings(),current());
+   const sheet=v2.ui.sheet({title:'Read another',body});body.addEventListener('click',e=>{const b=e.target.closest('[data-m3-read]');if(b){sheet.close();readOne(b.dataset.m3Read);}});
+  }
   function keptRow(h){
-   const key='s:'+h.sourceId,j=h.job,words=h.kind==='words'?h.words:h.kind==='recording'?saidIn(h):'',long=words?.length>LONG,open=S.full.has(key),marked=h.kind==='words'&&!!root.studyReadableMarkdown&&MARKED.test(words||''),shown=long&&!open?marked?opening(words):words.slice(0,LONG).replace(/\s+\S*$/,'')+'…':words;
+   const key='s:'+h.sourceId,j=h.job,words=wordsOf(h),shown=words,marked=h.kind==='words'&&/^#{1,6}\s|\*\*[^*\n]+\*\*/m.test(words||'');
    const ready=j?.state==='done'&&j.transcriptReady!==false,where=h.missing?'No longer in your Library':h.kind==='recording'&&!ready?STATE[j?.state]||'Not written out yet':'';
-   return `<li data-m3-row="${esc(key)}"><div>${shown?marked?`<div class="m3-text">${formatted(shown)}</div>`:`<p>${esc(shown)}</p>`:h.kind==='words'?'':`<p class="m3-wait">${esc(h.kind==='recording'?where||(words===''?'No words were heard in it.':'Reading its words…'):h.title)}</p>`}<div class="m3-under">${j?`<button type="button" class="ar-icon m3-play" data-m3-play="${esc(key)}" data-name="Play what you said" aria-label="Play what you said"${S.silent.has(j.id)?' disabled':''}>${M.PLAY}</button><span class="m3-line"><i></i></span>${j.durationSeconds?`<span class="m3-long">${M.long(j.durationSeconds)}</span>`:''}`:''}<time>${esc(day(h.at))}</time>${long?`<button type="button" class="ar-quiet" data-m3-full="${esc(key)}">${open?'Show less':'Show all of it'}</button>`:''}${ready?`<a href="${esc(v2.href('recordings/:id',{id:j.id}))}">Open the recording</a>`:''}</div></div>${v2.isHuman()?`<button type="button" class="ar-icon m3-gone" data-m3-off="${esc(h.sourceId)}" aria-label="Take this out" title="Take this out">${icon('close')}</button>`:''}</li>`;
+   return `<li data-m3-row="${esc(key)}"><div>${shown?marked?`<div class="m3-text">${R.formatted(shown)}</div>`:`<p>${esc(shown)}</p>`:h.kind==='words'?'':`<p class="m3-wait">${esc(h.kind==='recording'?where||(words===''?'No words were heard in it.':'Reading its words…'):h.title)}</p>`}<div class="m3-under">${j?`<button type="button" class="ar-icon m3-play" data-m3-play="${esc(key)}" data-name="Play what you said" aria-label="Play what you said"${S.silent.has(j.id)?' disabled':''}>${M.PLAY}</button><span class="m3-line"><i></i></span>${j.durationSeconds?`<span class="m3-long">${M.long(j.durationSeconds)}</span>`:''}`:''}<time>${esc(day(h.at))}</time>${ready?`<a href="${esc(v2.href('recordings/:id',{id:j.id}))}">Open the recording</a>`:''}</div></div>${v2.isHuman()?`<button type="button" class="ar-icon m3-gone" data-m3-off="${esc(h.sourceId)}" aria-label="Take this out" title="Take this out">${icon('close')}</button>`:''}</li>`;
   }
   /** The recordings among them, each with where its transcript stands, and its words once they are there. */
   async function withJobs(held){
@@ -106,10 +112,11 @@
 
   function paint(){
    if(S.gone||!S.idea)return;const i=S.idea,n=S.moments.length,total=S.moments.reduce((t,m)=>t+m.seconds,0),can=S.moments.some(m=>!S.silent.has(m.jobId));
-   const facts=[v2.shared.ideas.formsSay(i.forms),STAGE[i.stage],i.series?i.series.name+', part '+i.series.part:''].filter(Boolean);
+   const facts=[v2.shared.ideas.formsSay(i.forms).replace(/, ([^,]*)$/,' and $1'),i.series?'part '+i.series.part+' of '+i.series.name:'',i.stage==='idea'?'':STAGE[i.stage].toLowerCase()].filter(Boolean).join(', '),note=R.note(i.note);
    off?.();off=null;ctx.setTitle(i.name);if(!$('[data-m3-head]'))frame();
-   $('[data-m3-head]').innerHTML=`<a class="ar-quiet m3-back" href="#/">${icon('back')}Ideas</a><header class="m3-top">${i.photos[0]?`<img src="${esc(M.blob(i.photos[0]))}" alt="">`:''}<div><h1>${esc(i.name)}</h1>${i.note?`<p>${esc(i.note)}</p>`:''}<p class="m3-quiet">${facts.map(esc).join(' <i>|</i> ')}</p><a class="ar-secondary" href="${esc(v2.href('',{},{idea:id}))}">Change its details</a></div></header>`;
-   $('[data-m3-held]').innerHTML=S.held.length?`<h2>Written and said</h2><ol>${S.held.map(keptRow).join('')}</ol>`:'';
+   $('[data-m3-head]').innerHTML=`<a class="ar-quiet m3-back" href="#/">${icon('back')}Ideas</a><header class="m3-top">${i.photos[0]?`<img src="${esc(M.blob(i.photos[0]))}" alt="">`:''}<div><h1>${esc(i.name)}</h1>${note.html?`<p class="m3-angle">${note.html}</p>`:''}${facts?`<p class="m3-quiet">${esc(facts[0].toUpperCase()+facts.slice(1))}</p>`:''}<div class="m3-acts">${note.research?`<a class="ar-link" href="${esc(note.research)}" target="_blank" rel="noopener">Read the research</a>`:''}<a class="ar-quiet" href="${esc(v2.href('',{},{idea:id}))}" aria-label="Edit this idea">Edit</a></div></div></header>`;
+   paintReading();const long=new Set(readings()),short=S.held.filter(h=>!long.has(h));
+   $('[data-m3-held]').innerHTML=short.length?`<h2>Written and said</h2><ol>${short.map(keptRow).join('')}</ol>`:'';
    $('[data-m3-moments]').innerHTML=`<div class="m3-order"><h2>In your order</h2>${n?`<span class="m3-quiet">${M.count(n,'moment')}, ${M.long(total)}</span>`:''}<span class="m3-grow"></span>${n?`<button type="button" class="ar-secondary m3-all" data-m3-all${can?'':' disabled'}>${M.PLAY}<span>Play in this order</span></button>`:''}<a class="${n?'ar-secondary':'ar-primary'}" href="${esc(v2.href('recordings'))}">Add from a recording</a></div>
  ${n?`<ol class="m3-cards" data-m3-cards>${S.moments.map(row).join('')}</ol>`:'<p class="m3-quiet m3-empty">Nothing here yet. Open a recording, select the words that belong to this idea, and add them.</p>'}`;
    if(n>1&&v2.isHuman())off=v2.ui.reorder($('[data-m3-cards]'),{item:'li',label:li=>'“'+li.querySelector('p').textContent.slice(0,40)+'”',onMove:move});
@@ -142,7 +149,12 @@
    if(d.m3Play)return b.classList.contains('on')?player.stop():player.toggle(pieceOf(d.m3Play));
    if('m3Talk' in d)return talk();
    if(d.m3Off)return void takeKept(d.m3Off);
-   if(d.m3Full){S.full.has(d.m3Full)?S.full.delete(d.m3Full):S.full.add(d.m3Full);paint();return el.querySelector(`[data-m3-full="${d.m3Full}"]`)?.focus({preventScroll:true});}
+   if(d.m3Read)return readOne(d.m3Read);
+   if('m3Switch' in d)return switchText();
+   if(d.m3Full){
+    const more=!opened.has(d.m3Full),shown=$('[data-m3-words]').children.length;more?opened.add(d.m3Full):opened.delete(d.m3Full);paintReading();tone(player.state());
+    // Reading on starts at the first new words; folding it away goes back to where it begins.
+    const to=more?$('[data-m3-words]').children[shown]:$('[data-m3-reading]');if(to){to.tabIndex=-1;to.focus({preventScroll:more});if(!more)to.scrollIntoView?.();}return;}
    if(d.m3Out)return void takeOut(d.m3Out);
   });
   let later=0;const refresh=()=>{clearTimeout(later);later=setTimeout(()=>{void chain.then(()=>S.gone||el.querySelector('.v2-dragging')?null:load());},200);};

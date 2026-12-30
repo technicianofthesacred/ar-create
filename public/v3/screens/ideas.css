@@ -10,7 +10,7 @@
 
 /* ---------- the head: the name, what is shown, one place to say or type ---------- */
 .v3-ideas .i3-head{display:flex;align-items:center;gap:20px;flex:none;padding:12px 28px 10px}
-.v3-ideas .i3-head h1{margin:0 6px 0 0;font:600 var(--t-display)/var(--lh-tight) var(--font-ui)}
+.v3-ideas .i3-head h1{margin:0 6px 0 0;flex:none;white-space:nowrap;font:600 var(--t-display)/var(--lh-tight) var(--font-ui)}
 .v3-ideas .i3-filters,.v3-ideas .i3-filters>div{display:flex;align-items:center}
 .v3-ideas .i3-filters{gap:20px}
 .v3-ideas .i3-say{margin-left:auto;flex:0 1 360px;min-width:200px}
