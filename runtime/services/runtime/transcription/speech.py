@@ -35,8 +35,9 @@ def speech_windows(turns, duration, *, padding=0.3, max_seconds=30.0):
             windows.append((start, boundary))
             start = boundary
         if end > start:
-            # Merge nearby short speech runs only when the whole span fits.
-            if windows and start - windows[-1][1] <= 1.0 and end - windows[-1][0] <= max_seconds:
+            # Keep a pause inside its window whenever the whole span fits. Short
+            # clips cut at every pause lose context, and the decoder invents text.
+            if windows and end - windows[-1][0] <= max_seconds:
                 windows[-1] = (windows[-1][0], end)
             else:
                 windows.append((start, end))

@@ -50,16 +50,29 @@ def clean_whisper_result(result):
     return {'language':result.get('language'),'segments':segments}
 
 
+# Languages spoken in these recordings. Unrestricted detection on quiet windows
+# picks unrelated languages and invents text in them; an explicit language wins.
+SPOKEN_LANGUAGES = ("en", "zh", "yue")
+
+
+def spoken_language(probabilities, allowed=SPOKEN_LANGUAGES):
+    """Most likely allowed language; Cantonese is decoded with the Chinese model token."""
+    best = max(allowed, key=lambda code: probabilities.get(code, 0))
+    return "zh" if best == "yue" else best
+
+
 class MLXWhisperAdapter:
     timestamp_method = "whisper-native"
     def __init__(self, model: str = DEFAULT_MODEL, *, speech_gating: bool = True):
         self.model = model
         self.speech_gating = speech_gating
-        self.identity = f"mlx-whisper:{model}:speech-v2:{speech_gating}"
+        self.identity = f"mlx-whisper:{model}:speech-v3:{speech_gating}"
 
     def transcribe(self, audio, *, language, prompt, progress):
         import mlx_whisper
         progress({"detail": "Loading Whisper and transcribing; model progress is indeterminate"})
+        if language is None and self.speech_gating:
+            language = self.detect(audio)
         # Use the official decoder's native word alignment, not a second ASR stack.
         result = mlx_whisper.transcribe(
             str(audio), path_or_hf_repo=self.model, language=language,
@@ -69,6 +82,17 @@ class MLXWhisperAdapter:
             hallucination_silence_threshold=2.0,
         )
         return clean_whisper_result(result)
+
+    def detect(self, audio):
+        import mlx.core as mx
+        from mlx_whisper.audio import N_FRAMES, N_SAMPLES, log_mel_spectrogram, pad_or_trim
+        from mlx_whisper.decoding import detect_language
+        from mlx_whisper.transcribe import ModelHolder
+        # The decoder's own holder, so the weights load once.
+        model = ModelHolder.get_model(self.model, mx.float16)
+        mel = log_mel_spectrogram(str(audio), n_mels=model.dims.n_mels, padding=N_SAMPLES)
+        _, probabilities = detect_language(model, pad_or_trim(mel, N_FRAMES, axis=-2).astype(mx.float16))
+        return spoken_language(probabilities[0] if isinstance(probabilities, list) else probabilities)
 
 
 class CommunityDiarizationAdapter:
