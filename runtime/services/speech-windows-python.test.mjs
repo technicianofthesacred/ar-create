@@ -16,3 +16,14 @@ test('a quiet window is never read as an unrelated language, and Cantonese uses 
   assert.equal(run(`from transcription.adapters import spoken_language
 print(spoken_language({'nn':.8,'tr':.1,'en':.06,'zh':.04}), spoken_language({'yue':.5,'zh':.2,'en':.3}))`),'en zh');
 });
+test('a speech window that comes back empty is read once more without skipping silence',()=>{
+  assert.equal(run(`import sys,types
+calls=[]
+def transcribe(audio,**options):
+    calls.append(options['hallucination_silence_threshold'])
+    return {'language':'en','segments':[] if calls[-1] else [{'start':0,'end':1,'text':'kept'}]}
+sys.modules['mlx_whisper']=types.SimpleNamespace(transcribe=transcribe)
+from transcription.adapters import MLXWhisperAdapter
+result=MLXWhisperAdapter('m').transcribe('a.wav',language='en',prompt=None,progress=lambda event:None)
+print(calls,result['segments'][0]['text'])`),'[2.0, None] kept');
+});

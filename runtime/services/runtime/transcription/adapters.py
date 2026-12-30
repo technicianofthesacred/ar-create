@@ -73,14 +73,20 @@ class MLXWhisperAdapter:
         progress({"detail": "Loading Whisper and transcribing; model progress is indeterminate"})
         if language is None and self.speech_gating:
             language = self.detect(audio)
-        # Use the official decoder's native word alignment, not a second ASR stack.
-        result = mlx_whisper.transcribe(
-            str(audio), path_or_hf_repo=self.model, language=language,
-            initial_prompt=prompt, task="transcribe", word_timestamps=True,
-            verbose=False, condition_on_previous_text=False,
-            # Native upstream protection: skip long silence around anomalous words.
-            hallucination_silence_threshold=2.0,
-        )
+
+        def decode(silence):
+            # Use the official decoder's native word alignment, not a second ASR stack.
+            return mlx_whisper.transcribe(
+                str(audio), path_or_hf_repo=self.model, language=language,
+                initial_prompt=prompt, task="transcribe", word_timestamps=True,
+                verbose=False, condition_on_previous_text=False,
+                hallucination_silence_threshold=silence)
+
+        # Native upstream protection: skip long silence around anomalous words.
+        result = decode(2.0)
+        if self.speech_gating and not any(row["text"].strip() for row in result["segments"]):
+            # A window only exists where speech was detected; the skip can drop all of it.
+            result = decode(None)
         return clean_whisper_result(result)
 
     def detect(self, audio):
