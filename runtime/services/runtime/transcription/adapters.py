@@ -85,8 +85,11 @@ class MLXWhisperAdapter:
         # Native upstream protection: skip long silence around anomalous words.
         result = decode(2.0)
         if self.speech_gating and not any(row["text"].strip() for row in result["segments"]):
-            # A window only exists where speech was detected; the skip can drop all of it.
-            result = decode(None)
+            # The skip can drop a whole window of real speech. Keep only confident
+            # text from the second read: most empty windows are noise, not words.
+            result = clean_whisper_result(decode(None))
+            result["segments"] = [row for row in result["segments"] if row.get("avg_logprob", -math.inf) >= -1]
+            return result
         return clean_whisper_result(result)
 
     def detect(self, audio):
