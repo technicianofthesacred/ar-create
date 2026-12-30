@@ -98,10 +98,29 @@
 .v3-moments .m3-box textarea::placeholder{color:var(--fg-muted);opacity:1}
 .v3-moments .m3-box>div{display:flex;align-items:center;gap:8px;padding:8px;border-top:1px solid var(--edge)}
 .v3-moments .m3-kept h2{margin:32px 0 4px;font:600 var(--size-card-title)/var(--lh-tight) var(--font-ui)}
-.v3-moments .m3-kept ol{list-style:none}
-.v3-moments .m3-kept li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 14px;align-items:start;padding:14px 0;border-bottom:1px solid var(--edge)}
+.v3-moments .m3-kept>ol{list-style:none}
+.v3-moments .m3-kept>ol>li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 14px;align-items:start;padding:14px 0;border-bottom:1px solid var(--edge)}
 .v3-moments .m3-kept p{font:400 var(--size-reading)/var(--lh-ui) var(--font-words);white-space:pre-line;overflow-wrap:anywhere}
 .v3-moments .m3-kept p.m3-wait{color:var(--fg-muted);font:400 var(--size-ui)/var(--lh-ui) var(--font-ui)}
+/* A Library file with headings and bold in it. */
+.v3-moments .m3-text{font:400 var(--size-reading)/var(--lh-ui) var(--font-words);overflow-wrap:anywhere}
+.v3-moments .m3-text>*{margin:0 0 14px}
+.v3-moments .m3-text>:last-child{margin-bottom:0}
+.v3-moments .m3-text :is(h3,h4){margin:26px 0 8px;font:600 var(--size-card-title)/var(--lh-tight) var(--font-ui)}
+.v3-moments .m3-text h4{margin-top:20px;font-size:var(--size-ui)}
+.v3-moments .m3-text>:is(h3,h4):first-child{margin-top:0}
+.v3-moments .m3-text strong{font-weight:600}
+.v3-moments .m3-text :is(ul,ol){padding-left:22px}
+.v3-moments .m3-text ul{list-style:disc}
+.v3-moments .m3-text ol{list-style:decimal}
+.v3-moments .m3-text li{margin:0 0 4px}
+.v3-moments .m3-text blockquote{padding-left:14px;border-left:2px solid var(--edge-strong);color:var(--fg-soft)}
+.v3-moments .m3-text hr{height:0;margin:20px 0;border:0;border-top:1px solid var(--edge)}
+.v3-moments .m3-table{overflow-x:auto}
+.v3-moments .m3-table table{min-width:100%;border-collapse:collapse;font:400 var(--size-table)/var(--lh-ui) var(--font-ui)}
+.v3-moments .m3-table :is(th,td){min-width:110px;padding:8px 14px 8px 0;border-bottom:1px solid var(--edge);text-align:left;vertical-align:top}
+.v3-moments .m3-table :is(th,td):first-child{min-width:0}
+.v3-moments .m3-table th{font-weight:600}
 .v3-moments .m3-kept .m3-under{margin-top:4px;min-height:32px}
 .v3-moments .m3-kept .m3-play{margin-left:-10px}
 .v3-moments .m3-kept li>.m3-gone{opacity:0}

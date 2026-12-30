@@ -76,6 +76,19 @@ await check('in the box he writes, and talks: both are kept in the idea', async 
   await p.locator('[data-m3-talk]').click(); await p.locator('[data-cap="stop"]').waitFor(); await p.waitForTimeout(1500); await p.locator('[data-cap="stop"]').click(); await p.locator('[data-cap="save"]').click();
   await until(async () => await p.locator('.m3-kept li').count() === 2, 'the recording is in the idea'); const h = (await (await fetch(base + '/api/ideas/held?id=' + pot, {headers})).json()).held; assert.deepEqual(h.map(x => x.kind).sort(), ['recording', 'words']); assert.deepEqual(errors, []); await ctx.close();
 });
+await check('a text with headings, bold and a table reads without its marks; the kept words are untouched, and a plain note stays as typed', async () => {
+  const jar = (await post('/api/ideas/add', {words: 'The jar', stream: 'Tea'})).id, plain = 'Buy 2 * 3 jars, not_these_ones\n- the tall one | the wide one';
+  const marked = ['# The kiln', '', '**Place:** A hill <b>far</b> away', '', '---', '', '## What she said', '', '- It holds **heat**', '- See [[Notes/Clay|the clay]] and [[Ash]]', '', '| Day | Tea |', '|---|---|', '| One | **Dark** tea, kept for a very long while in the cold room behind the kiln |', '', '### Later', '', ('Invented words about the kiln and its long fire. '.repeat(16)).trim(), '', '**The end:** all of it.'].join('\n');
+  await post('/api/ideas/put', {id: jar, words: plain}); await post('/api/ideas/put', {id: jar, words: marked});
+  for (const width of [1100, 390]) {
+    const {p, ctx, errors} = await open('#/idea/' + jar, '.m3-text', {width}), text = p.locator('.m3-text');
+    const start = await text.innerText(); assert.doesNotMatch(start, /\*\*|^#|\[\[|\]\]|---/m); assert.match(start, /…$/); await p.locator('[data-m3-full]').click();
+    const all = await text.innerText(); assert.doesNotMatch(all, /\*\*|^#|\[\[|\]\]|---|^\|/m); assert.match(all, /all of it\.$/); assert.match(all, /A hill <b>far<\/b> away/); assert.match(all, /See the clay and Ash/);
+    assert.deepEqual(await text.locator('h3,h4').allTextContents(), ['The kiln', 'What she said', 'Later']); assert.deepEqual(await text.locator('th').allTextContents(), ['Day', 'Tea']); assert.equal(await text.locator('hr').count(), 1); assert.equal(await text.locator('ul>li').first().evaluate(e => getComputedStyle(e).display), 'list-item');
+    assert.equal(await p.locator('.m3-kept>ol>li>div>p').textContent(), plain); assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'sideways at ' + width); assert.deepEqual(errors, []); await ctx.close();
+  }
+  const kept = (await (await fetch(base + '/api/ideas/held?id=' + jar, {headers})).json()).held.map(h => h.words); assert.ok(kept.includes(marked) && kept.includes(plain), 'the kept words changed');
+});
 await check('on a phone and on a computer, light and dark: nothing runs sideways and every button has room for a thumb', async () => {
   for (const width of [390, 860, 1100]) for (const dark of [false, true]) for (const [hash, ready] of [['#/recordings', '.m3-job'], ['#/recordings/' + rec.id, '.m3-pass'], ['#/idea/' + pot, '.m3-card'], ['#/?idea=' + pot, '.i3-held']]) {
     const {p, ctx, errors} = await open(hash, ready, {width, dark}); assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, hash + ' at ' + width);
