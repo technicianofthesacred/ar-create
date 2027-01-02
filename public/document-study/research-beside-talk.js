@@ -48,7 +48,7 @@
   const shown=ids=>ids.map(id=>byId.get(id)).filter(f=>f&&inFilter(s,f)).map(f=>note(p.id,f,s)).join('');
   // A long stretch with nothing found in it folds to one line, so the next finding is never pages away.
   const turnHTML=t=>`<section class="rbt-turn"><div class="rbt-said"><h2>${esc(who(t.speaker))} <span>${esc(model.clock(t.at))}</span></h2>${words(t,s,byId)}</div><div class="rbt-notes">${shown(t.findings)}</div></section>`;
-  let turns='',quiet=[];const settle=()=>{if(quiet.length>2&&!s.wide.has(quiet[0].index))turns+=`<button type="button" class="ar-secondary rbt-quiet" data-rbt-wide="${quiet[0].index}" data-rbt-key="wide:${quiet[0].index}">Show ${quiet.length} turns without findings</button>`;else turns+=quiet.map(turnHTML).join('');quiet=[];};
+  let turns='',quiet=[];const settle=()=>{if(quiet.length>2&&!s.wide.has(quiet[0].index))turns+=`<div class="rbt-quiet-row"><button type="button" class="ar-secondary rbt-quiet" data-rbt-wide="${quiet[0].index}" data-rbt-key="wide:${quiet[0].index}">Show ${quiet.length} turns without findings</button></div>`;else turns+=quiet.map(turnHTML).join('');quiet=[];};
   for(const t of data.turns){if(t.findings.some(id=>inFilter(s,byId.get(id)))){settle();turns+=turnHTML(t);}else if(s.filter==='all')quiet.push(t);}settle();
   const loose=shown(data.findings.filter(f=>f.turn===null).map(f=>f.id));
   return head+filters+turns+(loose?`<section class="rbt-turn rbt-loose">${data.turns.length?'<div class="rbt-said"><h2>Not tied to one moment in the talk</h2></div>':''}<div class="rbt-notes">${loose}</div></section>`:'');
