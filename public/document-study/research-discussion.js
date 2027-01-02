@@ -33,7 +33,7 @@
  function mount(host,{request,title,origin,assertCurrent,input,api}){
   const doc=host.ownerDocument,win=doc.defaultView;
   if(!api)api=async(url,body)=>{const response=await win.fetch(url,body===undefined?undefined:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}),value=await response.json();if(!response.ok)throw Object.assign(Error(value.error||'The discussion could not finish.'),{status:response.status,readOnly:value.readOnly===true});return value;};
-  const native=win.studyDraft?.currentBinding?.(),bindingId=request.scope.bindingId||(native?.parentStudyId===request.scope.projectId?native.id:null);
+  const native=win.studyDraft?.currentBinding?.(),bindingId=request.scope.bindingId||(native?.parentStudyId===request.scope.projectId?native.id:win.ResearchStandard?.plan?.(request.scope.projectId,request.pointId)?.bindingId||null);
   const controller=create({parentStudyId:request.scope.projectId,bindingId,pointId:request.pointId,title,origin,assertCurrent:()=>{if(!host.isConnected)throw Error('This discussion is closed. Reopen the point.');assertCurrent();},api});
   const selected=new Set(),disclosures=new Map();let renderedRecord=null,busy=false,error='',ready=false;const pane=doc.createElement('div');pane.dataset.researchDiscussion='';host.append(pane);
   function el(tag,text){const node=doc.createElement(tag);if(text!==undefined)node.textContent=text;return node;}

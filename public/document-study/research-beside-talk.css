@@ -1,0 +1,80 @@
+/* Research beside the talk. One reading edge, close tones and space; no rules between things. */
+html body #app #workspace.rbt-on{position:relative}
+@layer ar-master{html body #app #workspace.rbt-on:not(.rbt-more)>:not(.rbt),html body #app #workspace.rbt-more #c3-surface-bar{display:none!important}}
+html body:has(#workspace.rbt-on:not(.rbt-more)) #wb-panel{display:none!important}
+@media(min-width:851px){html body.wb-on.wb-panel-on:has(#workspace.rbt-on:not(.rbt-more)) #app>.shell{grid-template-columns:var(--wb-railw) minmax(0,1fr)!important}}
+/* More keeps every other tool. Findings are already beside the talk, so they are not listed twice. */
+@layer ar-master{html body #app #workspace.rbt-more .rpts>[data-research-point],html body:has(#workspace.rbt-more) #wb-panel .wbp-group:has([data-wb-row^="rp:"]){display:none!important}}
+
+.rbt{box-sizing:border-box;background:var(--surface-advanced);color:var(--fg-main);font:400 var(--size-body)/var(--lh-ui) var(--font-ui);padding:44px 56px 120px}
+html body #app #workspace.rbt-on:not(.rbt-more)>.rbt{position:absolute;inset:0;overflow:auto;scrollbar-color:var(--scrollbar) transparent}
+html body #app #workspace.rbt-more>.rbt{padding-bottom:0}
+.rbt *{box-sizing:border-box;min-width:0}
+.rbt :is(h1,h2,h3,p){margin:0;color:inherit}
+.rbt>header{display:flex;align-items:center;gap:14px;max-width:1120px;margin:0 auto 24px}
+.rbt>header h1{font:600 var(--size-page-title)/var(--lh-tight) var(--font-ui);letter-spacing:-.01em}
+.rbt>header p{flex:1;font-size:var(--size-ui);color:var(--fg-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rbt-filters{display:flex;flex-wrap:wrap;gap:8px;max-width:1120px;margin:0 auto 48px}
+.rbt .rbt-filters>button{font-variant-numeric:tabular-nums}
+@layer ar-master{.rbt .rbt-filters>button[aria-pressed="true"]{background:var(--surface-ink)!important;color:var(--fg-on-ink)!important}}
+
+.rbt-turn{display:grid;grid-template-columns:minmax(0,1fr) 392px;gap:0 64px;max-width:1120px;margin:0 auto 60px}
+.rbt .rbt-quiet-row{max-width:1120px;margin:0 auto 60px}
+.rbt-said h2{font:600 var(--size-detail)/var(--lh-ui) var(--font-ui);margin-bottom:10px}
+.rbt-said h2 span{margin-left:4px;font-weight:400;color:var(--fg-muted);font-variant-numeric:tabular-nums}
+.rbt-said>p{font:400 var(--t-title)/1.65 var(--font-words);max-width:70ch;text-wrap:pretty}
+.rbt-said>p+p{margin-top:20px}
+.rbt mark{background:var(--fill-strong);color:inherit;border-radius:var(--r-control);padding:2px 3px;-webkit-box-decoration-break:clone;box-decoration-break:clone;cursor:pointer;transition:background var(--dur-fast) var(--ease)}
+.rbt mark.off{background:var(--surface-warn)}
+.rbt mark.ok{background:var(--fill)}
+.rbt mark.on{background:color-mix(in srgb,var(--fill-strong) 84%,var(--ink))}
+.rbt mark.off.on{background:color-mix(in srgb,var(--surface-warn) 86%,var(--warn))}
+.rbt :is(mark,button,a,select,textarea):focus-visible{outline:2px solid var(--edge-accent);outline-offset:2px}
+
+.rbt-note{border-radius:var(--r-surface);margin-bottom:12px;transition:background var(--dur-fast) var(--ease)}
+.rbt-note:not(.open):hover{background:var(--fill)}
+.rbt-note.open{background:var(--surface-card);padding-bottom:16px}
+.rbt-note>:not(.rbt-head){margin-inline:16px}
+@layer ar-master{html body #app #workspace .rbt .rbt-head{display:block!important;width:100%!important;height:auto!important;min-height:0!important;padding:10px 16px!important;border:0!important;border-radius:var(--r-surface)!important;background:none!important;box-shadow:none!important;color:var(--fg-main)!important;text-align:left!important;white-space:normal!important;cursor:pointer;font:400 var(--size-body)/var(--lh-snug) var(--font-ui)!important}html body #app #workspace .rbt .rbt-note.open>.rbt-head{padding-top:14px!important}}
+.rbt-status{display:block;font:600 var(--size-detail)/var(--lh-ui) var(--font-ui);color:var(--fg-muted)}
+.rbt-status.off{color:var(--fg-warn)}
+.rbt-status.follow{color:var(--fg-accent)}
+.rbt-title{display:block;font-weight:600;text-wrap:balance}
+.rbt-note>p{margin-top:8px;overflow-wrap:anywhere}
+.rbt-note>.rbt-head+p{margin-top:0}
+.rbt-note>h3{margin-top:16px;font:600 var(--size-detail)/var(--lh-ui) var(--font-ui);color:var(--fg-muted)}
+.rbt-note>h3+p{margin-top:2px}
+.rbt .rbt-src{margin-top:14px;font-size:var(--size-detail);color:var(--fg-muted);overflow-wrap:anywhere}
+.rbt .rbt-src a{color:inherit;text-underline-offset:3px;text-decoration-color:var(--edge-strong)}
+.rbt .rbt-src a:hover{color:var(--fg-main)}
+.rbt-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.rbt [role="alert"]{color:var(--fg-danger)}
+.rbt-work{display:grid;gap:12px;margin-top:16px}
+.rbt-work label{display:grid;gap:4px;font:600 var(--size-detail)/var(--lh-ui) var(--font-ui);color:var(--fg-muted)}
+.rbt-work :is(textarea,select){width:100%;max-width:100%;border:1px solid transparent;border-radius:var(--r-control);background:var(--fill);color:var(--fg-main);font:400 var(--size-body)/var(--lh-ui) var(--font-ui);padding:8px 10px}
+.rbt-work .rbt-src,.rbt-work .rbt-acts{margin-top:0}
+/* The question tools, without the second list of findings they carry on their own page. */
+@layer ar-master{
+ html body #app #workspace .rbt-work :is(textarea,select,input[type=text],input[type=search],input:not([type])){border-color:transparent!important;background-color:var(--fill)!important}
+ html body #app #workspace .rbt-work .research-work-panel{margin:0!important;padding:0!important;border:0!important;background:none!important}
+ html body #app #workspace .rbt-work :is(.research-depth-editorial,.rpb-heading,.rpb-index,.research-work-panel>button){display:none!important}
+ html body #app #workspace .rbt-work .rpb-layout{display:block!important}
+ html body #app #workspace .rbt-work .rpb-detail>article>:not(.rpb-actions,.rpb-tool-panel),html body #app #workspace .rbt-work .rpb-detail>article>.rpb-actions>*{display:none!important}
+ html body #app #workspace .rbt-work[data-rbt-tools=ask] .rpb-detail>article>.rpb-actions>:is([data-rpb-tool=question],[data-rpb-tool=discuss]),html body #app #workspace .rbt-work[data-rbt-tools=look] .rpb-detail>article>.rpb-actions>:is([data-rpb-tool=atlas],[data-rpb-tool=speaker]){display:inline-flex!important}
+ html body #app #workspace .rbt-work :is(.rpb-actions,.rpb-tool-panel){margin:0 0 10px!important;padding:0!important;border:0!important}
+ html body #app #workspace .rbt-work :is(h3,h4){font:600 var(--size-body)/var(--lh-snug) var(--font-ui)!important;margin:0 0 4px!important}
+ html body #app #workspace .rbt-work .rpb-tool-panel>:is(h3,.rpb-meta:nth-of-type(2)){display:none!important}
+ html body #app #workspace .rbt-work :is(p,blockquote,label){font:400 var(--size-ui)/var(--lh-ui) var(--font-ui)!important;margin-bottom:8px!important}
+}.rbt-loose:not(:has(.rbt-said)){grid-template-columns:minmax(0,680px)}
+
+@media(max-width:1180px) and (min-width:901px){.rbt-turn{grid-template-columns:minmax(0,1fr) 340px;gap:0 36px}.rbt{padding-inline:36px}}
+@media(max-width:900px){
+ .rbt{padding:24px 20px 120px}
+ .rbt>header{margin-bottom:18px}
+ .rbt>header p span{display:none}
+ .rbt-filters{flex-wrap:nowrap;overflow-x:auto;margin:0 -20px 32px;padding-inline:20px;scrollbar-width:none}
+ .rbt-filters>button{flex:none}
+ .rbt-turn{display:block;margin-bottom:48px}
+ .rbt-notes{margin:18px -16px 0}
+}
+@media(prefers-reduced-motion:reduce){.rbt mark,.rbt-note{transition:none}}
