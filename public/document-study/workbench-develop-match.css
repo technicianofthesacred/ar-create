@@ -94,7 +94,8 @@ html:not(#wb):not(#wb):not(#wb):not(#wb) body.wbf-on #app #workspace.wb-research
    below a full-height header. Original notes stay in their native lane. */
 html body.wbf-on #app #workspace.wb-research{display:flex!important;flex-direction:column;min-height:0!important;height:100%!important;overflow:clip!important}
 html body.wbf-on #app #workspace.wb-research>#c3-surface-bar{flex:0 0 auto}
-html body.wbf-on #app #workspace.wb-research>.phaseReader{flex:1 1 0!important;height:auto!important;min-height:0!important;margin-bottom:16px!important;overflow:clip!important}
+/* The findings are one long flow (research-standard.css), so this lane is what scrolls. */
+html body.wbf-on #app #workspace.wb-research>.phaseReader{flex:1 1 0!important;height:auto!important;min-height:0!important;margin-bottom:16px!important;overflow-x:hidden!important;overflow-y:auto!important}
 html body.wbf-on #app #workspace.wb-research .rpts{max-height:none!important;overscroll-behavior:contain}
 html body.wbf-on #app #workspace.wb-research .wb-research-tools>.ew-context{margin:8px 0!important;padding:0!important;max-width:100%}
 /* Each retained record already has an exact entrance in Points and research tools.
