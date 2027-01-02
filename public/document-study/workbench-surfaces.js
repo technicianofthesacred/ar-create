@@ -73,7 +73,7 @@
   if(hasDialogue&&ws.querySelector('.c3-empty'))window.c3Empty?.reveal?.();
  }
  function selectResearchPoint(details){
-  if(!details)return;const points=details.closest('.rpts');for(const other of points?.querySelectorAll('details.wb-point')||[])if(other!==details)other.open=false;details.open=true;
+  if(!details)return;const beside=details.closest('[data-research-point]')?.dataset.researchPoint;if(beside&&window.researchBesideTalk?.open(beside))return;const points=details.closest('.rpts');for(const other of points?.querySelectorAll('details.wb-point')||[])if(other!==details)other.open=false;details.open=true;
   const summary=details.querySelector(':scope>summary,:scope>.rp');if(details.tagName!=='DETAILS'){details.scrollIntoView?.({block:'start'});return;}if(summary&&points){const rect=summary.getBoundingClientRect(),top=rect.top-points.getBoundingClientRect().top;if(top<0)points.scrollTop+=top;else if(top+rect.height>points.clientHeight)points.scrollTop+=top+rect.height-points.clientHeight;summary.focus?.({preventScroll:true});}
  }
  function closeResearchReader(ws,opener){
