@@ -16,7 +16,7 @@ import * as RULE from '../runtime/standing-rule.mjs';
 
 const repo=path.resolve(import.meta.dirname,'..');
 // The screen file, run as the browser runs it but with no shell: it hands back only its pure half.
-const S=(()=>{const ctx={module:{exports:{}},URLSearchParams,Date,JSON,Object,Array,Set,Map,String,Number,Math,isNaN,console};ctx.globalThis=ctx;vm.runInNewContext(fs.readFileSync(path.join(repo,'public/v2/screens/subject.js'),'utf8'),ctx);
+const S=(()=>{const ctx={module:{exports:{}},URLSearchParams,get Date(){return globalThis.Date;},JSON,Object,Array,Set,Map,String,Number,Math,isNaN,console};ctx.globalThis=ctx;vm.runInNewContext(fs.readFileSync(path.join(repo,'public/v2/screens/subject.js'),'utf8'),ctx);
  const own=v=>v===undefined?v:JSON.parse(JSON.stringify(v));return Object.fromEntries(Object.entries(ctx.module.exports).map(([k,v])=>[k,typeof v==='function'?(...a)=>own(v(...a)):own(v)]));})();
 const {JSDOM}=createRequire(new URL('../runtime/package.json',import.meta.url))('jsdom');
 
@@ -638,12 +638,16 @@ test('every header reads his sentence through the one reader and shows no stored
 const at=(month,day,hour,minute,second=0)=>new Date(2026,month-1,day,hour,minute,second).toISOString();
 const car=(key,over={})=>({key,kind:'slides',name:'Carousel',to:'Instagram',title:'',alike:true,done:1,total:5,ring:.2,id:key.slice(4),slides:5,words:41,createdAt:at(10,3,12,0),updatedAt:null,steps:[],...over});
 
-test('two forms of one name are told apart by real fields only: the slide count and the date made, never an invented name',()=>{
+test('two forms of one name are told apart by real fields only: the slide count and the date made, never an invented name',t=>{
+ // The label leaves out the year only while it is this year, so the test keeps its own clock.
+ t.mock.timers.enable({apis:['Date'],now:new Date(2026,10,12,12)});
  const forms=[car('out:c1'),car('out:c2',{slides:7,createdAt:at(10,9,12,0)}),{...car('out:a1'),kind:'article',name:'Article',to:'the magazine',alike:false,slides:0}];
  const d=S.tellApart(forms);
  assert.equal(d.length,3);
  assert.equal(d[0],'5 slides · made 3 Oct');assert.equal(d[1],'7 slides · made 9 Oct');assert.equal(d[2],'','a form with a name of its own needs nothing added');
  assert.equal(S.pillView(forms[0],0,d[0]).line,'Instagram · 5 slides · made 3 Oct');
+ t.mock.timers.setTime(new Date(2027,0,2,12).getTime());assert.equal(S.tellApart(forms)[0],'5 slides · made 3 Oct 2026','a date from another year says its year');
+ t.mock.timers.setTime(new Date(2026,10,12,12).getTime());
  assert.deepEqual([S.pillView(forms[0],0,d[0]).lead,S.pillView(forms[0],0,d[0]).tell],['Instagram · ','5 slides · made 3 Oct'],'a phone drops where it goes and keeps what tells them apart');
  assert.match(S.pillView(forms[1],1,d[1]).say,/Carousel for Instagram, 7 slides · made 9 Oct, /);
  // The piece's own title, when it has one, comes first.
