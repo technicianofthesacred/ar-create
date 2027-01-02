@@ -11,10 +11,10 @@
  const inFilter=(s,f)=>s.filter==='all'||f.group===s.filter;
 
  function words(turn,s,byId){
-  let html='',at=0;
+  let html='',at=0;const plain=(from,to)=>{let out='',p=from;for(const b of turn.breaks)if(b>=from&&b<=to){out+=esc(turn.text.slice(p,b))+'\n\n';p=b;}return out+esc(turn.text.slice(p,to));};
   for(const mark of turn.marks){if(!inFilter(s,byId.get(mark.id)))continue;
-   html+=esc(turn.text.slice(at,mark.from))+`<mark class="${mark.group}${s.open===mark.id?' on':''}" role="button" tabindex="0" data-rbt-open="${esc(mark.id)}" data-rbt-key="mark:${esc(mark.id)}" aria-label="${esc(turn.text.slice(mark.from,mark.to)+'. Show what was found')}">${esc(turn.text.slice(mark.from,mark.to))}</mark>`;at=mark.to;}
-  return (html+esc(turn.text.slice(at))).split(/\n\s*\n/).map(p=>`<p>${p}</p>`).join('');
+   html+=plain(at,mark.from)+`<mark class="${mark.group}${s.open===mark.id?' on':''}" role="button" tabindex="0" data-rbt-open="${esc(mark.id)}" data-rbt-key="mark:${esc(mark.id)}" aria-label="${esc(turn.text.slice(mark.from,mark.to)+'. Show what was found')}">${esc(turn.text.slice(mark.from,mark.to))}</mark>`;at=mark.to;}
+  return (html+plain(at,turn.text.length)).split(/\n\s*\n/).filter(p=>p.trim()).map(p=>`<p>${p}</p>`).join('');
  }
  function sourceLine(f){
   if(!f.sources.length)return '<p class="rbt-src">No outside source is recorded for this.</p>';

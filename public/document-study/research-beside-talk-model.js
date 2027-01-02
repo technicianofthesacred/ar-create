@@ -83,6 +83,15 @@
   for(const m of text.matchAll(/[^.!?]+[.!?]*["”]?/g)){const n=shared(item.title,m[0]),lead=m[0].match(/^\s*/)[0].length;if(!best||n>best.n){best={n,from:m.index+lead,to:m.index+m[0].trimEnd().length};tie=false;}else if(n===best.n)tie=true;}
   return best&&!tie&&best.n>=2&&best.n*2>=want.length?{from:best.from,to:best.to}:null;
  }
+ /* Where a long turn takes a breath: after a whole sentence, never inside a marked line or a quotation. No word changes. */
+ function breaks(text,marks=[]){
+  const at=[],ends=/(?:[.!?…]["”’)\]]*\s+(?=\S)|[。！？][」』”]*(?=\S))/g,pairs=(text.match(/"/g)||[]).length%2===0;let start=0,m;
+  while((m=ends.exec(text))){const end=m.index+m[0].length,before=text.slice(0,end),wide=text.slice(start,end).replace(/[\u3400-\u9fff]/g,'xx').length;
+   if(/\n\s*\n/.test(m[0])){start=end;continue;}
+   if(wide<170||text.length-end<70||/^[a-z]/.test(text.slice(end))||pairs&&(before.match(/"/g)||[]).length%2||(before.match(/“/g)||[]).length>(before.match(/”/g)||[]).length||marks.some(k=>k.from<end&&end<k.to))continue;
+   at.push(end);start=end;}
+  return at;
+ }
  function build({points=[],units=[],checked=''}={}){
   const findings=join(points.map(read)),turns=units.map((unit,index)=>({index,speaker:unit.speaker,at:seconds(unit.location)??seconds(unit.text.match(/^\s*\[([\d:]+)\]/)?.[1]),text:unit.text.replace(/\[\d{1,2}:\d{2}(?::\d{2})?\]\s*/g,'').trim(),marks:[],findings:[]}));
   for(const item of findings){
@@ -92,7 +101,7 @@
    if(!turn){item.turn=null;continue;}
    item.turn=turn.index;turn.findings.push(item.id);const mark=place(turn.text,item);if(mark)turn.marks.push({...mark,id:item.id,group:item.group});
   }
-  for(const turn of turns){turn.marks.sort((a,b)=>a.from-b.from||b.to-a.to);let end=0;turn.marks=turn.marks.filter(m=>{if(m.from<end)return false;end=m.to;return true;});
+  for(const turn of turns){turn.marks.sort((a,b)=>a.from-b.from||b.to-a.to);let end=0;turn.marks=turn.marks.filter(m=>{if(m.from<end)return false;end=m.to;return true;});turn.breaks=breaks(turn.text,turn.marks);
    const order=new Map(turn.marks.map((m,i)=>[m.id,i]));turn.findings.sort((a,b)=>(order.get(a)??99)-(order.get(b)??99));}
   return {findings,turns,checked,groups:GROUPS.map(([key,label])=>({key,label,count:findings.filter(f=>f.group===key).length}))};
  }
@@ -103,5 +112,5 @@
  }
  const checkedOn=records=>{for(const r of records||[]){const m=/RESEARCH\b/i.test(r.name||'')&&String(r.raw||'').match(/^(?:Verified|Checked)\s+(\d{4})-(\d{2})-(\d{2})/m);if(m)return new Date(Date.UTC(+m[1],m[2]-1,+m[3])).toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'});}return '';};
  const named=records=>{const r=(records||[]).find(r=>/(?:^|\s)SRC\s*-/i.test(r.name||'')&&!/machine/i.test(r.name));return r?r.name.replace(/^.*?SRC\s*-\s*/i,'').replace(/\.md$/i,''):'';};
- return {named,GROUPS,build,source,checkedOn,clock,mine};
+ return {breaks,named,GROUPS,build,source,checkedOn,clock,mine};
 });

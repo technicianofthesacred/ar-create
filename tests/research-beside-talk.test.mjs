@@ -87,7 +87,8 @@ test('a source keeps its name and says its grade in plain words',()=>{
  assert.equal(model.source('an old book').link,'');
 });
 
-function page({bindings=[],planReady=false}={}){
+function page({bindings=[],planReady=false,source=talk.raw}={}){
+ const records=[{...talk,raw:source},research];
  const dom=new JSDOM('<!doctype html><body><div id="app"><main id="workspace"></main></div></body>',{runScripts:'outside-only',url:'http://127.0.0.1/'}),w=dom.window,calls=[];
  const points=plain(adapter.parse(records).points);
  w.matchMedia=()=>({matches:false});w.current=()=>w.project;w.project={id:'hk',view:'record',viewedStage:3,title:'River Day'};
@@ -136,4 +137,13 @@ test('a question goes to the text the page has chosen, even before that text is 
  const input=w.document.createElement('textarea'),open=pointId=>w.ArResearchDiscussion.mount(w.document.getElementById('host'),{request:{scope:{projectId:'hk',outputId:'text-1',revision:'r'},pointId},title:'Ice',origin:{recordPath:'/r',recordHash:'a'.repeat(64),originalText:'Ice'},assertCurrent(){},input,api:async url=>{urls.push(url);throw Error('stop');}});
  const first=open('p1');await new Promise(r=>setTimeout(r));assert.match(urls[0],/study\/research\?bindingId=text-1&parentStudyId=hk/);first.destroy?.();
  urls.length=0;open('p2');await new Promise(r=>setTimeout(r));assert.match(urls[0],/first-flow\/binding/);
+});
+test('a long turn is shown in short paragraphs, cut only between sentences, with every word kept',()=>{
+ const text='The river froze every winter when I was small, and we crossed it on foot to reach the school on the other side. My uncle carried the lamp for us. He said, "Walk slowly. Listen to the ice. It will tell you when to stop, and if it says nothing at all then it is thick enough to carry a horse and a cart and all of us besides." We believed him every time. Nobody ever fell in, although the older boys liked to say that they had, and the teacher marked us late all the same. I still think of that lamp when the evenings turn cold, and of his hand.';
+ const from=text.indexOf('We believed'),to=text.indexOf('fell in')+7,cuts=plain(model.breaks(text,[{from,to}]));
+ assert.ok(cuts.length>=1);
+ for(const at of cuts){assert.match(text.slice(0,at),/[.!?]"?\s$/);assert.ok(at<=from||at>=to,'never inside a marked line');assert.equal((text.slice(0,at).match(/"/g)||[]).length%2,0,'never inside a quotation');}
+ assert.deepEqual(plain(model.breaks('A short answer. Nothing more.')),[]);
+ const long=talk.raw.replace('I never went back.',text),p=page({source:long}),shown=p.$$('.rbt-said').map(n=>[...n.querySelectorAll('p')]).find(ps=>/river froze every winter when I was small, and/.test(ps[0].textContent));
+ assert.ok(shown.length>1);assert.equal(shown.map(n=>n.textContent.trim()).join(' '),text);
 });
